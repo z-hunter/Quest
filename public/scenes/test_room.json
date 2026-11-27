@@ -716,6 +716,10 @@
       "layer": 0,
       "visible": true,
       "hidden": false,
+      "spatial": {
+        "parentNodeId": "Desk",
+        "relation": "on"
+      },
       "parallax": 1,
       "poly": [
         {
@@ -1056,7 +1060,7 @@
       "type": "Entity",
       "locked": true,
       "disabled": true,
-      "groupID": "#D",
+      "groupID": "",
       "customName": "",
       "textRedirects": {},
       "interactions": {},
@@ -1607,29 +1611,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1243.3109147865453,
-      "y": 225.95201628489292,
+      "x": 202.84823790393315,
+      "y": 181.19168277716298,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 1243.3109147865453,
-          "y": 225.95201628489292,
+          "x": 202.84823790393315,
+          "y": 181.19168277716298,
           "p": 1.0284991047125034
         },
         {
-          "x": 1330.3721715215459,
-          "y": 224.8361691052438,
+          "x": 285.12632118458765,
+          "y": 180.15367308565308,
           "p": 1.0277014172129904
         },
         {
-          "x": 1850.3921685534162,
-          "y": 254.95818151382463,
+          "x": 775.3175312759806,
+          "y": 208.18898679269466,
           "p": 1.0485129785677496
         },
         {
-          "x": 1751.9401631594174,
-          "y": 252.62344481801017,
+          "x": 682.398468360063,
+          "y": 206.01606050248822,
           "p": 1.0468963151083723
         }
       ],
@@ -2831,15 +2835,15 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1268.6399483813575,
-      "y": 245.0745688778181,
-      "width": 120.79767284552806,
-      "height": 289.7511747308274,
+      "x": 252.125,
+      "y": 199.625,
+      "width": 114.10653947368421,
+      "height": 273.7014967105263,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.8162004921995138,
+      "scale": 0.7709901315789474,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -2852,12 +2856,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": true,
+      "flipX": false,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "right",
+      "direction": "left",
       "animSets": {
         "idle": {
           "id": "idle",

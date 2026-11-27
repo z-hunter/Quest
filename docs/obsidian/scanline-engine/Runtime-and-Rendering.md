@@ -19,7 +19,7 @@ Game.render()
   → Game.renderUI(CanvasRenderingContext2D) / editor overlays
 ```
 
-Основные файлы: `src/core/Game.ts`, `src/core/displaySettings.ts`, `src/graphics/SceneRenderer.ts`, `src/scene/SceneCamera.ts`, `src/core/Resolution.ts`, `src/core/Animator.ts`. SVS подключается как внешний display-модуль по Git-тегу `v2.0.2`; Quest не дублирует его CRT filter.
+Основные файлы: `src/core/Game.ts`, `src/core/displaySettings.ts`, `src/graphics/SceneRenderer.ts`, `src/scene/SceneCamera.ts`, `src/core/Resolution.ts`, `src/core/Animator.ts`. SVS закреплён на `v2.1.9`; игровой ввод повторяет его bezel/curvature mapping и использует `VirtualScreenRenderer.rasterScale`, а редакторские overlays сохраняют линейные координаты.
 
 ## Source modes и layering
 

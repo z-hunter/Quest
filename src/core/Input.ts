@@ -65,11 +65,35 @@ export class Input {
   private updateMouse(e: MouseEvent): void {
     const rect = this.canvas.getBoundingClientRect();
     const { width, height } = getGameDesignResolution();
-    const scaleX = width / rect.width;
-    const scaleY = height / rect.height;
+    let u = (e.clientX - rect.left) / rect.width;
+    let v = (e.clientY - rect.top) / rect.height;
+    const crt = this.game.settings?.screenProfile?.crt;
 
-    this.mouse.x = (e.clientX - rect.left) * scaleX;
-    this.mouse.y = (e.clientY - rect.top) * scaleY;
+    if (crt?.crtEmulation && !this.game.editor?.enabled && !this.game.spriteEditor?.active) {
+      const output = this.game.rendererCanvas;
+      if ((crt.bezelThickness ?? 0) > 0) {
+        const insetX = crt.bezelThickness / (output?.width || rect.width);
+        const insetY = crt.bezelThickness / (output?.height || rect.height);
+        u = (u - insetX) / Math.max(0.0001, 1 - 2 * insetX);
+        v = (v - insetY) / Math.max(0.0001, 1 - 2 * insetY);
+      }
+      if (crt.curvature > 0) {
+        let x = (u - 0.5) * 2 * (1 + crt.curvature * 0.1);
+        let y = (v - 0.5) * 2 * (1 + crt.curvature * 0.1);
+        x *= 1 + (Math.abs(y) / 5) ** 2 * crt.curvature * 5;
+        y *= 1 + (Math.abs(x) / 4) ** 2 * crt.curvature * 5;
+        u = x / 2 + 0.5;
+        v = y / 2 + 0.5;
+      }
+      if (u >= 0 && u <= 1 && v >= 0 && v <= 1 && (crt.breathing ?? 0) > 0) {
+        const rasterScale = this.game.virtualScreen?.rasterScale ?? 1;
+        u = (u - 0.5) * rasterScale + 0.5;
+        v = (v - 0.5) * rasterScale + 0.5;
+      }
+    }
+
+    this.mouse.x = u * width;
+    this.mouse.y = v * height;
   }
 
   setupListeners(): void {

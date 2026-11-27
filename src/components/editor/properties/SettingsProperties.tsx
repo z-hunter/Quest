@@ -115,6 +115,7 @@ export const SettingsProperties: React.FC = () => {
         <DisplaySettingsSection
           value={settings.screenProfile}
           modes={QUEST_SCREEN_MODES}
+          showChannelSwitch={false}
           onChange={updateScreenProfile}
         />
         <CRTSettingsSection value={settings.screenProfile} onChange={updateScreenProfile} />

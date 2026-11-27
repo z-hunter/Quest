@@ -16,7 +16,15 @@ At the start of a new session, before resuming nontrivial work, or before archit
 6. Check Kairo for active/high-priority `proj:quest` tasks when starting a new session, resuming work, or when the request may already have a follow-up. Do not check Kairo for tiny one-shot questions unless task status may matter.
 7. Verify conclusions against the current repository before editing.
 
-8. For substantial work, keep Kairo updated while working and store durable conclusions in `agent_memory` after validation.
+## Xerj Usage
+
+- For code in this project, use `xerj_search` with a plain-string query first; it returns definition-first code passages from the local project index. Keep results focused and verify relevant files in the checkout before editing.
+- Use `xerj_code_search` for reference coding against its named peer-project corpus, not as a substitute for searching this project's local index. Use it when an unfamiliar implementation pattern would benefit from examples in other repositories; heed its licence warnings.
+- Keep queries and returned passages narrow to limit context use. Refresh the project index after substantial code or documentation changes when current search results matter; `autoindex` is incremental.
+- Do not use Xerj's memory tools for durable agent memory. `agent_memory` remains the project's memory system.
+- Do not enable external reranking unless the user explicitly wants it: it sends retrieved document text to an external provider.
+
+1. For substantial work, keep Kairo updated while working and store durable conclusions in `agent_memory` after validation.
 
 ## Responsibility Model
 
@@ -32,7 +40,7 @@ Use the project knowledge sources in this order, depending on the question:
 1. `agent_memory`: primary durable memory for precise facts, decisions, runbooks, incidents, commit context, fresh conclusions, and known failures.
 2. NotebookLM: broad architecture/documentation/session synthesis, after the CLI readiness flow succeeds.
 3. `local_rag`: local fallback/sidecar for semantic search, related-document discovery, indexed memory exports, and mirrored project docs.
-4. Repository: source of truth for current code and behavior. Use `rg`, file reads, and tests before editing.
+4. Repository: source of truth for current code and behavior. Use  `xerj_search` for codebase search.  Use `rg`, file reads, and tests before editing.
 
 The Scanline Engine NotebookLM notebook is:
 
@@ -196,7 +204,6 @@ Kairo conventions:
 - Priority: `0` blocker/urgent user action/regression risk, `1` important current-session work, `2` normal follow-up, `3` low-priority cleanup or someday.
 - Title: start with `[Quest]`, use an action phrase, and mention owner only when delegated or user-facing.
 - Description: include owner, context, expected outcome, acceptance criteria, relevant files/links, and source when useful.
-
 
 ## Implementation Discipline
 

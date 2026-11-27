@@ -44,6 +44,7 @@ describe('SVS controlled settings integration', () => {
         React.createElement(DisplaySettingsSection, {
           value: profile,
           modes: QUEST_SCREEN_MODES,
+          showChannelSwitch: false,
           onChange: () => undefined,
         })
       );
@@ -51,6 +52,7 @@ describe('SVS controlled settings integration', () => {
 
     expect(element.querySelectorAll('option')).toHaveLength(3);
     expect(element.querySelector('select')?.value).toBe('quest-420x300');
+    expect(element.textContent).not.toContain('Channel switch roll');
   });
 
   it('emits a whole profile when CRT emulation changes', () => {
