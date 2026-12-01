@@ -1,4 +1,7 @@
 import type { GameActionOutcome } from '../core/GameActionTypes';
+import { findCommandOverride, isCommandInScene } from './parserCommands';
+import type { SpatialRelationType } from '../scene/spatialTypes';
+import type { Scene } from '../scene/Scene';
 import type { IGame } from '../core/IGame';
 import { ScriptRegistry } from '../core/ScriptRegistry';
 import { Actor } from '../entities/Actor';
@@ -61,7 +64,11 @@ export class ActorCommandExecutor {
   ): ActorCommandOutcome {
     const command = this.game.textAssets
       .getParserCommands()
-      .find((candidate) => candidate.id === commandId);
+      .find(
+        (candidate) =>
+          candidate.id === commandId &&
+          isCommandInScene(candidate, this.getActorScene(actor)?.id || '')
+      );
     if (!command) {
       return {
         status: 'failed',
@@ -70,34 +77,146 @@ export class ActorCommandExecutor {
         recoverable: true,
       };
     }
+    if (command.override) {
+      return {
+        status: 'failed',
+        code: 'actor_command_override_requires_standard_action',
+        data: { commandId },
+        recoverable: true,
+      };
+    }
+    return this.executeCommandSpec(actor, command, argumentsByName);
+  }
 
+  private executeCommandSpec(
+    actor: Actor,
+    command: ParserCommandSpec,
+    argumentsByName: Record<string, string | null>,
+    runStandard?: () => GameActionOutcome,
+    emitCommandEvent: boolean = true,
+    aggregateMessages: boolean = false
+  ): ActorCommandOutcome {
     const state: ActorCommandPlanState = {};
     const displayMessages: string[] = [];
+    const messages: string[] = [];
     for (const step of command.plan) {
-      const outcome = this.executeCommandStep(actor, command, step, argumentsByName, state);
+      const outcome = this.executeCommandStep(
+        actor,
+        command,
+        step,
+        argumentsByName,
+        state,
+        runStandard
+      );
       if (outcome.displayMessages?.length) {
         displayMessages.push(...outcome.displayMessages);
       }
+      if (aggregateMessages) {
+        const stepMessages = outcome.displayMessages?.length
+          ? outcome.displayMessages
+          : outcome.message
+            ? [outcome.message]
+            : [];
+        messages.push(...stepMessages);
+      }
       if (outcome.status !== 'ok') {
-        return { ...outcome, displayMessages };
+        return {
+          ...outcome,
+          ...(aggregateMessages && messages.length ? { message: messages.join('\n') } : {}),
+          displayMessages,
+        };
       }
     }
 
     const hasSpecificEmit = command.plan.some((step) => step.type === 'actorUseOn');
-    if (!hasSpecificEmit) {
-      this.game.emitActorAction?.(actor, 'command', null, { commandId });
+    if (!hasSpecificEmit && emitCommandEvent) {
+      this.game.emitActorAction?.(actor, 'command', null, { commandId: command.id });
     }
     return {
       status: 'ok',
       code: 'actor_command_executed',
-      data: { commandId },
+      data: { commandId: command.id },
       effects: ['actor_command_executed'],
       displayMessages,
+      ...(aggregateMessages && messages.length ? { message: messages.join('\n') } : {}),
+    };
+  }
+
+  hasOverride(
+    sceneId: string,
+    action: 'look' | 'examine',
+    targetId: string,
+    relation?: SpatialRelationType
+  ): boolean {
+    return !!findCommandOverride(
+      this.game.textAssets.getParserCommands(),
+      sceneId,
+      action,
+      targetId,
+      relation
+    );
+  }
+
+  executeOverride(
+    actor: Actor,
+    action: 'look' | 'examine',
+    targetId: string,
+    relation: SpatialRelationType | undefined,
+    runStandard: () => GameActionOutcome
+  ): GameActionOutcome | null {
+    const scene = this.getActorScene(actor);
+    const command =
+      scene &&
+      findCommandOverride(
+        this.game.textAssets.getParserCommands(),
+        scene.id,
+        action,
+        targetId,
+        relation
+      );
+    if (!command) return null;
+
+    let original: GameActionOutcome | null = null;
+    const custom = this.executeCommandSpec(
+      actor,
+      command,
+      {},
+      () => {
+        original ??= runStandard();
+        return original;
+      },
+      false,
+      true
+    );
+    const standardOutcome = original as GameActionOutcome | null;
+    if (!standardOutcome) {
+      return {
+        ...custom,
+        ...(custom.displayMessages?.length ? { message: custom.displayMessages.join('\n') } : {}),
+        data: { ...custom.data, overrideApplied: true, standardActionRan: false },
+      };
+    }
+    const displayMessages = custom.displayMessages || [];
+    return {
+      ...standardOutcome,
+      ...(custom.status === 'failed' ? { status: 'failed' as const, code: custom.code } : {}),
+      ...(custom.message ? { message: custom.message } : {}),
+      ...(displayMessages.length ? { displayMessages } : {}),
+      ...(custom.effects?.length
+        ? { effects: [...(standardOutcome.effects || []), ...custom.effects] }
+        : {}),
+      data: {
+        ...standardOutcome.data,
+        ...custom.data,
+        originalOutcome: standardOutcome,
+        overrideApplied: true,
+        standardActionRan: true,
+      },
     };
   }
 
   useItemOn(actor: Actor, itemId: string, targetId: string): ActorUseOutcome {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = actor.scene || this.game.sceneManager.currentScene;
     const item = scene?.getObjectByName(itemId);
     const target = scene?.getObjectByName(targetId);
     if (!(item instanceof Entity)) {
@@ -156,6 +275,7 @@ export class ActorCommandExecutor {
         game: this.game,
         entity: target,
         args: { actorId: actor.name, itemId: item.name, targetId: target.name },
+        scene: actor.scene,
       });
       this.game.emitActorAction?.(actor, 'use', target, {
         itemId: item.name,
@@ -190,7 +310,8 @@ export class ActorCommandExecutor {
     command: ParserCommandSpec,
     step: ParserCommandActionSpec,
     argumentsByName: Record<string, string | null>,
-    state: ActorCommandPlanState
+    state: ActorCommandPlanState,
+    runStandard?: () => GameActionOutcome
   ): ActorCommandOutcome {
     switch (step.type) {
       case 'resolveArgumentEntity':
@@ -203,6 +324,14 @@ export class ActorCommandExecutor {
         return this.removeInventoryEntity(actor, step, state);
       case 'showText':
         return this.captureShowText(command, step, state);
+      case 'runStandardAction':
+        return runStandard
+          ? runStandard()
+          : {
+              status: 'failed',
+              code: 'standard_action_unavailable',
+              recoverable: false,
+            };
       case 'requireEntityAvailable':
         return this.requireEntityAvailable(actor, command, step, state);
       case 'requireAnyEntityAvailable':
@@ -211,14 +340,16 @@ export class ActorCommandExecutor {
         return this.requireContainedGroupEntity(command, step, state);
       case 'requireNumericState':
         return this.requireNumericState(command, step, state);
+      case 'requireState':
+        return this.requireState(actor, command, step, state);
       case 'setEntityState':
-        return this.setEntityState(command, step);
+        return this.setEntityState(actor, command, step);
       case 'setGroupDisabled':
-        return this.setGroupDisabled(step);
+        return this.setGroupDisabled(actor, step);
       case 'runScript':
         return this.runScript(actor, step);
       case 'stopScript':
-        return this.stopScript(step);
+        return this.stopScript(actor, step);
       case 'goToSceneById':
         return this.goToScene(actor, step.sceneId);
       default:
@@ -434,8 +565,8 @@ export class ActorCommandExecutor {
       : `#${step.groupId.trim()}`;
     const entity =
       container instanceof Entity
-        ? this.game.sceneManager.currentScene?.entities.find(
-            (candidate) =>
+        ? (container.scene || this.game.sceneManager.currentScene)?.entities.find(
+            (candidate: Entity) =>
               candidate.spatial?.parentNodeId === container.name &&
               candidate.spatial?.relation === 'in' &&
               String(candidate.groupID || '')
@@ -492,22 +623,63 @@ export class ActorCommandExecutor {
     return { status: 'ok', code: 'required_numeric_state_matches' };
   }
 
+  private requireState(
+    actor: Actor,
+    command: ParserCommandSpec,
+    step: Extract<ParserCommandActionSpec, { type: 'requireState' }>,
+    state: ActorCommandPlanState
+  ): ActorCommandOutcome {
+    const ref = step.entityRef ? state[step.entityRef] : undefined;
+    const entity = step.entityId
+      ? (actor.scene || this.game.sceneManager.currentScene)?.getObjectByName(step.entityId)
+      : ref instanceof Entity
+        ? ref
+        : null;
+    const current = entity ? ComponentSystem.getStateValue(entity, step.stateId) : undefined;
+    const matches =
+      current !== undefined &&
+      typeof current === typeof step.value &&
+      (step.operator === 'eq'
+        ? current === step.value
+        : typeof current === 'number' &&
+          typeof step.value === 'number' &&
+          {
+            gt: current > step.value,
+            gte: current >= step.value,
+            lt: current < step.value,
+            lte: current <= step.value,
+          }[step.operator]);
+    if (!matches) {
+      return {
+        status: 'failed',
+        code: 'custom_command_state_requirement_failed',
+        message:
+          (step.missingMessageId && command.messages?.[step.missingMessageId]) ||
+          step.missingMessage ||
+          this.game.text('parser.command_no_effect'),
+        recoverable: true,
+      };
+    }
+    return { status: 'ok', code: 'required_state_matches' };
+  }
+
   private getAvailableEntityById(
     actor: Actor,
     entityId: string,
     scopes: ParserScopeSlice[]
   ): SceneObject | null {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = actor.scene || this.game.sceneManager.currentScene;
     const entity = scene?.getObjectByName(entityId) || null;
     if (!entity) return null;
     return this.getRequirementStatus(actor, entityId, scopes, true).satisfied ? entity : null;
   }
 
   private setEntityState(
+    actor: Actor,
     command: ParserCommandSpec,
     step: Extract<ParserCommandActionSpec, { type: 'setEntityState' }>
   ): ActorCommandOutcome {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = actor.scene || this.game.sceneManager.currentScene;
     const entity = scene?.getObjectByName(step.entityId);
     if (!entity) {
       return {
@@ -570,17 +742,18 @@ export class ActorCommandExecutor {
   }
 
   private setGroupDisabled(
+    actor: Actor,
     step: Extract<ParserCommandActionSpec, { type: 'setGroupDisabled' }>
   ): ActorCommandOutcome {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = actor.scene || this.game.sceneManager.currentScene;
     if (!scene) return { status: 'failed', code: 'no_current_scene', recoverable: false };
     const normalizedGroupId = String(step.groupId || '')
       .trim()
       .toLowerCase();
     const targets = scene
       .getAllSceneObjects()
-      .filter((candidate) => this.objectHasGroupId(candidate, normalizedGroupId));
-    targets.forEach((target) => {
+      .filter((candidate: SceneObject) => this.objectHasGroupId(candidate, normalizedGroupId));
+    targets.forEach((target: SceneObject) => {
       target.disabled = step.disabled;
     });
     return {
@@ -595,6 +768,7 @@ export class ActorCommandExecutor {
     actor: Actor,
     step: Extract<ParserCommandActionSpec, { type: 'runScript' }>
   ): ActorCommandOutcome {
+    const sceneId = actor.scene?.id;
     if (!ScriptRegistry.has(step.scriptId)) {
       return {
         status: 'failed',
@@ -603,14 +777,15 @@ export class ActorCommandExecutor {
         recoverable: true,
       };
     }
-    if (step.restart && ScriptRegistry.isRunning(step.scriptId)) {
-      ScriptRegistry.stop(step.scriptId);
+    if (step.restart && ScriptRegistry.isRunning(step.scriptId, sceneId)) {
+      ScriptRegistry.stop(step.scriptId, sceneId);
     }
-    if (!ScriptRegistry.isRunning(step.scriptId)) {
+    if (!ScriptRegistry.isRunning(step.scriptId, sceneId)) {
       ScriptRegistry.execute(step.scriptId, {
         game: this.game,
         entity: actor,
         args: { actorId: actor.name },
+        scene: actor.scene,
       });
     }
     return {
@@ -644,10 +819,12 @@ export class ActorCommandExecutor {
   }
 
   private stopScript(
+    actor: Actor,
     step: Extract<ParserCommandActionSpec, { type: 'stopScript' }>
   ): ActorCommandOutcome {
-    const wasRunning = ScriptRegistry.isRunning(step.scriptId);
-    ScriptRegistry.stop(step.scriptId);
+    const sceneId = actor.scene?.id;
+    const wasRunning = ScriptRegistry.isRunning(step.scriptId, sceneId);
+    ScriptRegistry.stop(step.scriptId, sceneId);
     return {
       status: 'ok',
       code: 'script_stopped',
@@ -697,7 +874,7 @@ export class ActorCommandExecutor {
   }
 
   private getScopeCandidates(actor: Actor, scopes: ParserScopeSlice[]): SceneObject[] {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = actor.scene || this.game.sceneManager.currentScene;
     if (!scene) return [];
     const candidates = new Map<string, SceneObject>();
     const add = (object: SceneObject | null | undefined) => {
@@ -850,7 +1027,7 @@ export class ActorCommandExecutor {
   ): NonNullable<ActorCommandAffordance['preconditions']> {
     const state: ActorCommandPlanState = {};
     const preconditions: NonNullable<ActorCommandAffordance['preconditions']> = [];
-    const scene = this.game.sceneManager.currentScene;
+    const scene = actor.scene || this.game.sceneManager.currentScene;
 
     for (const step of command.plan) {
       if (step.type === 'requireEntityAvailable') {
@@ -888,7 +1065,7 @@ export class ActorCommandExecutor {
         const item =
           container instanceof Entity
             ? scene?.entities.find(
-                (candidate) =>
+                (candidate: Entity) =>
                   candidate.spatial?.parentNodeId === container.name &&
                   candidate.spatial?.relation === 'in' &&
                   this.objectHasGroupId(candidate, normalizedGroupId)
@@ -971,7 +1148,7 @@ export class ActorCommandExecutor {
     scopes: ParserScopeSlice[],
     fast: boolean = false
   ): { satisfied: boolean; via?: 'held' | 'reachable' | 'visible' | 'takable' } {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = actor.scene || this.game.sceneManager.currentScene;
     const target = scene?.getObjectByName(entityId);
     if (!target) return { satisfied: false };
     for (const scope of scopes) {
@@ -1029,5 +1206,9 @@ export class ActorCommandExecutor {
 
   private getTitle(entity: SceneObject): string {
     return this.game.textAssets.getResolvedObjectField(entity, 'title') || entity.name;
+  }
+
+  private getActorScene(actor: Actor): Scene | null {
+    return actor.scene || this.game.sceneManager.currentScene;
   }
 }

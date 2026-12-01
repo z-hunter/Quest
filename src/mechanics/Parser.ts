@@ -1106,7 +1106,13 @@ export class Parser {
   private runStage1(input: string): ParserCascadeEnvelope {
     const lexicon = this.game.textAssets.getParserLexicon();
     const match = matchStage1Intent(input, lexicon);
-    const commandMatch = matchParserCommandSpec(input, this.game.textAssets.getParserCommands());
+    const commandMatch = matchParserCommandSpec(
+      input,
+      this.game.textAssets.getParserCommands(),
+      this.game.sceneManager.currentScene?.player?.scene?.id ||
+        this.game.sceneManager.currentScene?.id ||
+        ''
+    );
     const words = input.trim().split(/\s+/);
     const verb = (words[0] || '').toUpperCase();
     const noun = words.slice(1).join(' ').trim();
@@ -3042,6 +3048,9 @@ export class Parser {
 
   private withEntityLookExtras(outcome: GameActionOutcome, entity: SceneObject): GameActionOutcome {
     if (outcome.status !== 'ok' || !outcome.message) return outcome;
+    if (outcome.data?.overrideApplied === true && outcome.data?.standardActionRan !== true) {
+      return outcome;
+    }
     const extraMessages: string[] = [];
 
     if (
@@ -3092,7 +3101,10 @@ export class Parser {
             { includeHidden: true }
           ).filter((accessState) => accessState.hiddenReason === 'lookable');
 
-          if (revealableLookables.length) {
+          if (
+            revealableLookables.length &&
+            !this.game.actorCommands.hasOverride(scene.id, 'look', entity.name, relation)
+          ) {
             revealableLookables.forEach((accessState) =>
               scene.revealHiddenEntity(accessState.object)
             );
@@ -3212,9 +3224,13 @@ export class Parser {
       };
     }
 
-    const outcome = this.game.describeSpatialRelation(resolved.node.id, relation);
     const actor = this.game.sceneManager.currentScene?.player || null;
     const anchorObject = this.game.sceneManager.currentScene?.getObjectByName(resolved.node.id);
+    const outcome = actor
+      ? (this.game.actorCommands.executeOverride(actor, intent, resolved.node.id, relation, () =>
+          this.game.describeSpatialRelation(resolved.node.id, relation, actor)
+        ) ?? this.game.describeSpatialRelation(resolved.node.id, relation, actor))
+      : this.game.describeSpatialRelation(resolved.node.id, relation, actor);
     if (outcome.status === 'ok' && actor && anchorObject) {
       this.game.emitActorAction?.(actor, intent, anchorObject, {
         targetId: anchorObject.name,
@@ -3300,7 +3316,11 @@ export class Parser {
     }
 
     if (relation === 'in') {
-      const relationOutcome = this.game.describeSpatialRelation(anchor.name, 'in');
+      const relationOutcome = this.game.describeSpatialRelation(
+        anchor.name,
+        'in',
+        this.game.sceneManager.currentScene?.player || null
+      );
       if (relationOutcome.status === 'failed') {
         return relationOutcome;
       }
@@ -5323,7 +5343,13 @@ export class Parser {
     if (getStage1CommandWords(this.game.textAssets.getParserLexicon()).has(firstWord)) {
       return true;
     }
-    return !!matchParserCommandSpec(trimmed, this.game.textAssets.getParserCommands());
+    return !!matchParserCommandSpec(
+      trimmed,
+      this.game.textAssets.getParserCommands(),
+      this.game.sceneManager.currentScene?.player?.scene?.id ||
+        this.game.sceneManager.currentScene?.id ||
+        ''
+    );
   }
 
   private hasClosableView(): boolean {

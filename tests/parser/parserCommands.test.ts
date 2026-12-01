@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import {
+  buildParserCommandCatalog,
+  findCommandOverride,
+  isCommandInScene,
+  matchParserCommandSpec,
+} from '../../src/mechanics/parserCommands';
+import type { ParserCommandSpec } from '../../src/mechanics/parserTypes';
+
+const command = (
+  id: string,
+  phrases: string[],
+  scenes?: string[],
+  override?: ParserCommandSpec['override']
+): ParserCommandSpec => ({
+  id,
+  phrases,
+  arguments: [],
+  plan: [],
+  scenes,
+  override,
+});
+
+describe('parser command catalog', () => {
+  it('prefers local commands, then matches the longest phrase in scope', () => {
+    const global = command('global', ['look', 'look under']);
+    const local = command('local', ['look'], ['room']);
+
+    expect(matchParserCommandSpec('look under rug', [global], 'room')?.matchedPhrase).toBe(
+      'look under'
+    );
+    expect(matchParserCommandSpec('look under rug', [global, local], 'room')?.command.id).toBe(
+      'local'
+    );
+    expect(matchParserCommandSpec('look under rug', [global, local], 'other')?.matchedPhrase).toBe(
+      'look under'
+    );
+  });
+
+  it('removes all commands in duplicate id, overlapping phrase, and structural-key conflicts', () => {
+    const commands = [
+      command('same', ['one']),
+      command('SAME', ['two']),
+      command('third', ['same phrase'], ['room', 'hall']),
+      command('fourth', ['same phrase'], ['hall']),
+      command('look_a', ['inspect a'], ['room'], {
+        action: 'look',
+        targetId: 'tv',
+        relation: 'under',
+      }),
+      command('look_b', ['inspect b'], ['room'], {
+        action: 'look',
+        targetId: 'tv',
+        relation: 'under',
+      }),
+    ];
+    const catalog = buildParserCommandCatalog(commands);
+
+    expect(catalog.commands).toEqual([]);
+    expect(catalog.diagnostics).toHaveLength(3);
+  });
+
+  it('matches scene membership and authored overrides', () => {
+    const global = command('global', []);
+    const local = command('local', [], ['room'], {
+      action: 'examine',
+      targetId: 'tv',
+      relation: 'in',
+    });
+
+    expect(isCommandInScene(global, 'other')).toBe(true);
+    expect(isCommandInScene(local, 'other')).toBe(false);
+    expect(findCommandOverride([global, local], 'room', 'examine', 'tv', 'in')).toBe(local);
+    expect(findCommandOverride([global, local], 'room', 'examine', 'tv', 'under')).toBeNull();
+  });
+});

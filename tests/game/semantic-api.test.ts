@@ -55,6 +55,42 @@ describe('Game semantic API', () => {
     expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(true);
   });
 
+  it('uses the background NPC scene and actor reveal set for LOOK', () => {
+    const fixture = createGameSemanticFixture();
+    const player = fixture.addPlayer('Hero', 0, 0);
+    const background = fixture.addScene('background_scene');
+    const npc = new Actor(fixture.game, 0, 0, 10, 10, 'Watcher');
+    background.addEntity(npc);
+    const sofa = new Entity(fixture.game, 0, 0, 40, 20, 'Sofa');
+    background.addEntity(sofa);
+    fixture.textAssets.setObject(sofa.name, { title: 'Sofa', description: 'A worn sofa.' });
+    const note = new Entity(fixture.game, 0, 0, 10, 10, 'HiddenNote');
+    note.spatial = { parentNodeId: sofa.name, relation: 'under' };
+    note.hidden = 'lookable';
+    background.addEntity(note);
+    fixture.textAssets.setObject(note.name, { title: 'Note', description: 'A hidden note.' });
+    const receipt = new Entity(fixture.game, 0, 0, 10, 10, 'HiddenReceipt');
+    receipt.spatial = { parentNodeId: sofa.name, relation: 'in' };
+    receipt.hidden = 'lookable';
+    background.addEntity(receipt);
+    fixture.textAssets.setObject(receipt.name, {
+      title: 'Receipt',
+      description: 'A hidden receipt.',
+    });
+
+    const outcome = fixture.game.lookEntityForActor(npc, sofa);
+    const relationOutcome = fixture.game.describeSpatialRelation(sofa.name, 'in', npc);
+
+    expect(outcome.status).toBe('ok');
+    expect(outcome.data?.discoveredEntityIds).toContain(note.name);
+    expect(relationOutcome.data?.discoveredEntityIds).toContain(receipt.name);
+    expect(background.isHiddenEntityRevealed(note, npc)).toBe(true);
+    expect(background.isHiddenEntityRevealed(receipt, npc)).toBe(true);
+    expect(background.isHiddenEntityRevealed(note, player)).toBe(false);
+    expect(background.isHiddenEntityRevealed(receipt, player)).toBe(false);
+    expect(fixture.scene.isHiddenEntityRevealed(note, player)).toBe(false);
+  });
+
   it('lookEntity turns the player toward a visible scene object', () => {
     const fixture = createGameSemanticFixture();
     const player = fixture.addPlayer('Hero', 0, 0);

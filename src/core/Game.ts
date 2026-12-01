@@ -961,8 +961,12 @@ export class Game implements IGame {
     return this.semantic.examineEntityForActor(actor, entity, options);
   }
 
-  describeSpatialRelation(anchorNodeId: string, relation: SpatialRelationType): GameActionOutcome {
-    return this.semantic.describeSpatialRelation(anchorNodeId, relation);
+  describeSpatialRelation(
+    anchorNodeId: string,
+    relation: SpatialRelationType,
+    actor?: Actor | null
+  ): GameActionOutcome {
+    return this.semantic.describeSpatialRelation(anchorNodeId, relation, actor);
   }
 
   getRelationScopedTakeCandidates(

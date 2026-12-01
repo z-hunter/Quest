@@ -10,11 +10,11 @@ const hasGroupTag = (groupID: string | null | undefined, tag: string): boolean =
     .map((entry) => entry.trim())
     .includes(tag);
 
-ScriptRegistry.register('tv_power_changed', ({ game, args }) => {
+ScriptRegistry.register('tv_power_changed', ({ game, args, scene: scriptScene }) => {
   const value = args?.value;
   if (value !== 'on' && value !== 'off') return;
 
-  const scene = game.sceneManager.currentScene;
+  const scene = scriptScene || game.sceneManager.currentScene;
   const sceneObjects: SceneObject[] =
     typeof scene?.getAllSceneObjects === 'function' ? scene.getAllSceneObjects() : [];
 
@@ -25,14 +25,14 @@ ScriptRegistry.register('tv_power_changed', ({ game, args }) => {
     });
 
   if (value === 'on') {
-    if (ScriptRegistry.isRunning(GLOW_SCRIPT_ID)) {
-      ScriptRegistry.stop(GLOW_SCRIPT_ID);
+    if (ScriptRegistry.isRunning(GLOW_SCRIPT_ID, scene?.id)) {
+      ScriptRegistry.stop(GLOW_SCRIPT_ID, scene?.id);
     }
     if (ScriptRegistry.has(GLOW_SCRIPT_ID)) {
-      ScriptRegistry.execute(GLOW_SCRIPT_ID, { game });
+      ScriptRegistry.execute(GLOW_SCRIPT_ID, { game, scene });
     }
     return;
   }
 
-  ScriptRegistry.stop(GLOW_SCRIPT_ID);
+  if (scene) ScriptRegistry.stop(GLOW_SCRIPT_ID, scene.id);
 });

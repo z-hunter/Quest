@@ -1,10 +1,10 @@
 {
   "title": "TV cabinet",
   "description": "The TV cabinet has convenient shelves inside for electronic equipment and videocassettes.",
-  "details": "It feels as though this cabinet was fashioned from the very same wooden panels that cover the walls here. It seems that being a carpenter back in the 70s wasn't such a bad gig after all.",
+  "details": "It looks like the massive TV cabinet is made of the same wood as the wall paneling. Being a carpenter in the 70s must have been a pretty good gig. \n To make watching TV from the sofa more comfortable, the cabinet is positioned at a slight angle to the wall.",
   "lore": "",
   "memory": [],
   "objectives": [],
   "takeFailure": "This thing is damn heavy, especially with the equipment on it.",
-  "synonyms": []
+  "synonyms": ["TV stand"]
 }

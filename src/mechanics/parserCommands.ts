@@ -1,4 +1,5 @@
 import type { ParserCommandSpec } from './parserTypes';
+import type { SpatialRelationType } from '../scene/spatialTypes';
 
 export type ParserCommandMatch = {
   command: ParserCommandSpec;
@@ -6,6 +7,72 @@ export type ParserCommandMatch = {
   remainder: string;
   argumentValues: Record<string, string | null>;
 };
+
+export function isCommandInScene(command: ParserCommandSpec, sceneId: string): boolean {
+  return !command.scenes?.length || command.scenes.includes(sceneId);
+}
+
+export function findCommandOverride(
+  commands: ParserCommandSpec[],
+  sceneId: string,
+  action: 'look' | 'examine',
+  targetId: string,
+  relation?: SpatialRelationType
+): ParserCommandSpec | null {
+  return (
+    commands.find(
+      (command) =>
+        isCommandInScene(command, sceneId) &&
+        command.override?.action === action &&
+        command.override.targetId === targetId &&
+        command.override.relation === relation
+    ) || null
+  );
+}
+
+function overlapsScope(a: ParserCommandSpec, b: ParserCommandSpec): boolean {
+  return (
+    !a.scenes?.length || !b.scenes?.length || a.scenes.some((scene) => b.scenes?.includes(scene))
+  );
+}
+
+export function buildParserCommandCatalog(commands: ParserCommandSpec[]): {
+  commands: ParserCommandSpec[];
+  diagnostics: string[];
+} {
+  const conflicts = new Set<number>();
+  const diagnostics: string[] = [];
+  for (let i = 0; i < commands.length; i += 1) {
+    for (let j = i + 1; j < commands.length; j += 1) {
+      const a = commands[i];
+      const b = commands[j];
+      const reason =
+        a.id.trim().toLowerCase() === b.id.trim().toLowerCase()
+          ? 'duplicate id'
+          : overlapsScope(a, b) &&
+              a.phrases.some((phrase) =>
+                b.phrases.some(
+                  (other) => phrase.trim().toLowerCase() === other.trim().toLowerCase()
+                )
+              )
+            ? 'duplicate phrase'
+            : overlapsScope(a, b) &&
+                a.override &&
+                b.override &&
+                a.override.action === b.override.action &&
+                a.override.targetId === b.override.targetId &&
+                a.override.relation === b.override.relation
+              ? 'duplicate structural key'
+              : null;
+      if (reason) {
+        conflicts.add(i);
+        conflicts.add(j);
+        diagnostics.push(`Conflicting parser commands '${a.id}' and '${b.id}': ${reason}.`);
+      }
+    }
+  }
+  return { commands: commands.filter((_command, index) => !conflicts.has(index)), diagnostics };
+}
 
 function sortByLengthDesc(values: string[]): string[] {
   return [...values].sort((a, b) => b.length - a.length);
@@ -94,26 +161,37 @@ function extractArgumentValues(
 
 export function matchParserCommandSpec(
   input: string,
-  commands: ParserCommandSpec[]
+  commands: ParserCommandSpec[],
+  sceneId?: string
 ): ParserCommandMatch | null {
   const trimmed = input.trim();
   if (!trimmed) return null;
   const lowered = trimmed.toLowerCase();
 
-  for (const command of commands) {
-    const phrases = sortByLengthDesc(
-      (command.phrases || []).map((item) => item.trim()).filter(Boolean)
-    );
-    for (const phrase of phrases) {
-      const normalizedPhrase = phrase.toLowerCase();
-      if (!startsWithPhrase(lowered, normalizedPhrase)) continue;
-      return {
-        command,
-        matchedPhrase: phrase,
-        remainder: trimmed.slice(phrase.length).trim(),
-        argumentValues: extractArgumentValues(command, trimmed.slice(phrase.length).trim()),
-      };
-    }
+  const localCommands =
+    sceneId === undefined
+      ? commands
+      : commands.filter((command) => command.scenes?.includes(sceneId));
+  const globalCommands =
+    sceneId === undefined ? [] : commands.filter((command) => !command.scenes?.length);
+  const candidates = [
+    ...localCommands.map((command) => ({ command, scopeOrder: 0 })),
+    ...globalCommands.map((command) => ({ command, scopeOrder: 1 })),
+  ]
+    .flatMap(({ command, scopeOrder }) =>
+      sortByLengthDesc((command.phrases || []).map((item) => item.trim()).filter(Boolean)).map(
+        (phrase) => ({ command, phrase, scopeOrder })
+      )
+    )
+    .sort((a, b) => a.scopeOrder - b.scopeOrder || b.phrase.length - a.phrase.length);
+  for (const { command, phrase } of candidates) {
+    if (!startsWithPhrase(lowered, phrase.toLowerCase())) continue;
+    return {
+      command,
+      matchedPhrase: phrase,
+      remainder: trimmed.slice(phrase.length).trim(),
+      argumentValues: extractArgumentValues(command, trimmed.slice(phrase.length).trim()),
+    };
   }
 
   return null;

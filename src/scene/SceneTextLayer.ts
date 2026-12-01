@@ -283,7 +283,11 @@ export function getSceneTextLayerAccessState(
   };
 }
 
-export function buildSceneTextLayerSnapshot(scene: Scene, game: IGame): SceneTextLayerSnapshot {
+export function buildSceneTextLayerSnapshot(
+  scene: Scene,
+  game: IGame,
+  revealedHiddenEntities?: ReadonlySet<string>
+): SceneTextLayerSnapshot {
   const allObjects = scene.getAllSceneObjects();
   const objectById = new Map(allObjects.map((object) => [object.name, object] as const));
   const titleById = new Map(
@@ -293,7 +297,14 @@ export function buildSceneTextLayerSnapshot(scene: Scene, game: IGame): SceneTex
   const entries: SceneTextLayerEntry[] = [];
 
   for (const object of allObjects) {
-    const accessState = getSceneTextLayerAccessState(scene, game, object, objectById, titleById);
+    const accessState = getSceneTextLayerAccessState(
+      scene,
+      game,
+      object,
+      objectById,
+      titleById,
+      revealedHiddenEntities
+    );
     const title = accessState.title;
     if (!title) continue;
     const inventorySlot = getInventorySlotProjection(game, object);

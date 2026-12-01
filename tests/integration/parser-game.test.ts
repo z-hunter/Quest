@@ -5,6 +5,7 @@ import { Parser } from '../../src/mechanics/Parser';
 import { createLlmProvider } from '../../src/mechanics/llm/createLlmProvider';
 import { ComponentSystem } from '../../src/systems/ComponentSystem';
 import { Actor } from '../../src/entities/Actor';
+import type { ParserCommandSpec } from '../../src/mechanics/parserTypes';
 
 function inventoryNames(fixture: any): string[] {
   return fixture.game.inventory.map((entity: any) => entity.name);
@@ -34,6 +35,99 @@ async function finishAutoApproach(fixture: any): Promise<void> {
 }
 
 describe('Parser + game integration smoke', () => {
+  it('lets a structural LOOK override replace the action before hidden-target reveal', () => {
+    const fixture = createGameSemanticFixture();
+    const player = fixture.addPlayer('Hero', 0, 0);
+    const panel = fixture.addEntity('panel', {
+      title: 'Panel',
+      description: 'A concealed panel.',
+    });
+    panel.hidden = 'lookable';
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'look_panel_override',
+        phrases: ['look at the panel'],
+        arguments: [],
+        scenes: [fixture.scene.id],
+        override: { action: 'look', targetId: panel.name },
+        plan: [{ type: 'showText', text: 'The panel is still sealed.' }],
+      } satisfies ParserCommandSpec,
+    ]);
+    const emitActorAction = vi.spyOn(fixture.game, 'emitActorAction');
+
+    const outcome = fixture.game.lookEntityForActor(player, panel);
+
+    expect(
+      [outcome.message, ...((outcome as any).displayMessages || [])].filter(Boolean).join('\n')
+    ).toContain('The panel is still sealed.');
+    expect(fixture.scene.isHiddenEntityRevealed(panel, player)).toBe(false);
+    expect(emitActorAction.mock.calls.filter(([, action]) => action === 'look')).toHaveLength(1);
+    expect(emitActorAction.mock.calls.some(([, action]) => action === 'command')).toBe(false);
+  });
+
+  it('keeps the canonical semantic result when a LOOK override requests the standard action', () => {
+    const fixture = createGameSemanticFixture();
+    const player = fixture.addPlayer('Hero', 0, 0);
+    const note = fixture.addEntity('note', {
+      title: 'Note',
+      description: 'A folded note.',
+    });
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'look_note_override',
+        phrases: ['look at the note'],
+        arguments: [],
+        scenes: [fixture.scene.id],
+        override: { action: 'look', targetId: note.name },
+        plan: [{ type: 'runStandardAction' }, { type: 'showText', text: 'The ink is still wet.' }],
+      } satisfies ParserCommandSpec,
+    ]);
+
+    const outcome = fixture.game.lookEntityForActor(player, note);
+
+    expect(outcome.code).toBe('entity_description');
+    expect(outcome.message).toBe('A folded note.\nThe ink is still wet.');
+    expect(outcome.data?.overrideApplied).toBe(true);
+    expect(outcome.data?.standardActionRan).toBe(true);
+    expect(outcome.data?.originalOutcome).toMatchObject({
+      code: 'entity_description',
+      message: 'A folded note.',
+    });
+  });
+
+  it('keeps direct LOOK descriptive without revealing a relation-scoped override target', async () => {
+    const fixture = createGameSemanticFixture();
+    fixture.addPlayer('Hero', 0, 0);
+    const sofa = fixture.addEntity('sofa', {
+      title: 'Sofa',
+      description: 'A worn sofa.',
+    });
+    const key = fixture.addEntity('key', {
+      title: 'Key',
+      description: 'A small brass key.',
+      spatial: { parentNodeId: sofa.name, relation: 'under' },
+    });
+    key.hidden = 'lookable';
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'look_under_sofa_override',
+        phrases: ['look under sofa'],
+        arguments: [],
+        scenes: [fixture.scene.id],
+        override: { action: 'look', targetId: sofa.name, relation: 'under' },
+        plan: [{ type: 'showText', text: 'The underside stays a mystery.' }],
+      } satisfies ParserCommandSpec,
+    ]);
+
+    const directMessages = await runSemanticParser(fixture, 'look sofa');
+    expect(directMessages.at(-1)).toBe('A worn sofa.');
+    expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(false);
+
+    const relationMessages = await runSemanticParser(fixture, 'look under sofa');
+    expect(relationMessages.at(-1)).toBe('The underside stays a mystery.');
+    expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(false);
+  });
+
   it('executes the player GIVE command into a protected Actor inventory', async () => {
     const fixture = createGameSemanticFixture();
     const player = fixture.addPlayer('Hero', 0, 0);

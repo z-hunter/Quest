@@ -323,7 +323,7 @@ export class LlmCascade {
     promptAssets: Record<string, unknown>
   ): PreparedStaticPrompt {
     const staticContext = this.buildStaticContext(context);
-    const staticInstructions = this.buildStaticInstructions(promptAssets);
+    const staticInstructions = this.buildStaticInstructions(promptAssets, context.scene?.id);
     const staticSceneBlock = [
       '## Scene-Static Context',
       'This block is stable for the current scene-static prompt cache key.',
@@ -359,7 +359,7 @@ export class LlmCascade {
     };
   }
 
-  private buildStaticInstructions(promptAssets: Record<string, unknown>): string {
+  private buildStaticInstructions(promptAssets: Record<string, unknown>, sceneId?: string): string {
     return [
       '## Static Prompt Asset Instructions',
       ...this.sectionFromList(
@@ -395,7 +395,7 @@ export class LlmCascade {
       JSON.stringify(this.buildDirectGameMasterActions()),
       '',
       '### Available Authored Parser Commands',
-      JSON.stringify(this.buildAvailableCustomCommands()),
+      JSON.stringify(this.buildAvailableCustomCommands(sceneId)),
     ]
       .filter(Boolean)
       .join('\n');
@@ -763,7 +763,7 @@ export class LlmCascade {
 
     if (parsed.kind === 'clarification') {
       const pendingAction = this.isRecord(parsed.pendingAction)
-        ? this.validateAction(parsed.pendingAction)
+        ? this.validateAction(parsed.pendingAction, context?.scene?.id)
         : null;
       if (pendingAction) {
         const normalizedPendingAction = this.normalizeClarificationPendingAction(
@@ -828,7 +828,7 @@ export class LlmCascade {
     const filteredActions: unknown[] = [];
 
     for (const action of parsed.actions) {
-      const validated = this.validateAction(action);
+      const validated = this.validateAction(action, context?.scene?.id);
       if (validated) {
         actions.push(validated);
       } else {
@@ -1012,7 +1012,7 @@ export class LlmCascade {
     );
   }
 
-  private validateAction(action: unknown): ParserToolAction | null {
+  private validateAction(action: unknown, sceneId?: string): ParserToolAction | null {
     if (!this.isRecord(action)) return null;
     if (typeof action.type !== 'string' || !ALLOWED_ACTION_TYPES.has(action.type)) return null;
 
@@ -1107,7 +1107,7 @@ export class LlmCascade {
       }
       case 'runCustomCommand': {
         const commandId = this.asString(action.commandId);
-        if (!commandId || !this.isKnownCustomCommand(commandId)) return null;
+        if (!commandId || !this.isKnownCustomCommand(commandId, sceneId)) return null;
         const args = this.asStringMap(action.arguments);
         return args === null
           ? null
@@ -1254,10 +1254,15 @@ export class LlmCascade {
     ];
   }
 
-  private buildAvailableCustomCommands(): Array<Record<string, unknown>> {
+  private buildAvailableCustomCommands(sceneId?: string): Array<Record<string, unknown>> {
     const commands = this.getTextAssets()?.getParserCommands?.() || [];
     return commands
-      .filter((command) => command.id && Array.isArray(command.phrases))
+      .filter(
+        (command) =>
+          command.id &&
+          Array.isArray(command.phrases) &&
+          (!command.scenes?.length || (sceneId !== undefined && command.scenes.includes(sceneId)))
+      )
       .map((command) =>
         this.compactRecord({
           id: command.id,
@@ -1281,9 +1286,11 @@ export class LlmCascade {
       );
   }
 
-  private isKnownCustomCommand(commandId: string): boolean {
+  private isKnownCustomCommand(commandId: string, sceneId?: string): boolean {
     return (this.getTextAssets()?.getParserCommands?.() || []).some(
-      (command) => command.id === commandId
+      (command) =>
+        command.id === commandId &&
+        (!command.scenes?.length || (sceneId !== undefined && command.scenes.includes(sceneId)))
     );
   }
 

@@ -24,8 +24,8 @@ const randomBetween = (min: number, max: number) => min + Math.random() * (max -
  *
  * Usage: #RUN tv_glow
  */
-ScriptRegistry.register('tv_glow', ({ api, game }) => {
-  const scene = game.sceneManager.currentScene;
+ScriptRegistry.register('tv_glow', ({ api, game, scene: scriptScene }) => {
+  const scene = scriptScene || game.sceneManager.currentScene;
   const sceneEntities: any[] = scene?.entities || [];
   const glowQuads: QuadObject[] = sceneEntities.filter(
     (entity: any): entity is QuadObject =>

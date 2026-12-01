@@ -42,7 +42,11 @@ export interface IGame {
     entity: SceneObject,
     options?: { relation?: SpatialRelationType | null }
   ): GameActionOutcome;
-  describeSpatialRelation(anchorNodeId: string, relation: SpatialRelationType): GameActionOutcome;
+  describeSpatialRelation(
+    anchorNodeId: string,
+    relation: SpatialRelationType,
+    actor?: Actor | null
+  ): GameActionOutcome;
   getRelationScopedTakeCandidates?(
     anchor: SceneObject,
     relation: SpatialRelationType | 'near'

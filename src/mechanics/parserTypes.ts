@@ -2,6 +2,7 @@ import type { GameActionOutcome } from '../core/GameActionTypes';
 import type { Entity } from '../entities/Entity';
 import type { SceneObject } from '../entities/SceneObject';
 import type { StateValue } from '../systems/ComponentSystem';
+import type { SpatialRelationType } from '../scene/spatialTypes';
 
 export type ParserEntityLocationContext = {
   relation: Exclude<ParserRelationType, 'near'>;
@@ -213,6 +214,17 @@ export type ParserCommandActionSpec =
       missingMessageId?: string;
       missingMessage?: string;
     }
+  | ({
+      type: 'requireState';
+      stateId: string;
+      operator: 'eq' | 'gt' | 'gte' | 'lt' | 'lte';
+      value: StateValue;
+      missingMessageId?: string;
+      missingMessage?: string;
+    } & ({ entityId: string; entityRef?: never } | { entityRef: string; entityId?: never }))
+  | {
+      type: 'runStandardAction';
+    }
   | {
       type: 'setEntityState';
       entityId: string;
@@ -241,6 +253,8 @@ export type ParserCommandSpec = {
   phrases: string[];
   arguments: ParserCommandArgumentSpec[];
   plan: ParserCommandActionSpec[];
+  scenes?: string[];
+  override?: { action: 'look' | 'examine'; targetId: string; relation?: SpatialRelationType };
   messages?: Record<string, string>;
 };
 

@@ -1,0 +1,10 @@
+{
+  "title": "clothing",
+  "description": "Outerwear that you don’t currently need is hanging on the rack.",
+  "details": "You quickly rummaged through the pockets of the hanging jacket to make sure you hadn’t left anything behind.",
+  "lore": "",
+  "memory": [],
+  "objectives": [],
+  "takeFailure": "This isn't appropriate for the weather.",
+  "synonyms": ["clothes", "jackets", "outwear"]
+}

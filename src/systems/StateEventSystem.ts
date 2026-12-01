@@ -62,7 +62,7 @@ export class StateEventSystem {
       valueType: component.valueType,
       source,
     });
-    this.applyStateParserNoteTextAsset(game, entity, component.id);
+    this.applyStateParserNoteTextAsset(game, entity, component.id, entity.scene);
 
     return {
       ok: true,
@@ -120,7 +120,7 @@ export class StateEventSystem {
     game: IGame,
     entity: SceneObject,
     stateId: string,
-    scene: Scene | null | undefined = game.sceneManager?.currentScene
+    scene: Scene | null | undefined = entity.scene || game.sceneManager?.currentScene
   ): void {
     const component = ComponentSystem.getStateComponent(entity, stateId);
     if (!component?.parserNoteTextAssets || !scene) return;
@@ -170,7 +170,7 @@ export class StateEventSystem {
 
     for (const scriptId of scriptIds) {
       if (ScriptRegistry.has(scriptId)) {
-        ScriptRegistry.execute(scriptId, { game, entity, args });
+        ScriptRegistry.execute(scriptId, { game, entity, args, scene: entity.scene });
       } else {
         console.warn(`[StateEventSystem] Script not found for state event: ${scriptId}`);
       }

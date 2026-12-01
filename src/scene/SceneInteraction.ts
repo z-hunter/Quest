@@ -227,6 +227,7 @@ function hasClickOutput(scene: Scene, obj: SceneObject): boolean {
   if (isWalkboxObject(obj)) {
     return false;
   }
+  if (hasLookOverrideForTarget(scene, obj)) return canActivateOnClick(obj);
   const titleOwner = resolveSubtriggerTarget(scene, obj);
   const accessState = getSceneTextLayerAccessState(scene, scene.game, titleOwner);
   if (accessState.hiddenReason === 'examinable') {
@@ -239,8 +240,28 @@ function hasClickOutput(scene: Scene, obj: SceneObject): boolean {
   return !!(title && title.trim());
 }
 
+function hasLookOverrideForTarget(scene: Scene, obj: SceneObject): boolean {
+  let target: SceneObject | null = resolveSubtriggerTarget(scene, obj);
+  if (scene.game.actorCommands.hasOverride(scene.id, 'look', target.name)) return true;
+  while (target?.spatial?.parentNodeId) {
+    if (
+      scene.game.actorCommands.hasOverride(
+        scene.id,
+        'look',
+        target.spatial.parentNodeId,
+        target.spatial.relation || undefined
+      )
+    ) {
+      return true;
+    }
+    target = scene.getObjectByName(target.spatial.parentNodeId);
+  }
+  return false;
+}
+
 function revealLookableByClick(scene: Scene, obj: SceneObject): void {
   const titleOwner = resolveSubtriggerTarget(scene, obj);
+  if (hasLookOverrideForTarget(scene, titleOwner)) return;
   const accessState = getSceneTextLayerAccessState(scene, scene.game, titleOwner);
   if (accessState.hiddenReason === 'lookable') {
     scene.revealHiddenEntity(titleOwner);
@@ -249,6 +270,7 @@ function revealLookableByClick(scene: Scene, obj: SceneObject): void {
 
 function shouldSuppressTitleByHiddenState(scene: Scene, obj: SceneObject): boolean {
   const titleOwner = resolveSubtriggerTarget(scene, obj);
+  if (hasLookOverrideForTarget(scene, titleOwner)) return true;
   const accessState = getSceneTextLayerAccessState(scene, scene.game, titleOwner);
   return accessState.hiddenReason === 'examinable';
 }
@@ -488,7 +510,9 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
         return;
       }
       revealLookableByClick(scene, subsceneHit);
-      const seeMessage = scene.game.getSeeMessage(subsceneHit);
+      const seeMessage = hasLookOverrideForTarget(scene, subsceneHit)
+        ? null
+        : scene.game.getSeeMessage(subsceneHit);
       const title = shouldSuppressTitleByHiddenState(scene, subsceneHit)
         ? null
         : scene.game.textAssets.getResolvedObjectField(subsceneHit, 'title');
@@ -521,7 +545,9 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
       return;
     }
     revealLookableByClick(scene, hitObj);
-    const seeMessage = scene.game.getSeeMessage(hitObj);
+    const seeMessage = hasLookOverrideForTarget(scene, hitObj)
+      ? null
+      : scene.game.getSeeMessage(hitObj);
     const title = shouldSuppressTitleByHiddenState(scene, hitObj)
       ? null
       : scene.game.textAssets.getResolvedObjectField(hitObj, 'title');
@@ -550,7 +576,9 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
       return;
     }
     revealLookableByClick(scene, visibleHitObj);
-    const seeMessage = scene.game.getSeeMessage(visibleHitObj);
+    const seeMessage = hasLookOverrideForTarget(scene, visibleHitObj)
+      ? null
+      : scene.game.getSeeMessage(visibleHitObj);
     const title = shouldSuppressTitleByHiddenState(scene, visibleHitObj)
       ? null
       : scene.game.textAssets.getResolvedObjectField(visibleHitObj, 'title');

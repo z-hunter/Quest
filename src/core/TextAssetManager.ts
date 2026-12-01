@@ -3,6 +3,7 @@ import type { SceneObject } from '../entities/SceneObject';
 import { normalizeGroupIdList } from '../utils/GroupIds';
 import type { ParserLexiconAsset, ParserTrainingAsset } from '../mechanics/parserLanguage';
 import type { ParserCommandSpec } from '../mechanics/parserTypes';
+import { buildParserCommandCatalog } from '../mechanics/parserCommands';
 import {
   deleteProjectFile,
   ensureProjectFile,
@@ -781,8 +782,10 @@ export class TextAssetManager {
     );
 
     const commands = loaded.filter((command): command is ParserCommandSpec => !!command);
+    const catalog = buildParserCommandCatalog(commands);
+    catalog.diagnostics.forEach((diagnostic) => console.warn(`[TextAssetManager] ${diagnostic}`));
     this.parserCommandsCache = commands.length
-      ? commands
+      ? catalog.commands
       : structuredClone(DEFAULT_PARSER_COMMANDS);
     this.parserCommandsLoaded = true;
     return this.parserCommandsCache;
@@ -1015,6 +1018,13 @@ export class TextAssetManager {
           : undefined,
       })),
       plan: spec.plan,
+      scenes: Array.isArray(spec.scenes)
+        ? spec.scenes.map((scene) => String(scene).trim()).filter(Boolean)
+        : undefined,
+      override:
+        spec.override && ['look', 'examine'].includes(spec.override.action)
+          ? { ...spec.override, targetId: String(spec.override.targetId).trim() }
+          : undefined,
       messages: spec.messages || undefined,
     };
   }

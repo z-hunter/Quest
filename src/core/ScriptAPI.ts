@@ -5,6 +5,7 @@ import { SoundManager, type SoundOptions } from '../systems/SoundManager';
 import { ComponentSystem, type StateValue } from '../systems/ComponentSystem';
 import { StateEventSystem } from '../systems/StateEventSystem';
 import type { SceneObject } from '../entities/SceneObject';
+import type { Scene } from '../scene/Scene';
 
 export interface CustomTimer {
   id: number;
@@ -18,14 +19,16 @@ export interface CustomTimer {
 export class ScriptAPI {
   public scope: 'scene' | 'global' = 'scene';
   public boundSceneId: string | null = null;
+  private readonly scene: Scene | null;
 
   private timers: Map<number, CustomTimer> = new Map();
   private nextTimerId: number = 1;
   private game: IGame;
 
-  constructor(game: IGame) {
+  constructor(game: IGame, scene: Scene | null = game.sceneManager.currentScene) {
     this.game = game;
-    this.boundSceneId = this.game.sceneManager.currentScene?.id || null;
+    this.scene = scene;
+    this.boundSceneId = scene?.id || null;
   }
 
   /**
@@ -121,7 +124,7 @@ export class ScriptAPI {
    * @returns The QuadObject or null if not found
    */
   getQuad(name: string): QuadObject | null {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = this.scene;
     if (!scene) return null;
 
     const entity = scene.findEntity(name);
@@ -139,7 +142,7 @@ export class ScriptAPI {
    * @returns The Actor instance or null if not found
    */
   getActor(name: string) {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = this.scene;
     if (!scene) return null;
 
     const entity = scene.findEntity(name);
@@ -155,7 +158,7 @@ export class ScriptAPI {
    * @returns The Entity instance or null if not found
    */
   getEntity(name: string) {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = this.scene;
     if (!scene) return null;
     return scene.findEntity(name) as any;
   }
@@ -165,7 +168,7 @@ export class ScriptAPI {
       return objectIdOrObject || null;
     }
 
-    const scene = this.game.sceneManager.currentScene;
+    const scene = this.scene;
     if (!scene) return null;
     return scene.getObjectByName(objectIdOrObject);
   }
@@ -192,7 +195,7 @@ export class ScriptAPI {
   }
 
   transferActor(actorName: string, targetSceneId: string, targetEntryId?: string | null): boolean {
-    const scene = this.game.sceneManager.currentScene;
+    const scene = this.scene;
     if (!scene) return false;
     const actor = scene.findEntity(actorName);
     if (!(actor instanceof Actor)) return false;

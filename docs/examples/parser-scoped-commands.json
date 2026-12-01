@@ -1,0 +1,86 @@
+[
+  {
+    "id": "living_room_turn_on_tv",
+    "scenes": ["living_room_v1"],
+    "phrases": ["turn on tv", "turn tv on"],
+    "arguments": [],
+    "plan": [
+      {
+        "type": "requireEntityAvailable",
+        "entityId": "tv_remote",
+        "scopes": ["held", "reachable"],
+        "missingMessage": "You need the remote."
+      },
+      {
+        "type": "requireState",
+        "entityId": "tv_remote",
+        "stateId": "charge_percent",
+        "operator": "gt",
+        "value": 0,
+        "missingMessage": "The remote batteries are dead."
+      },
+      { "type": "setEntityState", "entityId": "tv", "stateId": "power", "value": "on" },
+      { "type": "showText", "text": "The television comes to life." }
+    ]
+  },
+  {
+    "id": "office_turn_on_tv",
+    "scenes": ["office_v2"],
+    "phrases": ["turn on tv", "turn tv on"],
+    "arguments": [],
+    "plan": [
+      {
+        "type": "requireEntityAvailable",
+        "entityId": "ir_remote",
+        "scopes": ["held", "reachable"],
+        "missingMessage": "You need the infrared remote."
+      },
+      {
+        "type": "requireState",
+        "entityId": "ir_remote",
+        "stateId": "battery",
+        "operator": "eq",
+        "value": "charged",
+        "missingMessage": "The remote has no charge."
+      },
+      { "type": "setEntityState", "entityId": "television", "stateId": "power", "value": "on" },
+      { "type": "showText", "text": "The office television switches on." }
+    ]
+  },
+  {
+    "id": "sofa_look_under",
+    "scenes": ["living_room_v1"],
+    "override": { "action": "look", "targetId": "Sofa", "relation": "under" },
+    "phrases": [],
+    "arguments": [],
+    "plan": [
+      {
+        "type": "requireState",
+        "entityId": "tv",
+        "stateId": "power",
+        "operator": "eq",
+        "value": "on",
+        "missingMessage": "Switch on the TV first."
+      },
+      { "type": "runStandardAction" }
+    ]
+  },
+  {
+    "id": "sofa_examine_under",
+    "scenes": ["living_room_v1"],
+    "override": { "action": "examine", "targetId": "Sofa", "relation": "under" },
+    "phrases": [],
+    "arguments": [],
+    "plan": [
+      {
+        "type": "requireState",
+        "entityId": "tv",
+        "stateId": "power",
+        "operator": "eq",
+        "value": "on",
+        "missingMessage": "Switch on the TV first."
+      },
+      { "type": "runStandardAction" }
+    ]
+  }
+]

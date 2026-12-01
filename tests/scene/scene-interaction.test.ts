@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { Entity } from '../../src/entities/Entity';
+import type { ParserCommandSpec } from '../../src/mechanics/parserTypes';
 import { QuadObject } from '../../src/entities/QuadObject';
 import {
   GAME_DESIGN_HEIGHT,
@@ -188,6 +189,32 @@ describe('Scene interaction text layer', () => {
     examinable.hidden = 'examinable';
 
     handleSceneClick(fixture.scene, 215, 155);
+    expect(fixture.messages).toHaveLength(0);
+  });
+
+  it('does not reveal a hidden spatial child protected by a LOOK relation override on click', () => {
+    const fixture = createSceneFixture();
+    fixture.addEntity('sofa', { title: null });
+    const key = fixture.addEntity('key', {
+      title: 'Key',
+      description: 'A hidden key.',
+      spatial: { parentNodeId: 'sofa', relation: 'under' },
+    });
+    key.hidden = 'lookable';
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'look_under_sofa_override',
+        phrases: ['look under sofa'],
+        arguments: [],
+        scenes: [fixture.scene.id],
+        override: { action: 'look', targetId: 'sofa', relation: 'under' },
+        plan: [{ type: 'showText', text: 'The underside stays a mystery.' }],
+      } satisfies ParserCommandSpec,
+    ]);
+
+    handleSceneClick(fixture.scene, 320, 180);
+
+    expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(false);
     expect(fixture.messages).toHaveLength(0);
   });
 

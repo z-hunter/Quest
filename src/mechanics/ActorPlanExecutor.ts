@@ -718,14 +718,16 @@ export class ActorPlanExecutor {
             ? this.game.openEntityForActor(actor, target)
             : this.game.closeEntityForActor(actor, target);
     const relationOutcomes =
-      (action === 'LOOK' || action === 'EXAMINE') && outcome.status === 'ok'
+      (action === 'LOOK' || action === 'EXAMINE') &&
+      outcome.status === 'ok' &&
+      !(outcome.data?.overrideApplied === true && outcome.data?.standardActionRan !== true)
         ? (relation
             ? [relation]
             : action === 'EXAMINE'
               ? (['in', 'on', 'under', 'behind'] as const)
               : []
           )
-            .map((candidate) => this.game.describeSpatialRelation(target.name, candidate))
+            .map((candidate) => this.game.describeSpatialRelation(target.name, candidate, actor))
             .filter(
               (candidate) =>
                 candidate.status === 'ok' &&

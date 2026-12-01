@@ -1,9 +1,11 @@
 import { ScriptAPI } from './ScriptAPI';
+import type { Scene } from '../scene/Scene';
 
 export type ScriptContext = {
   game: any;
   api: ScriptAPI;
   entity: any;
+  scene?: Scene | null;
   args?: any;
 };
 
@@ -20,12 +22,15 @@ export class ScriptRegistry {
     this.scripts.set(id, fn);
   }
 
-  static execute(id: string, context: Partial<ScriptContext> & { game: any }): void {
+  static execute(
+    id: string,
+    context: Partial<ScriptContext> & { game: any; scene?: Scene | null }
+  ): void {
     const script = this.scripts.get(id);
     if (script) {
       // console.log(`[ScriptRegistry] Executing: ${id}`);
       try {
-        const api = new ScriptAPI(context.game);
+        const api = new ScriptAPI(context.game, context.scene);
 
         // Track active script instance
         if (!this.activeScripts.has(id)) {
@@ -37,6 +42,7 @@ export class ScriptRegistry {
         const fullContext: ScriptContext = {
           game: context.game,
           entity: context.entity,
+          scene: context.scene,
           args: context.args,
           api: api,
         };
@@ -49,11 +55,17 @@ export class ScriptRegistry {
     }
   }
 
-  static stop(id: string): void {
+  static stop(id: string, sceneId?: string): void {
     const instances = this.activeScripts.get(id);
     if (instances) {
-      instances.forEach((api) => api.dispose());
-      this.activeScripts.delete(id);
+      const remaining = instances.filter((api) => {
+        const matches =
+          sceneId === undefined || (api.scope === 'scene' && api.boundSceneId === sceneId);
+        if (matches) api.dispose();
+        return !matches;
+      });
+      if (remaining.length) this.activeScripts.set(id, remaining);
+      else this.activeScripts.delete(id);
     }
   }
 
@@ -98,8 +110,11 @@ export class ScriptRegistry {
     return state;
   }
 
-  static isRunning(id: string): boolean {
-    return (this.activeScripts.get(id)?.length || 0) > 0;
+  static isRunning(id: string, sceneId?: string): boolean {
+    const instances = this.activeScripts.get(id) || [];
+    return sceneId === undefined
+      ? instances.length > 0
+      : instances.some((api) => api.scope === 'scene' && api.boundSceneId === sceneId);
   }
 
   static has(id: string): boolean {
