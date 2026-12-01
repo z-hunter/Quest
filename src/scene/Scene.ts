@@ -74,6 +74,7 @@ export interface SceneData {
   name: string;
   description?: string;
   textRedirects?: Record<string, string>;
+  scripts?: { gameStart?: string; firstEnter?: string };
   filename?: string;
   walkbox: {
     poly: { x: number; y: number }[];
@@ -160,6 +161,7 @@ export class Scene {
   // Default Camera (saved to scene file, restored on load/reset)
   defaultCamera: { x: number; y: number; zoom: number };
   textRedirects: Record<string, string> = {};
+  scripts: SceneData['scripts'] = undefined;
 
   // Subscene State
   private _activeSubscene: string | null = null;
@@ -1579,6 +1581,7 @@ export class Scene {
       name: this.name,
       description: this.description,
       textRedirects: this.textRedirects,
+      scripts: this.scripts,
       filename: this.filename,
       walkbox: this.walkbox.map((wb) => wb.toJSON()),
       triggerboxes: this.triggerboxes.map((tb) => tb.toJSON()),

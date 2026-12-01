@@ -107,6 +107,12 @@ export type SceneRuntimeSnapshot = {
   sceneLog?: SceneLogData;
 };
 
+export type SceneScriptProgress = {
+  gameStarted: boolean;
+  firstEnteredSceneIds: string[];
+  completedGameStartSceneIds: string[];
+};
+
 export class SceneManager {
   game: IGame;
   currentScene: Scene | null;
@@ -120,6 +126,11 @@ export class SceneManager {
   private sceneCacheMeta: Map<string, CachedSceneEntry>;
   private sceneTextPreloads: Map<string, Promise<void>>;
   private sceneCacheBudget: number;
+  private gameStarted = false;
+  private firstEnteredSceneIds = new Set<string>();
+  private completedGameStartSceneIds = new Set<string>();
+  private activatingFirstEnterSceneIds = new Set<string>();
+  private restoringSavedScenes = false;
 
   constructor(game: IGame) {
     this.game = game;
@@ -355,7 +366,11 @@ export class SceneManager {
     return { x: targetX, y: targetY };
   }
 
-  private finalizeSceneActivation(oldScene: Scene | null, scene: Scene): void {
+  private finalizeSceneActivation(
+    oldScene: Scene | null,
+    scene: Scene,
+    activateScripts = true
+  ): void {
     this.currentScene = scene;
     SoundManager.getInstance().setEnvironment(scene.soundEnv);
     if (oldScene !== scene) {
@@ -366,12 +381,63 @@ export class SceneManager {
     this.syncAssetCacheState();
     this.game.inventoryManager?.handleSceneChange?.();
     StateEventSystem.dispatchSceneStateEvents(this.game, scene, 'scene-load');
+    if (
+      activateScripts &&
+      !this.restoringSavedScenes &&
+      !this.game.editor?.enabled &&
+      !(this.game as any).spriteEditor?.active &&
+      scene.player
+    )
+      this.activateSceneScripts(scene);
     (this.game as any).parser?.prepareLlmStaticPromptForCurrentScene?.();
     this.exposeEntitiesToWindow();
     if (this.game.onSceneChange) {
       this.game.onSceneChange(scene.name);
     }
     this.evictScenesIfNeeded();
+  }
+
+  activateCurrentSceneScripts(): void {
+    if (
+      !this.game.editor?.enabled &&
+      !(this.game as any).spriteEditor?.active &&
+      this.currentScene?.player
+    ) {
+      this.activateSceneScripts(this.currentScene);
+    }
+  }
+
+  getSceneScriptProgress(): SceneScriptProgress {
+    return {
+      gameStarted: this.gameStarted,
+      firstEnteredSceneIds: [...this.firstEnteredSceneIds],
+      completedGameStartSceneIds: [...this.completedGameStartSceneIds],
+    };
+  }
+
+  private activateSceneScripts(scene: Scene): void {
+    if (!this.gameStarted) {
+      this.gameStarted = true;
+      const scriptId = scene.scripts?.gameStart;
+      if (scriptId && ScriptRegistry.executeSync(scriptId, { game: this.game, scene })) {
+        this.completedGameStartSceneIds.add(scene.id);
+      }
+    }
+    if (this.firstEnteredSceneIds.has(scene.id) || this.activatingFirstEnterSceneIds.has(scene.id))
+      return;
+    const scriptId = scene.scripts?.firstEnter;
+    if (!scriptId) {
+      this.firstEnteredSceneIds.add(scene.id);
+      return;
+    }
+    this.activatingFirstEnterSceneIds.add(scene.id);
+    try {
+      if (ScriptRegistry.executeSync(scriptId, { game: this.game, scene })) {
+        this.firstEnteredSceneIds.add(scene.id);
+      }
+    } finally {
+      this.activatingFirstEnterSceneIds.delete(scene.id);
+    }
   }
 
   transferActorToScene(
@@ -466,7 +532,7 @@ export class SceneManager {
     return targetScene;
   }
 
-  switchTo(sceneId: string, activator?: Actor): void {
+  switchTo(sceneId: string, activator?: Actor, activateScripts = true): void {
     const oldScene = this.currentScene;
     const scene = this.ensureSceneLoaded(sceneId);
     if (!scene) {
@@ -483,7 +549,7 @@ export class SceneManager {
       this.pendingEntryId = null;
     }
     this.pendingEntryId = null;
-    this.finalizeSceneActivation(oldScene, scene);
+    this.finalizeSceneActivation(oldScene, scene, activateScripts);
   }
 
   exposeEntitiesToWindow(): void {
@@ -517,7 +583,7 @@ export class SceneManager {
     }
   }
 
-  async loadScene(filename: string): Promise<void> {
+  async loadScene(filename: string, activateScripts = true): Promise<void> {
     try {
       const idFromPath = filename.replace('.json', '').replace(/\//g, '\\');
       const { isTauriRuntime, readProjectFileExisting } = await import('../platform/fileApi');
@@ -530,14 +596,19 @@ export class SceneManager {
         if (!response.ok) throw new Error('File not found');
         data = await response.json();
       }
-      await this.loadSceneData(data, idFromPath, filename);
+      await this.loadSceneData(data, idFromPath, filename, activateScripts);
     } catch (e) {
       console.error(e);
       this.game.showNotification?.('Failed to load scene');
     }
   }
 
-  async loadSceneData(data: any, filename?: string, explicitPath?: string): Promise<void> {
+  async loadSceneData(
+    data: any,
+    filename?: string,
+    explicitPath?: string,
+    activateScripts = true
+  ): Promise<void> {
     try {
       const sceneId = filename || data.id || 'loaded_scene';
 
@@ -552,11 +623,16 @@ export class SceneManager {
 
       this.syncSceneRegistration(newScene, undefined, data);
       this.cacheScene(newScene, false);
-      this.switchTo(newScene.id);
+      this.switchTo(newScene.id, undefined, activateScripts);
       await this.preloadSwitchSounds(newScene);
       await this.game.textAssets.preloadScene(newScene);
       StateEventSystem.syncSceneStateParserNotes(this.game, newScene);
-      this.syncSceneRegistration(newScene, undefined, newScene.toJSON());
+      this.syncSceneRegistration(
+        newScene,
+        undefined,
+        newScene.toJSON(),
+        !newScene.scripts?.gameStart && !newScene.scripts?.firstEnter
+      );
       await this.refreshSceneFootprint(newScene.id);
 
       if (this.game.editor) {
@@ -811,7 +887,7 @@ export class SceneManager {
     }
 
     if (originalSceneId && originalSceneId !== this.currentScene?.id) {
-      this.switchTo(originalSceneId);
+      this.switchTo(originalSceneId, undefined, false);
       await this.waitForSceneToSettle();
     }
 
@@ -859,7 +935,8 @@ export class SceneManager {
 
   restoreSavedScenes(
     savedScenes: Array<{ id: string; path: string; data: any }>,
-    currentSceneId: string
+    currentSceneId: string,
+    progress?: SceneScriptProgress
   ): void {
     const preparedScenes = savedScenes.map((saved) => ({
       saved,
@@ -888,7 +965,20 @@ export class SceneManager {
       this.cacheScene(scene, false);
     }
 
-    this.switchTo(currentSceneId);
+    const restoredProgress = progress ?? {
+      gameStarted: true,
+      firstEnteredSceneIds: [currentSceneId],
+      completedGameStartSceneIds: [],
+    };
+    this.gameStarted = restoredProgress.gameStarted;
+    this.firstEnteredSceneIds = new Set(restoredProgress.firstEnteredSceneIds);
+    this.completedGameStartSceneIds = new Set(restoredProgress.completedGameStartSceneIds);
+    this.restoringSavedScenes = true;
+    try {
+      this.switchTo(currentSceneId);
+    } finally {
+      this.restoringSavedScenes = false;
+    }
   }
 
   restoreSceneRuntimeSnapshot(sceneId: string, runtime: SceneRuntimeSnapshot): void {
@@ -955,6 +1045,7 @@ export class SceneManager {
     newScene.id = sceneId;
     if (data.description !== undefined) newScene.description = data.description;
     if (data.textRedirects) newScene.textRedirects = { ...data.textRedirects };
+    if (data.scripts) newScene.scripts = { ...data.scripts };
 
     if (data.camera) {
       newScene.defaultCamera = { ...data.camera };
@@ -1412,12 +1503,12 @@ export class SceneManager {
   private async loadProfileScene(sceneId: string): Promise<void> {
     const descriptor = this.sceneRegistry.get(sceneId);
     if (descriptor) {
-      this.switchTo(descriptor.id);
+      this.switchTo(descriptor.id, undefined, false);
       return;
     }
 
     const guessedFile = `${sceneId.replace(/\\/g, '/')}.json`;
-    await this.loadScene(guessedFile);
+    await this.loadScene(guessedFile, false);
   }
 
   private collectSceneSpriteNames(scene: Scene): Set<string> {

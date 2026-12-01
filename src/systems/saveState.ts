@@ -30,6 +30,12 @@ export type SavedSceneDelta = {
   runtime?: SceneRuntimeSaveState;
 };
 
+export type SceneScriptProgress = {
+  gameStarted: boolean;
+  firstEnteredSceneIds: string[];
+  completedGameStartSceneIds: string[];
+};
+
 export type SaveStateV1 = {
   format: typeof SAVE_STATE_ENGINE;
   version: typeof SAVE_STATE_VERSION;
@@ -37,6 +43,7 @@ export type SaveStateV1 = {
   compatibility: { minimumVersion: 1; authoredSceneHashes: Record<string, string> };
   game: { score: number };
   scenes: SavedSceneDelta[];
+  sceneProgress?: SceneScriptProgress;
   parser: { pendingState: ParserPendingState | null };
   npcPuppetMaster: NpcPuppetMasterSaveState;
   console: ConsoleState;
@@ -143,6 +150,21 @@ export function parseSaveState(input: unknown): SaveStateV1 {
   assert(isObject(input.game), 'game is required');
   assert(Number.isFinite(input.game.score), 'game.score must be a finite number');
   assert(Array.isArray(input.scenes), 'scenes must be an array');
+  if (input.sceneProgress !== undefined) {
+    assert(isObject(input.sceneProgress), 'sceneProgress must be an object');
+    assert(
+      typeof input.sceneProgress.gameStarted === 'boolean',
+      'sceneProgress.gameStarted must be boolean'
+    );
+    validateStringArray(
+      input.sceneProgress.firstEnteredSceneIds,
+      'sceneProgress.firstEnteredSceneIds'
+    );
+    validateStringArray(
+      input.sceneProgress.completedGameStartSceneIds,
+      'sceneProgress.completedGameStartSceneIds'
+    );
+  }
   const sceneIds = new Set<string>();
   for (const [index, scene] of input.scenes.entries()) {
     assert(isObject(scene), `scenes[${index}] must be an object`);

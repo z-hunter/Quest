@@ -57,6 +57,7 @@ export class SaveManager {
       compatibility: { minimumVersion: 1, authoredSceneHashes },
       game: { score: this.game.score },
       scenes,
+      sceneProgress: this.clone(this.game.sceneManager.getSceneScriptProgress()),
       parser: { pendingState: this.clone(this.game.parser.pendingState) },
       npcPuppetMaster: this.game.npcPuppetMaster.exportSaveState(),
       console: this.game.console.toJSON(),
@@ -166,7 +167,11 @@ export class SaveManager {
       };
     });
     this.game.npcPuppetMaster.haltAllNpcs();
-    this.game.sceneManager.restoreSavedScenes(savedScenes, parsed.metadata.currentSceneId);
+    this.game.sceneManager.restoreSavedScenes(
+      savedScenes,
+      parsed.metadata.currentSceneId,
+      parsed.sceneProgress
+    );
     for (const saved of parsed.scenes) {
       const scene = this.game.sceneManager.scenes.get(saved.id);
       if (scene && saved.runtime) {

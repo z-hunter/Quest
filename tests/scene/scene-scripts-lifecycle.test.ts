@@ -1,0 +1,152 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ScriptRegistry } from '../../src/core/ScriptRegistry';
+import { SceneManager } from '../../src/scene/SceneManager';
+import { createJsonDelta } from '../../src/systems/saveState';
+import { createSceneFixture } from '../fixtures/sceneFactory';
+
+describe('scene script lifecycle', () => {
+  const useRuntimeSceneManager = (fixture: ReturnType<typeof createSceneFixture>) => {
+    vi.spyOn(SceneManager.prototype as any, 'refreshSceneRegistry').mockResolvedValue(undefined);
+    (fixture.game.textAssets as any).preloadScene = async () => {};
+    (fixture.game.editor as any).refreshHierarchy = () => {};
+    const manager = new SceneManager(fixture.game as any);
+    (fixture.game as any).sceneManager = manager;
+    manager.currentScene = null;
+    manager.addScene(fixture.scene);
+    return manager;
+  };
+
+  afterEach(() => vi.restoreAllMocks());
+
+  it('runs gameStart before firstEnter once on initial player activation', () => {
+    const fixture = createSceneFixture('intro');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = { gameStart: 'lifecycle.start', firstEnter: 'lifecycle.enter' };
+    const calls: string[] = [];
+    ScriptRegistry.register('lifecycle.start', () => calls.push('gameStart'));
+    ScriptRegistry.register('lifecycle.enter', () => calls.push('firstEnter'));
+
+    manager.switchTo('intro');
+    manager.switchTo('intro');
+
+    expect(calls).toEqual(['gameStart', 'firstEnter']);
+    expect(manager.getSceneScriptProgress()).toEqual({
+      gameStarted: true,
+      firstEnteredSceneIds: ['intro'],
+      completedGameStartSceneIds: ['intro'],
+    });
+  });
+
+  it('retries failed firstEnter on a later gameplay activation but only attempts gameStart once', () => {
+    const fixture = createSceneFixture('retry-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = {
+      gameStart: 'lifecycle.failed-start',
+      firstEnter: 'lifecycle.retry-enter',
+    };
+    let startCalls = 0;
+    let enterCalls = 0;
+    ScriptRegistry.register('lifecycle.failed-start', () => {
+      startCalls += 1;
+      throw new Error('start failed');
+    });
+    ScriptRegistry.register('lifecycle.retry-enter', () => {
+      enterCalls += 1;
+      if (enterCalls === 1) throw new Error('enter failed');
+    });
+
+    manager.switchTo('retry-room');
+    manager.switchTo('retry-room');
+
+    expect(startCalls).toBe(1);
+    expect(enterCalls).toBe(2);
+    expect(manager.getSceneScriptProgress()).toEqual({
+      gameStarted: true,
+      firstEnteredSceneIds: ['retry-room'],
+      completedGameStartSceneIds: [],
+    });
+  });
+
+  it('defers lifecycle scripts while the editor is open until play resumes', () => {
+    const fixture = createSceneFixture('editor-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = { firstEnter: 'lifecycle.editor-enter' };
+    let calls = 0;
+    ScriptRegistry.register('lifecycle.editor-enter', () => calls++);
+    fixture.game.editor.enabled = true;
+
+    manager.switchTo('editor-room');
+    expect(calls).toBe(0);
+    expect(manager.getSceneScriptProgress().gameStarted).toBe(false);
+
+    fixture.game.editor.enabled = false;
+    manager.activateCurrentSceneScripts();
+    expect(calls).toBe(1);
+    expect(manager.getSceneScriptProgress().firstEnteredSceneIds).toEqual(['editor-room']);
+  });
+
+  it('keeps progress through scene eviction and save restore, including legacy saves', () => {
+    const fixture = createSceneFixture('persistent-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = { firstEnter: 'lifecycle.persist-enter' };
+    let calls = 0;
+    ScriptRegistry.register('lifecycle.persist-enter', () => calls++);
+    manager.switchTo('persistent-room');
+    const away = fixture.addScene('away-room');
+    manager.addScene(away);
+    manager.switchTo('away-room');
+    (manager as any).evictScene('persistent-room');
+    manager.switchTo('persistent-room');
+
+    expect(calls).toBe(1);
+    const savedData = manager.currentScene!.toJSON();
+    manager.restoreSavedScenes(
+      [{ id: 'persistent-room', path: 'persistent-room.json', data: savedData }],
+      'persistent-room',
+      manager.getSceneScriptProgress()
+    );
+    expect(calls).toBe(1);
+
+    const legacyData = {
+      ...savedData,
+      id: 'legacy-room',
+      scripts: { firstEnter: 'lifecycle.persist-enter' },
+    };
+    manager.restoreSavedScenes(
+      [{ id: 'legacy-room', path: 'legacy-room.json', data: legacyData }],
+      'legacy-room'
+    );
+    manager.switchTo('legacy-room');
+    expect(calls).toBe(1);
+    expect(manager.getSceneScriptProgress()).toEqual({
+      gameStarted: true,
+      firstEnteredSceneIds: ['legacy-room'],
+      completedGameStartSceneIds: [],
+    });
+  });
+
+  it('keeps firstEnter runtime mutations out of the authored save baseline', async () => {
+    const fixture = createSceneFixture('baseline-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    const data = fixture.scene.toJSON();
+    data.scripts = { firstEnter: 'lifecycle.mutate-scene' };
+    ScriptRegistry.register('lifecycle.mutate-scene', ({ scene }) => {
+      scene!.name = 'Runtime name';
+    });
+
+    await manager.loadSceneData(data, 'baseline-room', 'baseline-room.json');
+
+    const source = manager.getSaveSceneSources().find(({ id }) => id === 'baseline-room');
+    expect(source?.authored.name).toBe('Test Scene');
+    expect(source?.current.name).toBe('Runtime name');
+    expect(createJsonDelta(source?.authored, source?.current)).toMatchObject({
+      kind: 'object',
+      fields: { name: { kind: 'replace', value: 'Runtime name' } },
+    });
+  });
+});

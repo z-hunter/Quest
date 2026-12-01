@@ -257,13 +257,13 @@ export class Game implements IGame {
       }
     }
 
-    this.sceneManager.loadScene('test_room.json');
-
     // Register default scripts
     registerDemoScripts();
 
     // Register user scripts (from src/scripts/main.ts)
     registerUserScripts();
+
+    this.sceneManager.loadScene('test_room.json');
   }
 
   start(): void {

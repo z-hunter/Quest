@@ -9,7 +9,7 @@ export type ScriptContext = {
   args?: any;
 };
 
-export type ScriptFunction = (context: ScriptContext) => void;
+export type ScriptFunction = (context: ScriptContext) => unknown;
 
 export class ScriptRegistry {
   private static scripts: Map<string, ScriptFunction> = new Map();
@@ -26,11 +26,31 @@ export class ScriptRegistry {
     id: string,
     context: Partial<ScriptContext> & { game: any; scene?: Scene | null }
   ): void {
+    this.run(id, context);
+  }
+
+  static executeSync(
+    id: string,
+    context: Partial<ScriptContext> & { game: any; scene?: Scene | null }
+  ): boolean {
+    return this.run(id, context, true);
+  }
+
+  private static run(
+    id: string,
+    context: Partial<ScriptContext> & { game: any; scene?: Scene | null },
+    syncOnly = false
+  ): boolean {
     const script = this.scripts.get(id);
     if (script) {
+      if (syncOnly && script.constructor.name === 'AsyncFunction') {
+        console.error(`[ScriptRegistry] Scene lifecycle script '${id}' must be synchronous.`);
+        return false;
+      }
       // console.log(`[ScriptRegistry] Executing: ${id}`);
+      let api: ScriptAPI | undefined;
       try {
-        const api = new ScriptAPI(context.game, context.scene);
+        api = new ScriptAPI(context.game, context.scene);
 
         // Track active script instance
         if (!this.activeScripts.has(id)) {
@@ -46,13 +66,35 @@ export class ScriptRegistry {
           args: context.args,
           api: api,
         };
-        script(fullContext);
+        const result = script(fullContext);
+        if (syncOnly && result && typeof (result as PromiseLike<unknown>).then === 'function') {
+          console.error(`[ScriptRegistry] Scene lifecycle script '${id}' returned a promise.`);
+          void Promise.resolve(result).catch((e) =>
+            console.error(`[ScriptRegistry] Error in script '${id}':`, e)
+          );
+          api.dispose();
+          this.removeActiveInstance(id, api);
+          return false;
+        }
+        return true;
       } catch (e) {
         console.error(`[ScriptRegistry] Error in script '${id}':`, e);
+        if (syncOnly && api) {
+          api.dispose();
+          this.removeActiveInstance(id, api);
+        }
+        return false;
       }
     } else {
       console.warn(`[ScriptRegistry] Script not found: ${id}`);
     }
+    return false;
+  }
+
+  private static removeActiveInstance(id: string, api: ScriptAPI): void {
+    const remaining = (this.activeScripts.get(id) || []).filter((instance) => instance !== api);
+    if (remaining.length) this.activeScripts.set(id, remaining);
+    else this.activeScripts.delete(id);
   }
 
   static stop(id: string, sceneId?: string): void {

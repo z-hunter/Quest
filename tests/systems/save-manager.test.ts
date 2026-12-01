@@ -21,6 +21,10 @@ function createHarness() {
     sceneRuntimeSnapshots: new Map(),
     sceneCacheMeta: new Map(),
     sceneCacheBudget: 100000,
+    gameStarted: false,
+    firstEnteredSceneIds: new Set(),
+    completedGameStartSceneIds: new Set(),
+    restoringSavedScenes: false,
     pendingEntryId: null,
   });
   game.sceneManager = manager;
@@ -71,6 +75,29 @@ function createHarness() {
 }
 
 describe('SaveManager', () => {
+  it('round-trips optional scene script progress and restores legacy saves without it', () => {
+    const { game, manager } = createHarness();
+    const progress = {
+      gameStarted: true,
+      firstEnteredSceneIds: ['room', 'hall'],
+      completedGameStartSceneIds: ['room'],
+    };
+    vi.spyOn(manager, 'getSceneScriptProgress').mockReturnValue(progress);
+    const state = game.saveManager.createState('progress');
+    expect(state.sceneProgress).toEqual(progress);
+
+    const restoreScenes = vi.spyOn(manager, 'restoreSavedScenes').mockImplementation(() => {});
+    game.saveManager.restoreState(state);
+    expect(restoreScenes.mock.lastCall?.[1]).toBe('room');
+    expect(restoreScenes.mock.lastCall?.[2]).toEqual(progress);
+
+    const legacy = { ...state };
+    delete (legacy as any).sceneProgress;
+    game.saveManager.restoreState(legacy);
+    expect(restoreScenes.mock.lastCall?.[1]).toBe('room');
+    expect(restoreScenes.mock.lastCall?.[2]).toBeUndefined();
+  });
+
   it('restores scene/NPC/item deltas, discoveries, parser and console runtime state', () => {
     const { game, manager, room, hall, player, npc, key } = createHarness();
     room.entities = room.entities.filter((entity) => entity !== npc && entity !== key);

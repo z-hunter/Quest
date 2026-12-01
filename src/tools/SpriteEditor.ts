@@ -162,6 +162,7 @@ export class SpriteEditor {
       // Fix: Reset UI mouse hover state in case editor was closed via hotkey while mouse was over it
       if (this.game) {
         this.game.isMouseOverUI = false;
+        this.game.sceneManager.activateCurrentSceneScripts();
       }
     }
   }

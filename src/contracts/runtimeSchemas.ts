@@ -47,6 +47,14 @@ export function assertSceneData(value: unknown): asserts value is SceneData {
   if (value.folders !== undefined && !Array.isArray(value.folders)) {
     issues.push({ path: '$.folders', message: 'must be an array' });
   }
+  if (value.scripts !== undefined) {
+    if (!isRecord(value.scripts)) issues.push({ path: '$.scripts', message: 'must be an object' });
+    else
+      for (const key of ['gameStart', 'firstEnter'] as const) {
+        if (value.scripts[key] !== undefined && !isString(value.scripts[key]))
+          issues.push({ path: `$.scripts.${key}`, message: 'must be a string' });
+      }
+  }
   if (!isRecord(value.scaling)) {
     issues.push({ path: '$.scaling', message: 'must be an object' });
   } else {

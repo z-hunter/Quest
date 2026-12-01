@@ -98,6 +98,7 @@ export class EditorUI {
       // Fix: Reset UI mouse hover state in case editor was closed via hotkey while mouse was over it
       if (this.editor.game) {
         this.editor.game.isMouseOverUI = false;
+        this.editor.game.sceneManager.activateCurrentSceneScripts();
       }
     }
 

@@ -25,9 +25,12 @@ type SceneData = {
   camDeadzoneX?: number; camDeadzoneY?: number;
   camMinX?: number; camMaxX?: number; camMinY?: number; camMaxY?: number;
   soundEnv?: Partial<SceneSoundEnv>;
+  scripts?: { gameStart?: string; firstEnter?: string };
   sceneLog?: SceneLogData;
 }
 ```
+
+`scripts.gameStart` and `scripts.firstEnter`, when present, are script registry IDs. Lifecycle is triggered only by player gameplay activation. On the first gameplay activation of a new game, the startup scene's `gameStart` is attempted once before `firstEnter`; `firstEnter` runs on a scene's first player gameplay entry. Successful runs are tracked separately in saved game progress, not in scene JSON or scene cache snapshots. Failed `gameStart` is not retried; failed `firstEnter` can retry on a later player gameplay entry. Opening a scene in the editor does not run lifecycle scripts, but entering play does. Preloading, NPC activity, and save restoration do not run these scripts. Legacy saves without lifecycle progress restore with the current scene considered already entered and the game already started.
 
 ## Runtime-only fields
 
