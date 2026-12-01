@@ -54,7 +54,8 @@ body {
   /* Input Fields */
   --ui-input-bg: #000000;
   --ui-input-text: #79efa4;
-  --ui-input-border: #2a523d;
+  --ui-input-border: #254a36;
+  --ui-control-border: #0d1a13;
   --ui-input-focus-border: #79efa4;
 
   /* Dropdowns */
@@ -375,7 +376,7 @@ textarea,
 .e-input,
 select {
   background: var(--ui-input-bg);
-  border: 1px solid var(--ui-input-border);
+  border: 1px solid var(--ui-control-border);
   color: var(--ui-input-text);
   box-sizing: border-box;
   color-scheme: dark;
@@ -409,7 +410,7 @@ textarea,
 /* Custom Select Styles */
 .custom-select-container {
   background: var(--ui-dropdown-bg);
-  border: 1px solid var(--ui-input-border);
+  border: 1px solid var(--ui-control-border);
   color: var(--ui-dropdown-text);
   box-sizing: border-box;
   box-sizing: border-box;
@@ -647,7 +648,7 @@ input[type='file'] {
 }
 
 .ui-panel-card-warm {
-  background: #111a14;
+  background: #23362a;
   border: 1px solid var(--ui-input-border);
 }
 

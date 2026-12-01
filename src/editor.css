@@ -229,7 +229,7 @@
 
 .e-input {
   background: var(--ui-input-bg);
-  border: 1px solid var(--ui-input-border);
+  border: 1px solid var(--ui-control-border);
   color: var(--ui-input-text);
   padding: 4px;
   width: 100%;
@@ -286,7 +286,7 @@ textarea {
 
 .e-select {
   background: var(--ui-dropdown-bg);
-  border: 1px solid var(--ui-input-border);
+  border: 1px solid var(--ui-control-border);
   color: var(--ui-dropdown-text);
   padding: 4px;
   width: 100%;
