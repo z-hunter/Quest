@@ -254,7 +254,12 @@ export type ParserCommandSpec = {
   arguments: ParserCommandArgumentSpec[];
   plan: ParserCommandActionSpec[];
   scenes?: string[];
-  override?: { action: 'look' | 'examine'; targetId: string; relation?: SpatialRelationType };
+  override?: {
+    action: 'look' | 'examine';
+    targetId: string;
+    relation?: SpatialRelationType;
+    allRelations?: true;
+  };
   messages?: Record<string, string>;
 };
 

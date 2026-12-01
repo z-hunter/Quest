@@ -32,6 +32,32 @@ describe('TextAssetManager', () => {
     expect(textAssets.getServiceText('parser.parse_unknown')).toBe('I do not\nunderstand.');
   });
 
+  it('preserves valid all-relations examine overrides', () => {
+    const textAssets = new TextAssetManager();
+    const normalized = (textAssets as any).normalizeParserCommandSpec({
+      id: 'examine_anchor',
+      phrases: [],
+      arguments: [],
+      plan: [],
+      override: { action: 'examine', targetId: 'Sofa', allRelations: true },
+    });
+
+    expect(normalized.override).toEqual({
+      action: 'examine',
+      targetId: 'Sofa',
+      allRelations: true,
+    });
+    expect(
+      (textAssets as any).normalizeParserCommandSpec({
+        id: 'invalid_all_relations',
+        phrases: [],
+        arguments: [],
+        plan: [],
+        override: { action: 'look', targetId: 'Sofa', allRelations: true },
+      }).override
+    ).toEqual({ action: 'look', targetId: 'Sofa' });
+  });
+
   it('normalizes NPC cognition Text Asset shorthand and nested objectives', () => {
     const textAssets = new TextAssetManager();
     const guard = { name: 'guard', textRedirects: {} } as any;

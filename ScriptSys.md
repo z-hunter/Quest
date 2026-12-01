@@ -144,6 +144,28 @@ ScriptRegistry.register('cutscene', async ({ api }) => {
 
 ---
 
+### 3.4 One-shot scene scripts
+
+Register lifecycle scripts under unique IDs as usual. Add those IDs to the optional `scripts` object at the top level of the scene JSON:
+
+```json
+{
+  "scripts": {
+    "gameStart": "initialize_new_game",
+    "firstEnter": "room_a_first_visit"
+  }
+}
+```
+
+- `gameStart` is attempted once, in the starting scene of a new game. If both hooks are configured there, it runs before `firstEnter`. A failure is logged and is not retried.
+- `firstEnter` runs on the player's first gameplay activation of that scene. A failure is logged and can be retried on a later gameplay activation.
+
+Both hooks must finish synchronously. The script context includes `scene`, the scene being activated. Validate any required objects before changing them, since an exception does not roll back changes already made.
+
+Preloading, opening a scene in the editor, NPC visits, and save restoration do not run these hooks. Resuming play from the editor can trigger the normal gameplay activation rules. Progress survives scene cache eviction and is restored from saves. For older saves without hook progress, the game is treated as started and the restored current scene as already visited.
+
+Use `firstEnter` for one-time setup such as choosing a random hiding place. Use the existing State `scene-load` events for effects that must be synchronized on every activation.
+
 ## Chapter 4: Debugging & Undo
 
 - **Hot Reload**: Edits to scripts in `src/scripts/` are applied immediately without reloading the page.

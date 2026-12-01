@@ -37,7 +37,7 @@ export type ActorCommandAffordance = {
   }>;
   effects?: Array<{ type: string; stateId?: string; value?: StateValue }>;
   preconditions?: Array<{
-    type: 'entity_available' | 'contained_group_entity' | 'numeric_state';
+    type: 'entity_available' | 'contained_group_entity' | 'numeric_state' | 'state';
     satisfied: boolean;
     entityId?: string;
     containerId?: string;
@@ -45,8 +45,8 @@ export type ActorCommandAffordance = {
     itemId?: string;
     stateId?: string;
     operator?: 'gt' | 'gte' | 'lt' | 'lte' | 'eq';
-    expectedValue?: number;
-    actualValue?: number;
+    expectedValue?: StateValue;
+    actualValue?: StateValue;
   }>;
 };
 
@@ -99,6 +99,7 @@ export class ActorCommandExecutor {
     const state: ActorCommandPlanState = {};
     const displayMessages: string[] = [];
     const messages: string[] = [];
+    const effects: string[] = [];
     for (const step of command.plan) {
       const outcome = this.executeCommandStep(
         actor,
@@ -119,9 +120,13 @@ export class ActorCommandExecutor {
             : [];
         messages.push(...stepMessages);
       }
+      if (step.type !== 'runStandardAction' && outcome.effects?.length) {
+        effects.push(...outcome.effects);
+      }
       if (outcome.status !== 'ok') {
         return {
           ...outcome,
+          ...(effects.length || step.type === 'runStandardAction' ? { effects } : {}),
           ...(aggregateMessages && messages.length ? { message: messages.join('\n') } : {}),
           displayMessages,
         };
@@ -136,7 +141,7 @@ export class ActorCommandExecutor {
       status: 'ok',
       code: 'actor_command_executed',
       data: { commandId: command.id },
-      effects: ['actor_command_executed'],
+      ...(effects.length ? { effects } : {}),
       displayMessages,
       ...(aggregateMessages && messages.length ? { message: messages.join('\n') } : {}),
     };
@@ -172,7 +177,8 @@ export class ActorCommandExecutor {
         scene.id,
         action,
         targetId,
-        relation
+        relation,
+        true
       );
     if (!command) return null;
 
@@ -192,7 +198,9 @@ export class ActorCommandExecutor {
     if (!standardOutcome) {
       return {
         ...custom,
-        ...(custom.displayMessages?.length ? { message: custom.displayMessages.join('\n') } : {}),
+        ...(!custom.message && custom.displayMessages?.length
+          ? { message: custom.displayMessages.join('\n') }
+          : {}),
         data: { ...custom.data, overrideApplied: true, standardActionRan: false },
       };
     }
@@ -1107,6 +1115,43 @@ export class ActorCommandExecutor {
           operator: step.operator,
           expectedValue: step.value,
           ...(typeof actualValue === 'number' ? { actualValue } : {}),
+        });
+        continue;
+      }
+
+      if (step.type === 'requireState') {
+        const entity = step.entityId
+          ? scene?.getObjectByName(step.entityId)
+          : step.entityRef
+            ? state[step.entityRef]
+            : undefined;
+        const actualValue =
+          entity && typeof entity === 'object'
+            ? ComponentSystem.getStateValue(entity as SceneObject, step.stateId)
+            : undefined;
+        const satisfied =
+          actualValue !== undefined &&
+          typeof actualValue === typeof step.value &&
+          (step.operator === 'eq'
+            ? actualValue === step.value
+            : typeof actualValue === 'number' &&
+              typeof step.value === 'number' &&
+              {
+                gt: actualValue > step.value,
+                gte: actualValue >= step.value,
+                lt: actualValue < step.value,
+                lte: actualValue <= step.value,
+              }[step.operator]);
+        preconditions.push({
+          type: 'state',
+          satisfied,
+          ...(entity && typeof entity === 'object'
+            ? { entityId: (entity as SceneObject).name }
+            : {}),
+          stateId: step.stateId,
+          operator: step.operator,
+          expectedValue: step.value,
+          ...(actualValue !== undefined ? { actualValue } : {}),
         });
       }
     }

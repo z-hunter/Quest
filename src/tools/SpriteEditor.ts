@@ -271,8 +271,8 @@ export class SpriteEditor {
   }
 
   switchToSceneEditor(): void {
-    this.toggle(false);
     if (this.game.editor && !this.game.editor.enabled) this.game.editor.toggle();
+    this.toggle(false);
   }
 
   updateUI(): void {
@@ -410,8 +410,14 @@ export class SpriteEditor {
           height: this.sprite.height * view.scale,
         };
         const start = {
-          x: (pos.x - view.x) / view.scale,
-          y: (pos.y - view.y) / view.scale,
+          x: Math.max(0, Math.min(this.sourceImage.width - 1, (pos.x - view.x) / view.scale)),
+          y: Math.max(
+            0,
+            Math.min(
+              this.sourceImage.height - Math.max(1, this.sprite.frames),
+              (pos.y - view.y) / view.scale
+            )
+          ),
         };
         const handleSize = 12;
         const nearHandle =
@@ -434,12 +440,12 @@ export class SpriteEditor {
           pos.y >= view.y &&
           pos.y <= view.y + view.height;
         if (
-          !onSecondaryFrame &&
-          (nearHandle ||
-            (pos.x >= frame.x &&
-              pos.x <= frame.x + frame.width &&
-              pos.y >= frame.y &&
-              pos.y <= frame.y + frame.height))
+          nearHandle ||
+          (!onSecondaryFrame &&
+            pos.x >= frame.x &&
+            pos.x <= frame.x + frame.width &&
+            pos.y >= frame.y &&
+            pos.y <= frame.y + frame.height)
         ) {
           this.drag = {
             kind: nearHandle ? 'resize' : 'move',
@@ -513,16 +519,24 @@ export class SpriteEditor {
       y: (pos.y - view.y) / view.scale,
     };
     if (this.drag.kind === 'draw') {
-      const x = Math.max(0, Math.min(this.sourceImage.width, local.x));
-      const y = Math.max(0, Math.min(this.sourceImage.height, local.y));
+      const frames = Math.max(1, this.sprite.frames);
+      if (frames > this.sourceImage.height) return;
+      const x = Math.max(0, Math.min(this.sourceImage.width - 1, local.x));
+      const y = Math.max(0, Math.min(this.sourceImage.height - frames, local.y));
       this.sprite.x = Math.floor(Math.min(this.drag.start.x, x));
       this.sprite.y = Math.floor(Math.min(this.drag.start.y, y));
-      this.sprite.width = Math.max(1, Math.floor(Math.abs(x - this.drag.start.x)));
+      this.sprite.width = Math.max(
+        1,
+        Math.min(
+          Math.floor(Math.abs(x - this.drag.start.x)),
+          this.sourceImage.width - this.sprite.x
+        )
+      );
       this.sprite.height = Math.max(
         1,
         Math.min(
           Math.floor(Math.abs(y - this.drag.start.y)),
-          Math.floor((this.sourceImage.height - this.sprite.y) / Math.max(1, this.sprite.frames))
+          Math.floor((this.sourceImage.height - this.sprite.y) / frames)
         )
       );
       this.isDirty = true;
@@ -851,6 +865,25 @@ export class SpriteEditor {
   }
 
   async doSave(filename: string): Promise<void> {
+    if (
+      this.sourceImage &&
+      (!Number.isInteger(this.sprite.x) ||
+        !Number.isInteger(this.sprite.y) ||
+        !Number.isInteger(this.sprite.width) ||
+        !Number.isInteger(this.sprite.height) ||
+        !Number.isInteger(this.sprite.frames) ||
+        this.sprite.x < 0 ||
+        this.sprite.y < 0 ||
+        this.sprite.width < 1 ||
+        this.sprite.height < 1 ||
+        this.sprite.frames < 1 ||
+        this.sprite.x + this.sprite.width > this.sourceImage.width ||
+        this.sprite.y + this.sprite.height * this.sprite.frames > this.sourceImage.height)
+    ) {
+      this.game.showNotification?.('Sprite frame selection is outside the source image.');
+      return;
+    }
+
     // Ensure filename has .json
     if (!filename.toLowerCase().endsWith('.json')) filename += '.json';
 

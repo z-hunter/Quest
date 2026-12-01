@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Entity } from '../../src/entities/Entity';
 import type { ParserCommandSpec } from '../../src/mechanics/parserTypes';
 import { QuadObject } from '../../src/entities/QuadObject';
@@ -25,6 +25,27 @@ describe('Scene interaction text layer', () => {
     expect(fixture.messages.at(-1)).toBe(
       fixture.game.text('engine.click_you_see', { title: 'Desk Drawer' })
     );
+  });
+
+  it('runs and displays a look override on click before normal activation or movement', () => {
+    const fixture = createSceneFixture();
+    const player = fixture.addPlayer('Hero', 0, 0);
+    fixture.addTriggerbox('target', { title: 'Target', description: 'Default text.' });
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'custom_target_look',
+        phrases: [],
+        arguments: [],
+        override: { action: 'look', targetId: 'target' },
+        plan: [{ type: 'showText', text: 'Authored look text.' }],
+      },
+    ]);
+    const moveTo = vi.spyOn(player, 'moveTo');
+
+    handleSceneClick(fixture.scene, GAME_DESIGN_WIDTH / 2 + 5, GAME_DESIGN_HEIGHT / 2 + 5);
+
+    expect(fixture.messages.at(-1)).toBe('Authored look text.');
+    expect(moveTo).not.toHaveBeenCalled();
   });
 
   it('uses the active source resolution for screen-to-world click mapping', () => {

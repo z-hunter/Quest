@@ -98,6 +98,38 @@ describe('SaveManager', () => {
     expect(restoreScenes.mock.lastCall?.[2]).toBeUndefined();
   });
 
+  it('restores a pre-rename player save with a nonempty inventory by player identity', () => {
+    const { game, manager, player, key } = createHarness();
+    const playerInventory = player.components.find(
+      (component: any) => component.type === 'Inventory'
+    ) as any;
+    player.name = 'Miles';
+    playerInventory.items = ['key'];
+    key.spatial = { parentNodeId: 'Miles', relation: 'in' };
+    const preRenameState = game.saveManager.createState('pre-rename');
+
+    const renamedAuthored = structuredClone(manager.authoredSceneData.get('room'));
+    const authoredPlayer = renamedAuthored.entities.find((entity: any) => entity.isPlayer);
+    authoredPlayer.name = 'miles';
+    manager.authoredSceneData.set('room', renamedAuthored);
+    manager.sceneRegistry.get('room').sourceData = renamedAuthored;
+
+    game.saveManager.restoreState(preRenameState, true);
+
+    expect(manager.currentScene?.player?.name).toBe('Miles');
+    expect(
+      (
+        manager.currentScene?.player?.components.find(
+          (component: any) => component.type === 'Inventory'
+        ) as any
+      ).items
+    ).toContain('key');
+    expect(manager.currentScene?.findEntity('key')?.spatial).toEqual({
+      parentNodeId: 'Miles',
+      relation: 'in',
+    });
+  });
+
   it('restores scene/NPC/item deltas, discoveries, parser and console runtime state', () => {
     const { game, manager, room, hall, player, npc, key } = createHarness();
     room.entities = room.entities.filter((entity) => entity !== npc && entity !== key);

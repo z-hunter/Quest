@@ -84,6 +84,10 @@ function getBlockerComponent(object: SceneObject | null): BlockerComponent | nul
   return (component as BlockerComponent | undefined) || null;
 }
 
+export function isInspectionOnly(object: SceneObject | null): boolean {
+  return !!getBlockerComponent(object)?.inspectionOnly;
+}
+
 function normalizeBlockedRelation(value: unknown): EffectiveRelation | 'none' {
   return value === 'on' || value === 'under' || value === 'behind' || value === 'none'
     ? value

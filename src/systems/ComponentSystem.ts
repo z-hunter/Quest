@@ -42,6 +42,7 @@ export interface SwitchComponent {
 export interface BlockerComponent {
   type: 'Blocker';
   transparent?: boolean;
+  inspectionOnly?: boolean;
   blockedRelation?: Exclude<SpatialRelationType, 'near'> | 'none';
 }
 

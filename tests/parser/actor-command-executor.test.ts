@@ -62,8 +62,50 @@ describe('ActorCommandExecutor scene context', () => {
     expect(result?.data?.overrideApplied).toBe(true);
     expect(result?.data?.standardActionRan).toBe(false);
     expect(result?.message).toBe('A custom description.');
+    expect(result?.effects).toBeUndefined();
     expect(standardCalls).toBe(0);
     expect(direct.status).toBe('failed');
+  });
+
+  it('reports requireState in affordances and keeps only real override effects', () => {
+    const fixture = createSceneFixture();
+    const actor = fixture.addPlayer();
+    const door = fixture.addEntity('door', {
+      components: [{ type: 'State', id: 'open', valueType: 'boolean', initialValue: true }],
+    });
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'open_door',
+        phrases: [],
+        arguments: [],
+        override: { action: 'look', targetId: 'door' },
+        plan: [
+          { type: 'requireState', entityId: 'door', stateId: 'open', operator: 'eq', value: false },
+          { type: 'setEntityState', entityId: 'door', stateId: 'open', value: true },
+        ],
+      },
+    ]);
+
+    const affordance = fixture.game.actorCommands
+      .getAffordancesForEntity(door, actor)
+      .find((command: any) => command.id === 'open_door');
+    expect(affordance).toMatchObject({
+      executable: false,
+      preconditions: [{ type: 'state', satisfied: false, stateId: 'open', actualValue: true }],
+    });
+
+    ComponentSystem.setStateValue(door, 'open', false);
+    const result = fixture.game.actorCommands.executeOverride(
+      actor,
+      'look',
+      'door',
+      undefined,
+      () => ({
+        status: 'ok',
+        code: 'looked',
+      })
+    );
+    expect(result?.effects).toEqual(['entity_state_changed']);
   });
 
   it('does not run the standard action when an override precondition refuses it', () => {
@@ -170,5 +212,46 @@ describe('ActorCommandExecutor scene context', () => {
 
     expect(result?.status).toBe('failed');
     expect(result?.message).toBe('Before.\nStandard failure.');
+  });
+
+  it('retains aggregated text and a failed requireState message for replacement overrides', () => {
+    const fixture = createSceneFixture();
+    const actor = fixture.addPlayer();
+    const door = fixture.addEntity('door', {
+      components: [{ type: 'State', id: 'open', valueType: 'boolean', initialValue: true }],
+    });
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'locked_look',
+        phrases: [],
+        arguments: [],
+        override: { action: 'look', targetId: 'door' },
+        plan: [
+          { type: 'showText', text: 'Before.' },
+          {
+            type: 'requireState',
+            entityId: door.name,
+            stateId: 'open',
+            operator: 'eq',
+            value: false,
+            missingMessage: 'The door is already open.',
+          },
+        ],
+      },
+    ]);
+
+    const result = fixture.game.actorCommands.executeOverride(
+      actor,
+      'look',
+      'door',
+      undefined,
+      () => ({
+        status: 'ok',
+        code: 'looked',
+      })
+    );
+
+    expect(result?.status).toBe('failed');
+    expect(result?.message).toBe('Before.\nThe door is already open.');
   });
 });

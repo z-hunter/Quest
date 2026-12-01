@@ -55,6 +55,28 @@ describe('Game semantic API', () => {
     expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(true);
   });
 
+  it('checks examine distance before running a replacement-only override', () => {
+    const fixture = createGameSemanticFixture();
+    const actor = fixture.addPlayer('Hero', 0, 0);
+    const desk = fixture.addEntity('desk', { title: 'Desk', description: 'A desk.' });
+    desk.x = 1000;
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'examine_desk_override',
+        phrases: [],
+        arguments: [],
+        override: { action: 'examine', targetId: 'desk' },
+        plan: [{ type: 'showText', text: 'Override bypassed access.' }],
+      },
+    ]);
+
+    const outcome = fixture.game.examineEntityForActor(actor, desk);
+
+    expect(outcome.status).toBe('failed');
+    expect(outcome.code).toBe('too_far_to_examine');
+    expect(outcome.message).not.toContain('Override bypassed access.');
+  });
+
   it('uses the background NPC scene and actor reveal set for LOOK', () => {
     const fixture = createGameSemanticFixture();
     const player = fixture.addPlayer('Hero', 0, 0);
@@ -89,6 +111,63 @@ describe('Game semantic API', () => {
     expect(background.isHiddenEntityRevealed(note, player)).toBe(false);
     expect(background.isHiddenEntityRevealed(receipt, player)).toBe(false);
     expect(fixture.scene.isHiddenEntityRevealed(note, player)).toBe(false);
+  });
+
+  it('lets runStandardAction discover its relation while honoring other examine overrides', () => {
+    const fixture = createGameSemanticFixture();
+    const actor = fixture.addPlayer('Hero', 0, 0);
+    const desk = fixture.addEntity('Desk', { title: 'Desk', description: 'A desk.' });
+    const delegated = fixture.addEntity('OnNote', {
+      title: 'Note',
+      spatial: { parentNodeId: desk.name, relation: 'on' },
+    });
+    delegated.hidden = 'examinable';
+    const protectedItem = fixture.addEntity('UnderKey', {
+      title: 'Key',
+      spatial: { parentNodeId: desk.name, relation: 'under' },
+    });
+    protectedItem.hidden = 'examinable';
+    fixture.textAssets.setParserCommands([
+      ...(['on', 'under'] as const).map((relation) => ({
+        id: `examine_desk_${relation}`,
+        phrases: [],
+        arguments: [],
+        override: { action: 'examine' as const, targetId: desk.name, relation },
+        plan: [{ type: 'runStandardAction' as const }],
+      })),
+    ]);
+
+    const result = fixture.game.examineEntityForActor(actor, desk, { relation: 'on' });
+
+    expect(result.data?.discoveredEntityIds).toContain(delegated.name);
+    expect(result.data?.discoveredEntityIds).not.toContain(protectedItem.name);
+    expect(fixture.scene.isHiddenEntityRevealed(delegated, actor)).toBe(true);
+    expect(fixture.scene.isHiddenEntityRevealed(protectedItem, actor)).toBe(false);
+  });
+
+  it('does not let a relationless all-relations standard examine override hide descendants', () => {
+    const fixture = createGameSemanticFixture();
+    const actor = fixture.addPlayer('Hero', 0, 0);
+    const sofa = fixture.addEntity('Sofa', { title: 'Sofa', description: 'A sofa.' });
+    const key = fixture.addEntity('Key', {
+      title: 'Key',
+      spatial: { parentNodeId: sofa.name, relation: 'under' },
+    });
+    key.hidden = 'examinable';
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'examine_sofa_all',
+        phrases: [],
+        arguments: [],
+        override: { action: 'examine', targetId: sofa.name, allRelations: true },
+        plan: [{ type: 'runStandardAction' }],
+      },
+    ]);
+
+    const result = fixture.game.examineEntityForActor(actor, sofa);
+
+    expect(result.data?.discoveredEntityIds).toContain(key.name);
+    expect(fixture.scene.isHiddenEntityRevealed(key, actor)).toBe(true);
   });
 
   it('lookEntity turns the player toward a visible scene object', () => {

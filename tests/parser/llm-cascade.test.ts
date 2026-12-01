@@ -305,6 +305,60 @@ describe('LlmCascade', () => {
     ]);
   });
 
+  it('does not advertise or accept scene-eligible override commands as custom actions', async () => {
+    cascade = new LlmCascade(
+      provider,
+      () =>
+        ({
+          readServiceAsset: vi.fn().mockResolvedValue(mockPromptAssets),
+          getParserCommands: () => [
+            {
+              id: 'look_under_sofa',
+              phrases: ['look under sofa'],
+              arguments: [],
+              scenes: ['room'],
+              override: { action: 'look', targetId: 'sofa', relation: 'under' },
+              plan: [{ type: 'showText', text: 'Override result.' }],
+            },
+          ],
+        }) as any,
+      () => undefined
+    );
+    provider.response.text = JSON.stringify({
+      kind: 'plan',
+      actions: [{ type: 'runCustomCommand', commandId: 'look_under_sofa' }],
+    });
+
+    const result = await cascade.parse('look under sofa', {
+      ...mockContext,
+      sceneId: 'room',
+    } as ParserContext);
+
+    expect(result).toBeNull();
+    expect(JSON.stringify(provider.system)).not.toContain('look_under_sofa');
+    expect(cascade.getLastDebugInfo()?.filteredActions).toContainEqual({
+      type: 'runCustomCommand',
+      commandId: 'look_under_sofa',
+    });
+  });
+
+  it('rejects a plan when a custom command is invalid even if it includes success text', async () => {
+    provider.response.text = JSON.stringify({
+      kind: 'plan',
+      actions: [
+        { type: 'runCustomCommand', commandId: 'missing_command' },
+        { type: 'showText', message: 'The switch clicks on.' },
+      ],
+    });
+
+    const result = await cascade.parse('turn on the switch', mockContext);
+
+    expect(result).toBeNull();
+    expect(cascade.getLastDebugInfo()?.filteredActions).toEqual([
+      { type: 'runCustomCommand', commandId: 'missing_command' },
+    ]);
+  });
+
   it('accepts direct Game Master world actions from the LLM', async () => {
     provider.response.text = JSON.stringify({
       kind: 'plan',

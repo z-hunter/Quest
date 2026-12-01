@@ -826,6 +826,7 @@ export class LlmCascade {
 
     const actions: ParserToolAction[] = [];
     const filteredActions: unknown[] = [];
+    let rejectedCustomCommand = false;
 
     for (const action of parsed.actions) {
       const validated = this.validateAction(action, context?.scene?.id);
@@ -833,8 +834,13 @@ export class LlmCascade {
         actions.push(validated);
       } else {
         filteredActions.push(action);
+        if (this.isRecord(action) && action.type === 'runCustomCommand') {
+          rejectedCustomCommand = true;
+        }
       }
     }
+
+    if (rejectedCustomCommand) return { actions: [], filteredActions, fallback: false };
 
     if (this.isObservationalIntent(input)) {
       const ownershipChanges = actions.filter((action) => action.type === 'takeTarget');
@@ -1260,6 +1266,7 @@ export class LlmCascade {
       .filter(
         (command) =>
           command.id &&
+          !command.override &&
           Array.isArray(command.phrases) &&
           (!command.scenes?.length || (sceneId !== undefined && command.scenes.includes(sceneId)))
       )
@@ -1290,6 +1297,7 @@ export class LlmCascade {
     return (this.getTextAssets()?.getParserCommands?.() || []).some(
       (command) =>
         command.id === commandId &&
+        !command.override &&
         (!command.scenes?.length || (sceneId !== undefined && command.scenes.includes(sceneId)))
     );
   }

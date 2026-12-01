@@ -227,7 +227,7 @@ export type NpcActorContext = {
       }>;
       effects?: Array<{ type: string; stateId?: string; value?: string | number | boolean }>;
       preconditions?: Array<{
-        type: 'entity_available' | 'contained_group_entity' | 'numeric_state';
+        type: 'entity_available' | 'contained_group_entity' | 'numeric_state' | 'state';
         satisfied: boolean;
         entityId?: string;
         containerId?: string;
@@ -235,8 +235,8 @@ export type NpcActorContext = {
         itemId?: string;
         stateId?: string;
         operator?: 'gt' | 'gte' | 'lt' | 'lte' | 'eq';
-        expectedValue?: number;
-        actualValue?: number;
+        expectedValue?: string | number | boolean;
+        actualValue?: string | number | boolean;
       }>;
     }>;
     exit?: {

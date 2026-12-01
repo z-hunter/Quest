@@ -45,7 +45,8 @@ export interface IGame {
   describeSpatialRelation(
     anchorNodeId: string,
     relation: SpatialRelationType,
-    actor?: Actor | null
+    actor?: Actor | null,
+    allowInspectionOnly?: boolean
   ): GameActionOutcome;
   getRelationScopedTakeCandidates?(
     anchor: SceneObject,

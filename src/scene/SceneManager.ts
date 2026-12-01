@@ -387,8 +387,10 @@ export class SceneManager {
       !this.game.editor?.enabled &&
       !(this.game as any).spriteEditor?.active &&
       scene.player
-    )
+    ) {
       this.activateSceneScripts(scene);
+      if (this.currentScene !== scene) return;
+    }
     (this.game as any).parser?.prepareLlmStaticPromptForCurrentScene?.();
     this.exposeEntitiesToWindow();
     if (this.game.onSceneChange) {
@@ -432,7 +434,9 @@ export class SceneManager {
     }
     this.activatingFirstEnterSceneIds.add(scene.id);
     try {
-      if (ScriptRegistry.executeSync(scriptId, { game: this.game, scene })) {
+      const result = ScriptRegistry.executeSync(scriptId, { game: this.game, scene });
+      if (result === true || result === 'async') {
+        // A returned promise may still mutate later; don't launch it again on re-entry.
         this.firstEnteredSceneIds.add(scene.id);
       }
     } finally {
@@ -1180,7 +1184,11 @@ export class SceneManager {
         if (issue.objectId) {
           const obj = newScene.getObjectByName(issue.objectId);
           if (obj) {
-            if (issue.code === 'missing_related_object' || issue.code === 'relation_cycle') {
+            if (
+              issue.code === 'missing_related_object' ||
+              issue.code === 'missing_spatial_parent' ||
+              issue.code === 'relation_cycle'
+            ) {
               if (obj.spatial) {
                 delete (obj as any).spatial;
                 newScene.loadWarnings.push(

@@ -724,7 +724,15 @@ export class ActorPlanExecutor {
         ? (relation
             ? [relation]
             : action === 'EXAMINE'
-              ? (['in', 'on', 'under', 'behind'] as const)
+              ? (['in', 'on', 'under', 'behind'] as const).filter(
+                  (candidate) =>
+                    !this.game.actorCommands.hasOverride(
+                      scene?.id || '',
+                      'examine',
+                      target.name,
+                      candidate
+                    )
+                )
               : []
           )
             .map((candidate) => this.game.describeSpatialRelation(target.name, candidate, actor))

@@ -17,15 +17,25 @@ export function findCommandOverride(
   sceneId: string,
   action: 'look' | 'examine',
   targetId: string,
-  relation?: SpatialRelationType
+  relation?: SpatialRelationType,
+  allowAllRelationsFallback = false
 ): ParserCommandSpec | null {
+  const exact = commands.find(
+    (command) =>
+      isCommandInScene(command, sceneId) &&
+      command.override?.action === action &&
+      command.override.targetId === targetId &&
+      command.override.relation === relation
+  );
+  if (exact || !allowAllRelationsFallback || !relation) return exact || null;
   return (
     commands.find(
       (command) =>
         isCommandInScene(command, sceneId) &&
         command.override?.action === action &&
         command.override.targetId === targetId &&
-        command.override.relation === relation
+        command.override.relation === undefined &&
+        command.override.allRelations === true
     ) || null
   );
 }

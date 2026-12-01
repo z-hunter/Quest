@@ -32,7 +32,7 @@ export class ScriptRegistry {
   static executeSync(
     id: string,
     context: Partial<ScriptContext> & { game: any; scene?: Scene | null }
-  ): boolean {
+  ): boolean | 'async' {
     return this.run(id, context, true);
   }
 
@@ -40,7 +40,7 @@ export class ScriptRegistry {
     id: string,
     context: Partial<ScriptContext> & { game: any; scene?: Scene | null },
     syncOnly = false
-  ): boolean {
+  ): boolean | 'async' {
     const script = this.scripts.get(id);
     if (script) {
       if (syncOnly && script.constructor.name === 'AsyncFunction') {
@@ -74,7 +74,7 @@ export class ScriptRegistry {
           );
           api.dispose();
           this.removeActiveInstance(id, api);
-          return false;
+          return 'async';
         }
         return true;
       } catch (e) {

@@ -2297,6 +2297,40 @@ describe('NpcPuppetMaster', () => {
     expect(completed.message).toContain(expectedEmpty);
   });
 
+  it('does not disclose a hidden relation through supplemental NPC examination text when overridden', async () => {
+    vi.useFakeTimers();
+    const fixture = createGameSemanticFixture();
+    const npc = addNpc(fixture, 'guard');
+    const desk = fixture.addEntity('Desk', { title: 'Desk', description: 'A desk.' });
+    const key = fixture.addEntity('HiddenKey', {
+      title: 'Key',
+      spatial: { parentNodeId: desk.name, relation: 'under' },
+    });
+    key.hidden = 'lookable';
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'examine_desk_under',
+        phrases: [],
+        arguments: [],
+        override: { action: 'examine', targetId: desk.name, relation: 'under' },
+        plan: [
+          { type: 'showText', text: 'The underside is covered.' },
+          { type: 'runStandardAction' },
+        ],
+      },
+    ]);
+    let completed: any = null;
+    const executor = new ActorPlanExecutor(fixture.game, undefined, undefined, (_npcId, result) => {
+      completed = result;
+    });
+
+    executor.executePlan({ npcId: npc.name, steps: [{ type: 'EXAMINE', targetId: desk.name }] });
+    await vi.runAllTimersAsync();
+
+    expect(completed.message).not.toContain('Key');
+    expect(fixture.scene.isHiddenEntityRevealed(key, npc)).toBe(false);
+  });
+
   it('filters malformed responses without advancing the scene log cursor', async () => {
     const fixture = createSceneFixture();
     const player = fixture.addPlayer('Hero');

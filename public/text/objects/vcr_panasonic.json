@@ -5,8 +5,8 @@
   "lore": "",
   "memory": [],
   "objectives": [],
-  "takeFailure": "The VCR has firmly established itself within the home-television-sofa setup. It is useful only in this environement.",
+  "takeFailure": "The VCR has firmly established itself within the home-television-sofa setup. It is useful only in this environment.",
   "synonyms": [],
-  "power_on": "The VCR hums softlly.",
+  "power_on": "The VCR hums softly.",
   "power_off": "Now VCR is off."
 }

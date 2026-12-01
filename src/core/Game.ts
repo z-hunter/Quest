@@ -964,9 +964,15 @@ export class Game implements IGame {
   describeSpatialRelation(
     anchorNodeId: string,
     relation: SpatialRelationType,
-    actor?: Actor | null
+    actor?: Actor | null,
+    allowInspectionOnly = false
   ): GameActionOutcome {
-    return this.semantic.describeSpatialRelation(anchorNodeId, relation, actor);
+    return this.semantic.describeSpatialRelation(
+      anchorNodeId,
+      relation,
+      actor,
+      allowInspectionOnly
+    );
   }
 
   getRelationScopedTakeCandidates(

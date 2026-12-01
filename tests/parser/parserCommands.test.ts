@@ -73,4 +73,23 @@ describe('parser command catalog', () => {
     expect(findCommandOverride([global, local], 'room', 'examine', 'tv', 'in')).toBe(local);
     expect(findCommandOverride([global, local], 'room', 'examine', 'tv', 'under')).toBeNull();
   });
+
+  it('uses all-relations EXAMINE only as a relative fallback after exact matching', () => {
+    const broad = command('broad', [], ['room'], {
+      action: 'examine',
+      targetId: 'sofa',
+      allRelations: true,
+    });
+    const exact = command('exact', [], ['room'], {
+      action: 'examine',
+      targetId: 'sofa',
+      relation: 'under',
+    });
+
+    expect(findCommandOverride([broad], 'room', 'examine', 'sofa', 'in', true)).toBe(broad);
+    expect(findCommandOverride([broad], 'room', 'examine', 'sofa', 'in')).toBeNull();
+    expect(findCommandOverride([broad, exact], 'room', 'examine', 'sofa', 'under', true)).toBe(
+      exact
+    );
+  });
 });

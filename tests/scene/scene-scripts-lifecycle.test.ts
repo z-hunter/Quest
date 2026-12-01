@@ -69,6 +69,46 @@ describe('scene script lifecycle', () => {
     });
   });
 
+  it('does not retry a firstEnter script after it returns a promise', async () => {
+    const fixture = createSceneFixture('async-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = { firstEnter: 'lifecycle.async-enter' };
+    let calls = 0;
+    let finish!: () => void;
+    ScriptRegistry.register('lifecycle.async-enter', () => {
+      calls += 1;
+      return new Promise<void>((resolve) => {
+        finish = resolve;
+      });
+    });
+
+    manager.switchTo('async-room');
+    manager.switchTo('async-room');
+    finish();
+    await Promise.resolve();
+
+    expect(calls).toBe(1);
+    expect(manager.getSceneScriptProgress().firstEnteredSceneIds).toContain('async-room');
+  });
+
+  it('does not finalize a scene after its lifecycle script switches away', () => {
+    const fixture = createSceneFixture('switching-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    const next = fixture.addScene('next-room');
+    manager.addScene(next);
+    fixture.scene.scripts = { firstEnter: 'lifecycle.switch-away' };
+    ScriptRegistry.register('lifecycle.switch-away', () => manager.switchTo('next-room'));
+    const changed: string[] = [];
+    fixture.game.onSceneChange = (name: string) => changed.push(name);
+
+    manager.switchTo('switching-room');
+
+    expect(manager.currentScene).toBe(next);
+    expect(changed).toEqual(['next-room']);
+  });
+
   it('defers lifecycle scripts while the editor is open until play resumes', () => {
     const fixture = createSceneFixture('editor-room');
     fixture.addPlayer();

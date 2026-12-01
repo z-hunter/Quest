@@ -3,12 +3,16 @@ import { Game } from '../../src/core/Game';
 import { SpriteEditor } from '../../src/tools/SpriteEditor';
 import { useEditorStore } from '../../src/store/editorStore';
 
+const { saveProjectFile } = vi.hoisted(() => ({ saveProjectFile: vi.fn() }));
+vi.mock('../../src/platform/fileApi', () => ({ saveProjectFile, isTauriRuntime: () => false }));
+
 describe('SpriteEditor direct manipulation', () => {
   let game: any;
   let editor: SpriteEditor;
   let previousGame: typeof Game.instance;
 
   beforeEach(() => {
+    vi.clearAllMocks();
     previousGame = Game.instance;
     vi.stubGlobal('document', {
       activeElement: null,
@@ -20,6 +24,7 @@ describe('SpriteEditor direct manipulation', () => {
     vi.stubGlobal('HTMLInputElement', class {});
     vi.stubGlobal('HTMLTextAreaElement', class {});
     vi.stubGlobal('HTMLSelectElement', class {});
+    vi.stubGlobal('HTMLElement', class {});
     useEditorStore.setState({ spriteEditorEnabled: true });
     game = {
       canvas: {
@@ -30,6 +35,8 @@ describe('SpriteEditor direct manipulation', () => {
         removeEventListener: vi.fn(),
         getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
       },
+      getCommandInput: () => null,
+      sceneManager: { activateCurrentSceneScripts: vi.fn() },
     };
     (window as any).removeEventListener = vi.fn();
     Game.instance = game;
@@ -241,5 +248,74 @@ describe('SpriteEditor direct manipulation', () => {
     expect(editor.sprite.y).toBe(90);
     expect(editor.sprite.width).toBe(90);
     expect(editor.sprite.height).toBe(40);
+  });
+
+  it('lets the resize handle win over secondary-frame hit testing', () => {
+    editor.sprite.frames = 2;
+    const mouse = (clientX: number, clientY: number) =>
+      ({
+        clientX,
+        clientY,
+        button: 0,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      }) as unknown as MouseEvent;
+
+    (editor as any).handleMouseDown(mouse(64, 170));
+    (editor as any).handleMouseMove(mouse(70, 176));
+
+    expect((editor as any).drag.kind).toBe('resize');
+    expect(editor.sprite.height).toBe(35);
+  });
+
+  it('keeps new frame-strip selections inside the source image at its lower-right edge', () => {
+    editor.sprite.frames = 2;
+    const mouse = (clientX: number, clientY: number) =>
+      ({
+        clientX,
+        clientY,
+        button: 0,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      }) as unknown as MouseEvent;
+
+    (editor as any).handleMouseDown(mouse(800, 500));
+    (editor as any).handleMouseMove(mouse(800, 500));
+
+    expect(editor.sprite.x + editor.sprite.width).toBeLessThanOrEqual(editor.sourceImage!.width);
+    expect(editor.sprite.y + editor.sprite.height * editor.sprite.frames).toBeLessThanOrEqual(
+      editor.sourceImage!.height
+    );
+  });
+
+  it('refuses to save frame geometry outside the source image', async () => {
+    editor.sprite = { ...editor.sprite, x: 0, y: 150, width: 20, height: 30, frames: 2 };
+    game.showNotification = vi.fn();
+
+    await editor.doSave('invalid');
+
+    expect(saveProjectFile).not.toHaveBeenCalled();
+    expect(game.showNotification).toHaveBeenCalledWith(
+      'Sprite frame selection is outside the source image.'
+    );
+  });
+
+  it('enables the scene editor before closing the sprite editor', () => {
+    editor.active = true;
+    game.editor = {
+      enabled: false,
+      toggle() {
+        this.enabled = !this.enabled;
+      },
+    };
+    let enabledDuringResume: boolean | undefined;
+    game.sceneManager.activateCurrentSceneScripts.mockImplementation(() => {
+      enabledDuringResume = game.editor.enabled;
+    });
+
+    editor.switchToSceneEditor();
+
+    expect(enabledDuringResume).toBe(true);
+    expect(editor.active).toBe(false);
   });
 });

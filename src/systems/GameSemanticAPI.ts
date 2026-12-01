@@ -17,6 +17,7 @@ import {
   getSceneTextRelationDirectDescendants,
   getSceneTextRelationDescendants,
   getSceneTextTargetDescriptor,
+  isInspectionOnly,
 } from '../scene/SceneTextLayer';
 import { ScriptRegistry } from '../core/ScriptRegistry';
 import { Geometry } from '../utils/Geometry';
@@ -406,6 +407,7 @@ export class GameSemanticAPI {
   ): boolean {
     const scene = actor ? this.getActorScene(actor) : this.game.sceneManager.currentScene;
     if (!scene) return false;
+    if (isInspectionOnly(entity)) return false;
     const hiddenMode = this.getSemanticHiddenMode(entity);
     if (!hiddenMode) return false;
     if (scene.isHiddenEntityRevealed(entity, actor)) return false;
@@ -414,13 +416,18 @@ export class GameSemanticAPI {
     return true;
   }
 
-  private revealHiddenDescendantsForExamine(anchor: SceneObject, actor: Actor | null): string[] {
+  private revealHiddenDescendantsForExamine(
+    anchor: SceneObject,
+    actor: Actor | null,
+    standardActionRelation?: SpatialRelationType | null
+  ): string[] {
     const scene = actor ? this.getActorScene(actor) : this.game.sceneManager.currentScene;
     if (!scene) return [];
     const revealed: string[] = [];
 
     for (const relation of ['in', 'on', 'under', 'behind'] as const) {
       if (
+        relation !== standardActionRelation &&
         actor &&
         this.game.actorCommands.hasOverride(scene.id, 'examine', anchor.name, relation)
       ) {
@@ -437,7 +444,10 @@ export class GameSemanticAPI {
         }
       ).filter(
         (accessState) =>
-          accessState.hiddenReason === 'lookable' || accessState.hiddenReason === 'examinable'
+          (accessState.hiddenReason === 'lookable' || accessState.hiddenReason === 'examinable') &&
+          (!isInspectionOnly(accessState.object) ||
+            standardActionRelation == null ||
+            relation === standardActionRelation)
       );
 
       revealableDescendants.forEach((accessState) => {
@@ -448,13 +458,21 @@ export class GameSemanticAPI {
     return revealed;
   }
 
-  private revealHiddenDescendantsForLook(anchor: SceneObject, actor: Actor | null): string[] {
+  private revealHiddenDescendantsForLook(
+    anchor: SceneObject,
+    actor: Actor | null,
+    standardActionRelation?: SpatialRelationType | null
+  ): string[] {
     const scene = actor ? this.getActorScene(actor) : this.game.sceneManager.currentScene;
     if (!scene) return [];
     const revealed: string[] = [];
 
     for (const relation of ['in', 'on', 'under', 'behind'] as const) {
-      if (actor && this.game.actorCommands.hasOverride(scene.id, 'look', anchor.name, relation)) {
+      if (
+        relation !== standardActionRelation &&
+        actor &&
+        this.game.actorCommands.hasOverride(scene.id, 'look', anchor.name, relation)
+      ) {
         continue;
       }
       const revealableDescendants = getSceneTextRelationDirectAccessStates(
@@ -466,7 +484,11 @@ export class GameSemanticAPI {
           includeHidden: true,
           revealedHiddenEntities: scene.getRevealedHiddenEntities(actor),
         }
-      ).filter((accessState) => accessState.hiddenReason === 'lookable');
+      ).filter(
+        (accessState) =>
+          accessState.hiddenReason === 'lookable' &&
+          (relation === standardActionRelation || !isInspectionOnly(accessState.object))
+      );
 
       revealableDescendants.forEach((accessState) => {
         scene.revealHiddenEntity(accessState.object, actor);
@@ -898,6 +920,19 @@ export class GameSemanticAPI {
     options: { relation?: SpatialRelationType | null } = {}
   ): GameActionOutcome {
     const activeActor = actor || this.game.sceneManager.currentScene?.player || null;
+    if (activeActor) {
+      const autoOpenOutcome = this.ensureSwitchTargetReady(entity, activeActor);
+      if (autoOpenOutcome) return autoOpenOutcome;
+      const blockedOutcome = this.getBlockedAccessOutcome(entity, activeActor);
+      if (
+        blockedOutcome &&
+        (blockedOutcome.code !== 'hidden_semantic_target' ||
+          this.getSemanticHiddenMode(entity) !== 'lookable' ||
+          isInspectionOnly(entity))
+      ) {
+        return blockedOutcome;
+      }
+    }
     const outcome =
       (activeActor
         ? this.game.actorCommands.executeOverride(
@@ -905,9 +940,9 @@ export class GameSemanticAPI {
             'look',
             entity.name,
             options.relation || undefined,
-            () => this.executeLookEntityForActor(actor, entity)
+            () => this.executeLookEntityForActor(actor, entity, options.relation)
           )
-        : null) ?? this.executeLookEntityForActor(actor, entity);
+        : null) ?? this.executeLookEntityForActor(actor, entity, options.relation);
     if (outcome.status === 'ok' && actor) {
       this.game.emitActorAction?.(actor, 'look', entity, {
         targetId: entity.name,
@@ -917,7 +952,11 @@ export class GameSemanticAPI {
     return outcome;
   }
 
-  private executeLookEntityForActor(actor: Actor | null, entity: SceneObject): GameActionOutcome {
+  private executeLookEntityForActor(
+    actor: Actor | null,
+    entity: SceneObject,
+    standardActionRelation?: SpatialRelationType | null
+  ): GameActionOutcome {
     const scene = actor ? this.getActorScene(actor) : this.game.sceneManager.currentScene;
     const activeActor = actor || scene?.player || null;
     const isPlayerPath = !actor || activeActor === scene?.player;
@@ -928,7 +967,11 @@ export class GameSemanticAPI {
     const blockedOutcome = this.getBlockedAccessOutcome(entity, activeActor);
     if (blockedOutcome) return blockedOutcome;
 
-    const discoveredEntityIds = this.revealHiddenDescendantsForLook(entity, activeActor);
+    const discoveredEntityIds = this.revealHiddenDescendantsForLook(
+      entity,
+      activeActor,
+      standardActionRelation
+    );
     if (activeActor) this.faceActorTowardObservedObject(activeActor, entity);
 
     const interactionId =
@@ -1016,6 +1059,12 @@ export class GameSemanticAPI {
     options: { relation?: SpatialRelationType | null } = {}
   ): GameActionOutcome {
     const activeActor = actor || this.game.sceneManager.currentScene?.player || null;
+    if (activeActor) {
+      const autoOpenOutcome = this.ensureSwitchTargetReady(entity, activeActor);
+      if (autoOpenOutcome) return autoOpenOutcome;
+      const accessError = this.canExamineObject(entity, activeActor);
+      if (accessError) return accessError;
+    }
     const outcome =
       (activeActor
         ? this.game.actorCommands.executeOverride(
@@ -1023,9 +1072,9 @@ export class GameSemanticAPI {
             'examine',
             entity.name,
             options.relation || undefined,
-            () => this.executeExamineEntityForActor(actor, entity)
+            () => this.executeExamineEntityForActor(actor, entity, options.relation)
           )
-        : null) ?? this.executeExamineEntityForActor(actor, entity);
+        : null) ?? this.executeExamineEntityForActor(actor, entity, options.relation);
     if (outcome.status === 'ok' && actor) {
       this.game.emitActorAction?.(actor, 'examine', entity, {
         targetId: entity.name,
@@ -1037,7 +1086,8 @@ export class GameSemanticAPI {
 
   private executeExamineEntityForActor(
     actor: Actor | null,
-    entity: SceneObject
+    entity: SceneObject,
+    standardActionRelation?: SpatialRelationType | null
   ): GameActionOutcome {
     const scene = actor ? this.getActorScene(actor) : this.game.sceneManager.currentScene;
     const activeActor = actor || scene?.player || null;
@@ -1048,7 +1098,11 @@ export class GameSemanticAPI {
     const accessError = this.canExamineObject(entity, activeActor);
     if (accessError) return accessError;
 
-    const discoveredEntityIds = this.revealHiddenDescendantsForExamine(entity, activeActor);
+    const discoveredEntityIds = this.revealHiddenDescendantsForExamine(
+      entity,
+      activeActor,
+      standardActionRelation
+    );
 
     const subsceneComponent = entity.components?.find(
       (component: any) => component?.type === 'Subscene'
@@ -1163,7 +1217,8 @@ export class GameSemanticAPI {
   describeSpatialRelation(
     anchorNodeId: string,
     relation: SpatialRelationType,
-    actor?: Actor | null
+    actor?: Actor | null,
+    allowInspectionOnly = false
   ): GameActionOutcome {
     const scene = actor ? this.getActorScene(actor) : this.game.sceneManager.currentScene;
     if (!scene) {
@@ -1215,7 +1270,11 @@ export class GameSemanticAPI {
       ? getSceneTextRelationDirectAccessStates(scene, this.game, anchorNodeId, effectiveRelation, {
           includeHidden: true,
           revealedHiddenEntities,
-        }).filter((accessState) => accessState.hiddenReason === 'lookable')
+        }).filter(
+          (accessState) =>
+            accessState.hiddenReason === 'lookable' &&
+            (allowInspectionOnly || !isInspectionOnly(accessState.object))
+        )
       : [];
     const discoveredLookables = revealableLookables.length > 0;
 

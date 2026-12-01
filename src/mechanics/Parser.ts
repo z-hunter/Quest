@@ -29,6 +29,7 @@ import {
   getSceneTextRelationDirectAccessStates,
   getSceneTextRelationDirectDescendants,
   getSceneTextRelationDescendants,
+  isInspectionOnly,
 } from '../scene/SceneTextLayer';
 import type {
   ParserCascadeEnvelope,
@@ -3099,7 +3100,10 @@ export class Parser {
             entity.name,
             relation,
             { includeHidden: true }
-          ).filter((accessState) => accessState.hiddenReason === 'lookable');
+          ).filter(
+            (accessState) =>
+              accessState.hiddenReason === 'lookable' && !isInspectionOnly(accessState.object)
+          );
 
           if (
             revealableLookables.length &&
@@ -3228,9 +3232,9 @@ export class Parser {
     const anchorObject = this.game.sceneManager.currentScene?.getObjectByName(resolved.node.id);
     const outcome = actor
       ? (this.game.actorCommands.executeOverride(actor, intent, resolved.node.id, relation, () =>
-          this.game.describeSpatialRelation(resolved.node.id, relation, actor)
-        ) ?? this.game.describeSpatialRelation(resolved.node.id, relation, actor))
-      : this.game.describeSpatialRelation(resolved.node.id, relation, actor);
+          this.game.describeSpatialRelation(resolved.node.id, relation, actor, true)
+        ) ?? this.game.describeSpatialRelation(resolved.node.id, relation, actor, true))
+      : this.game.describeSpatialRelation(resolved.node.id, relation, actor, true);
     if (outcome.status === 'ok' && actor && anchorObject) {
       this.game.emitActorAction?.(actor, intent, anchorObject, {
         targetId: anchorObject.name,

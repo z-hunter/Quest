@@ -1023,7 +1023,16 @@ export class TextAssetManager {
         : undefined,
       override:
         spec.override && ['look', 'examine'].includes(spec.override.action)
-          ? { ...spec.override, targetId: String(spec.override.targetId).trim() }
+          ? {
+              action: spec.override.action,
+              targetId: String(spec.override.targetId).trim(),
+              ...(spec.override.relation ? { relation: spec.override.relation } : {}),
+              ...(spec.override.action === 'examine' &&
+              !spec.override.relation &&
+              spec.override.allRelations === true
+                ? { allRelations: true as const }
+                : {}),
+            }
           : undefined,
       messages: spec.messages || undefined,
     };

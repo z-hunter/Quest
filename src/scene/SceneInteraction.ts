@@ -4,8 +4,9 @@ import { Triggerbox } from '../entities/Triggerbox';
 import { Actor } from '../entities/Actor';
 import { ComponentSystem } from '../systems/ComponentSystem';
 import { getGameDesignResolution } from '../core/Resolution';
-import { getSceneTextLayerAccessState } from './SceneTextLayer';
+import { getSceneTextLayerAccessState, isInspectionOnly } from './SceneTextLayer';
 import { isManagedBox3DFace, raycastBox3DFace } from '../entities/Box3DObject';
+import type { SpatialRelationType } from './spatialTypes';
 
 export type HoverCursor = 'eye' | 'hand' | 'back';
 
@@ -211,6 +212,7 @@ function resolveSubtriggerTarget(scene: Scene, obj: SceneObject): SceneObject {
 }
 
 function canActivateOnClick(obj: SceneObject): boolean {
+  if (isInspectionOnly(obj)) return false;
   if (isWalkboxObject(obj)) return false;
   if (obj instanceof Triggerbox && obj.script) return true;
   if (ComponentSystem.hasClickInteractionKeys(obj)) return true;
@@ -224,10 +226,11 @@ function canActivateOnClick(obj: SceneObject): boolean {
 }
 
 function hasClickOutput(scene: Scene, obj: SceneObject): boolean {
+  if (isInspectionOnly(obj)) return false;
   if (isWalkboxObject(obj)) {
     return false;
   }
-  if (hasLookOverrideForTarget(scene, obj)) return canActivateOnClick(obj);
+  if (getLookOverrideForTarget(scene, obj)) return true;
   const titleOwner = resolveSubtriggerTarget(scene, obj);
   const accessState = getSceneTextLayerAccessState(scene, scene.game, titleOwner);
   if (accessState.hiddenReason === 'examinable') {
@@ -240,23 +243,47 @@ function hasClickOutput(scene: Scene, obj: SceneObject): boolean {
   return !!(title && title.trim());
 }
 
-function hasLookOverrideForTarget(scene: Scene, obj: SceneObject): boolean {
+function getLookOverrideForTarget(
+  scene: Scene,
+  obj: SceneObject
+): { target: SceneObject; relation?: SpatialRelationType } | null {
   let target: SceneObject | null = resolveSubtriggerTarget(scene, obj);
-  if (scene.game.actorCommands.hasOverride(scene.id, 'look', target.name)) return true;
+  if (scene.game.actorCommands.hasOverride(scene.id, 'look', target.name)) return { target };
   while (target?.spatial?.parentNodeId) {
+    const relation = target.spatial.relation || undefined;
+    const parent = scene.getObjectByName(target.spatial.parentNodeId);
     if (
-      scene.game.actorCommands.hasOverride(
-        scene.id,
-        'look',
-        target.spatial.parentNodeId,
-        target.spatial.relation || undefined
-      )
+      scene.game.actorCommands.hasOverride(scene.id, 'look', target.spatial.parentNodeId, relation)
     ) {
-      return true;
+      return parent ? { target: parent, relation } : null;
     }
-    target = scene.getObjectByName(target.spatial.parentNodeId);
+    target = parent;
   }
-  return false;
+  return null;
+}
+
+function hasLookOverrideForTarget(scene: Scene, obj: SceneObject): boolean {
+  return !!getLookOverrideForTarget(scene, obj);
+}
+
+function executeLookOverrideOnClick(scene: Scene, obj: SceneObject): boolean {
+  const override = getLookOverrideForTarget(scene, obj);
+  if (!override) return false;
+  const outcome = scene.game.lookEntityForActor(scene.player, override.target, {
+    relation: override.relation,
+  });
+  const displayMessages = (outcome as any).displayMessages as string[] | undefined;
+  const messages =
+    typeof outcome.message === 'string'
+      ? [outcome.message]
+      : displayMessages?.length
+        ? displayMessages
+        : [];
+  if (messages.length) {
+    if (scene.game.logResponse) scene.game.logResponse(messages);
+    else messages.forEach((message) => scene.game.log(message));
+  }
+  return true;
 }
 
 function revealLookableByClick(scene: Scene, obj: SceneObject): void {
@@ -509,6 +536,7 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
         movePlayerToClick(scene, x, y);
         return;
       }
+      if (executeLookOverrideOnClick(scene, subsceneHit)) return;
       revealLookableByClick(scene, subsceneHit);
       const seeMessage = hasLookOverrideForTarget(scene, subsceneHit)
         ? null
@@ -544,6 +572,7 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
       movePlayerToClick(scene, x, y);
       return;
     }
+    if (executeLookOverrideOnClick(scene, hitObj)) return;
     revealLookableByClick(scene, hitObj);
     const seeMessage = hasLookOverrideForTarget(scene, hitObj)
       ? null
@@ -575,6 +604,7 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
       movePlayerToClick(scene, x, y);
       return;
     }
+    if (executeLookOverrideOnClick(scene, visibleHitObj)) return;
     revealLookableByClick(scene, visibleHitObj);
     const seeMessage = hasLookOverrideForTarget(scene, visibleHitObj)
       ? null
