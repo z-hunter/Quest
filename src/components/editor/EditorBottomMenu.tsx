@@ -16,7 +16,6 @@ export const EditorBottomMenu: React.FC = () => {
   const {
     enabled: editorEnabled,
     toggle,
-    toggleSpriteEditor,
     selectedObjectId,
     selectedObjectType,
     selectedObjectKeys,
@@ -137,7 +136,7 @@ export const EditorBottomMenu: React.FC = () => {
         editor.newScene();
         break;
       case 'F5':
-        toggleSpriteEditor(true);
+        game.spriteEditor.toggle(true);
         break;
       case 'F9':
         editor.selectObject('SETTINGS');

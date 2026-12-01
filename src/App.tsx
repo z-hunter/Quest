@@ -18,16 +18,14 @@ function App() {
 
   useEffect(() => {
     const handleHashChange = () => {
-      if (window.location.hash === '#sprite-editor') {
-        toggleSpriteEditor(true);
-      } else {
-        toggleSpriteEditor(false);
-      }
+      const active = window.location.hash === '#sprite-editor';
+      if (game) game.spriteEditor.toggle(active);
+      else toggleSpriteEditor(active);
     };
     handleHashChange();
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [toggleSpriteEditor]);
+  }, [game, toggleSpriteEditor]);
 
   useEffect(() => {
     if (!spriteEditorEnabled && window.location.hash === '#sprite-editor') {

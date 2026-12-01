@@ -4,7 +4,7 @@ import { useEditorStore } from '../../store/editorStore';
 import { useNumericScrubbing } from '../editor/properties/propertiesUtils';
 
 export const SpritePropertiesPanel: React.FC = () => {
-  const { spriteVersion, incrementSpriteVersion, toggleSpriteEditor } = useEditorStore();
+  const { spriteVersion, incrementSpriteVersion } = useEditorStore();
   const game = useGame();
   const spriteEditor = game.spriteEditor;
   const uiScale = game.settings.editor?.uiScale || 1.0;
@@ -40,7 +40,7 @@ export const SpritePropertiesPanel: React.FC = () => {
     >
       <div className="editor-header">
         <span>SPRITE PROPERTIES</span>
-        <button className="e-btn" onClick={() => toggleSpriteEditor(false)}>
+        <button className="e-btn" onClick={() => spriteEditor.toggle(false)}>
           X
         </button>
       </div>

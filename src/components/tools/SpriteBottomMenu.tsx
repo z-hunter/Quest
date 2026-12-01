@@ -1,10 +1,8 @@
 import React from 'react';
 import { useGame } from '../../hooks/useGame';
-import { useEditorStore } from '../../store/editorStore';
 import { isTauriRuntime } from '../../platform/fileApi';
 
 export const SpriteBottomMenu: React.FC = () => {
-  const { toggleSpriteEditor } = useEditorStore();
   const game = useGame();
   const spriteEditor = game.spriteEditor;
   const [ctrlPressed, setCtrlPressed] = React.useState(false);
@@ -49,7 +47,7 @@ export const SpriteBottomMenu: React.FC = () => {
       <button className="e-menu-btn" onClick={() => spriteEditor.newSprite()}>
         <span className="hotkey-accent">F4</span> New
       </button>
-      <button className="e-menu-btn" onClick={() => toggleSpriteEditor(false)}>
+      <button className="e-menu-btn" onClick={() => spriteEditor.toggle(false)}>
         <span className="hotkey-accent">F5</span> Close
       </button>
       {ctrlPressed && isBrowser ? (
