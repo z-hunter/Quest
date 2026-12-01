@@ -489,11 +489,7 @@
           "type": "Surface",
           "capacity": 2,
           "groups": [],
-          "items": [
-            {
-              "id": "test"
-            }
-          ],
+          "items": [],
           "relation": "on"
         }
       ],
@@ -883,7 +879,7 @@
         "relation": "in"
       },
       "parallax": 0.4,
-      "x": 114,
+      "x": 111,
       "y": 284,
       "width": 1064,
       "height": 657,
@@ -1479,7 +1475,7 @@
           "capacity": 1,
           "groups": ["#compact_cassete"],
           "protected": false,
-          "items": [],
+          "items": ["test"],
           "relation": "in"
         }
       ],
@@ -1611,29 +1607,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 202.84823790393315,
-      "y": 181.19168277716298,
+      "x": 363.4582731059634,
+      "y": 215.48876451223785,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 202.84823790393315,
-          "y": 181.19168277716298,
+          "x": 363.4582731059634,
+          "y": 215.48876451223785,
           "p": 1.0284991047125034
         },
         {
-          "x": 285.12632118458765,
-          "y": 180.15367308565308,
+          "x": 449.19512851290864,
+          "y": 214.4180205580804,
           "p": 1.0277014172129904
         },
         {
-          "x": 775.3175312759806,
-          "y": 208.18898679269466,
+          "x": 967.2644020551658,
+          "y": 243.35009163658864,
           "p": 1.0485129785677496
         },
         {
-          "x": 682.398468360063,
-          "y": 206.01606050248822,
+          "x": 869.7231450160958,
+          "y": 241.10772316793754,
           "p": 1.0468963151083723
         }
       ],
@@ -1943,6 +1939,10 @@
       "layer": 0,
       "visible": true,
       "hidden": false,
+      "spatial": {
+        "parentNodeId": "TV_cabinet",
+        "relation": "on"
+      },
       "parallax": 1,
       "x": 555,
       "y": 92,
@@ -2707,15 +2707,15 @@
         }
       ],
       "layer": 0,
-      "visible": true,
+      "visible": false,
       "hidden": false,
       "spatial": {
-        "parentNodeId": "desk_surface",
-        "relation": "on"
+        "parentNodeId": "boombox",
+        "relation": "in"
       },
       "parallax": 1,
-      "x": 4,
-      "y": 102,
+      "x": -152,
+      "y": -11,
       "width": 14.341500682128244,
       "height": 20.380027285129607,
       "baseWidth": 19.69986357435198,
@@ -2725,6 +2725,136 @@
       "scale": 0.7280000000000001,
       "refScale": 0.8,
       "modelScale": 0.8,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 150,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Miles",
+      "type": "Actor",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "Actor"
+        },
+        {
+          "type": "Shadow",
+          "shadowQuadId": "shadow",
+          "offsetX": -70,
+          "offsetY": -25,
+          "triggerId": "#f"
+        },
+        {
+          "type": "Inventory",
+          "capacity": 10,
+          "groups": [],
+          "protected": true,
+          "items": [],
+          "relation": "in"
+        },
+        {
+          "type": "Shadow",
+          "shadowQuadId": "shadow2",
+          "offsetX": -12,
+          "offsetY": -14,
+          "triggerId": "#F2"
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 402.66960997441583,
+      "y": 234.34447665380264,
+      "width": 119.21797737347455,
+      "height": 285.9620403215099,
+      "baseWidth": 148,
+      "baseHeight": 355,
+      "spriteName": "miles2_ds-idle-left.json",
+      "color": "#00ffff",
+      "scale": 0.8055268741450984,
+      "refScale": 0.84,
+      "modelScale": 0.84,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 53,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": true,
+      "flipY": false,
+      "isPlayer": true,
+      "speed": 0.24,
+      "perceptionRadius": 600,
+      "direction": "right",
+      "animSets": {
+        "idle": {
+          "id": "idle",
+          "up": "miles2_ds-idle-up.json",
+          "down": "miles2_ds-idle-down.json",
+          "left": "miles2_ds-idle-left.json",
+          "right": ""
+        },
+        "walk": {
+          "id": "walk",
+          "up": "miles2_ds-wlk-up.json",
+          "down": "miles2_ds-walk-down.json",
+          "left": "miles2_ds-walk-left.json",
+          "right": ""
+        }
+      },
+      "colliderWidth": 88,
+      "colliderHeight": 4
+    },
+    {
+      "name": "keys_Miles_car",
+      "type": "Entity",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "Item"
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 390,
+      "y": 298,
+      "width": 23.1,
+      "height": 17.900000000000002,
+      "baseWidth": 1155,
+      "baseHeight": 895.0000000000001,
+      "spriteName": "Keys_Plymouth",
+      "color": "#AAAAAA",
+      "scale": 0.02,
+      "refScale": 0.02,
+      "modelScale": 0.02,
       "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 150,
@@ -2796,60 +2926,34 @@
       "colliderHeight": 0
     },
     {
-      "name": "Miles",
-      "type": "Actor",
+      "name": "TV_cabinet",
+      "type": "Entity",
       "locked": false,
       "disabled": false,
       "groupID": null,
       "customName": "",
       "textRedirects": {},
       "interactions": {},
-      "components": [
-        {
-          "type": "Actor"
-        },
-        {
-          "type": "Shadow",
-          "shadowQuadId": "shadow",
-          "offsetX": -70,
-          "offsetY": -25,
-          "triggerId": "#f"
-        },
-        {
-          "type": "Inventory",
-          "capacity": 10,
-          "groups": [],
-          "protected": true,
-          "items": [],
-          "relation": "in"
-        },
-        {
-          "type": "Shadow",
-          "shadowQuadId": "shadow2",
-          "offsetX": -12,
-          "offsetY": -14,
-          "triggerId": "#F2"
-        }
-      ],
+      "components": [],
       "layer": 0,
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 252.125,
-      "y": 199.625,
-      "width": 114.10653947368421,
-      "height": 273.7014967105263,
-      "baseWidth": 148,
-      "baseHeight": 355,
-      "spriteName": "miles2_ds-idle-left.json",
-      "color": "#00ffff",
-      "scale": 0.7709901315789474,
-      "refScale": 0.84,
-      "modelScale": 0.84,
+      "x": 554,
+      "y": 203,
+      "width": 141,
+      "height": 111,
+      "baseWidth": 152.95461033399943,
+      "baseHeight": 120.41107622038253,
+      "spriteName": null,
+      "color": "#372020",
+      "scale": 0.9218421052631579,
+      "refScale": 1,
+      "modelScale": 1,
       "depthSortMode": "y",
       "ignoreScaling": false,
-      "animationSpeed": 53,
-      "opacity": 1,
+      "animationSpeed": 150,
+      "opacity": 0,
       "blendMode": "source-over",
       "blur": 0,
       "brightness": 1,
@@ -2858,28 +2962,52 @@
       "hueShift": 0,
       "flipX": false,
       "flipY": false,
-      "isPlayer": true,
-      "speed": 0.24,
-      "perceptionRadius": 600,
-      "direction": "left",
-      "animSets": {
-        "idle": {
-          "id": "idle",
-          "up": "miles2_ds-idle-up.json",
-          "down": "miles2_ds-idle-down.json",
-          "left": "miles2_ds-idle-left.json",
-          "right": ""
-        },
-        "walk": {
-          "id": "walk",
-          "up": "miles2_ds-wlk-up.json",
-          "down": "miles2_ds-walk-down.json",
-          "left": "miles2_ds-walk-left.json",
-          "right": ""
-        }
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "vcr_panasonic",
+      "type": "Entity",
+      "locked": false,
+      "disabled": false,
+      "groupID": "",
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 1,
+      "visible": true,
+      "hidden": false,
+      "spatial": {
+        "parentNodeId": "TV_cabinet",
+        "relation": "in"
       },
-      "colliderWidth": 88,
-      "colliderHeight": 4
+      "parallax": 1,
+      "x": 543,
+      "y": 144,
+      "width": 94,
+      "height": 24,
+      "baseWidth": 103.2967032967033,
+      "baseHeight": 26.373626373626372,
+      "spriteName": null,
+      "color": "#AAAAAA",
+      "scale": 0.91,
+      "refScale": 1,
+      "modelScale": 1,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 150,
+      "opacity": 0,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
     }
   ],
   "folders": [
@@ -2891,7 +3019,11 @@
       "disabled": false,
       "groupID": null,
       "folder": null,
-      "collapsed": false
+      "collapsed": false,
+      "spatial": {
+        "parentNodeId": "TV_cabinet",
+        "relation": "on"
+      }
     }
   ],
   "displayOrder": [

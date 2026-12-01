@@ -1,0 +1,12 @@
+{
+  "title": "VCR",
+  "description": "The Panasonic VCR",
+  "details": "PV-1335. This is a fantastic machine. It has 4 heads instead of the usual 2, which allows for a proper freeze-frame and slow-motion playback. Plus, it has stereo sound!",
+  "lore": "",
+  "memory": [],
+  "objectives": [],
+  "takeFailure": "The VCR has firmly established itself within the home-television-sofa setup. It is useful only in this environement.",
+  "synonyms": [],
+  "power_on": "The VCR hums softlly.",
+  "power_off": "Now VCR is off."
+}

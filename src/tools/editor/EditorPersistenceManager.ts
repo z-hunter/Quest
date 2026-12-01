@@ -156,12 +156,11 @@ export class EditorPersistenceManager {
       const errorLines = validation.errors
         .map((e) => `- ${e.objectId || 'Unknown Object'}: ${e.message}`)
         .join('\n');
-      const message = `Scene not saved: fix ${validation.errors.length} spatial validation error(s):\n\n${errorLines}`;
+      const message = `Scene has ${validation.errors.length} spatial validation error(s) and will be saved anyway:\n\n${errorLines}`;
 
       await this.editor.game.requestChoiceDialog('Validation Errors', message, [
         { id: 'ok', label: 'OK', variant: 'primary' },
       ]);
-      return false;
     }
 
     // Ensure filenameId uses forward slashes for URL/Path
