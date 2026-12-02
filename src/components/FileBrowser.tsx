@@ -464,9 +464,32 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                 void openProjectFolder(currentPath);
               }}
               title="Open in System Explorer"
+              aria-label="Open in System Explorer"
               className="e-btn"
+              style={{ width: '36px' }}
             >
-              📁 Explore
+              <span aria-hidden="true" style={{ visibility: 'hidden' }}>
+                I
+              </span>
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                style={{
+                  position: 'absolute',
+                  inset: '50% auto auto 50%',
+                  transform: 'translate(-50%, -50%)',
+                }}
+                aria-hidden="true"
+              >
+                <path d="M3 6.5h6l2 2H21v10H3z" />
+                <path d="M3 8.5l1.5-3h5l2 3" />
+              </svg>
             </button>
             <button className="e-btn" onClick={onCancel} title="Close">
               X

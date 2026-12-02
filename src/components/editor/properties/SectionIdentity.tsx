@@ -6,6 +6,7 @@ import { Entity } from '../../../entities/Entity';
 import { normalizeGroupIdList } from '../../../utils/GroupIds';
 import { findDuplicateSceneObjectName } from './SectionIdentityUtils';
 import { useFileWatcher } from '../../../hooks/useFileWatcher';
+import { openProjectFolder } from '../../../platform/fileApi';
 
 interface SectionIdentityData {
   id?: string;
@@ -137,7 +138,6 @@ export const SectionIdentity: React.FC<SectionIdentityProps> = ({
         {/* Title / Text Asset */}
         {supportsTextAsset && (
           <div className="e-row">
-            <label className="e-label">Title</label>
             <div
               style={{
                 color: 'var(--ui-input-text)',
@@ -146,7 +146,7 @@ export const SectionIdentity: React.FC<SectionIdentityProps> = ({
                 fontFamily: 'var(--ui-mono-font)',
               }}
             >
-              {resolvedTitle || <span className="ui-text-muted italic">No title</span>}
+              Title: {resolvedTitle || <span className="ui-text-muted italic">no title</span>}
             </div>
             {textAssetPath && (
               <>
@@ -159,9 +159,40 @@ export const SectionIdentity: React.FC<SectionIdentityProps> = ({
                       DEL. TA
                     </button>
                   )}
-                </div>
-                <div className="e-label ui-text-muted ui-text-small properties-ta-path">
-                  {textAssetPath}
+                  <button
+                    className="e-btn"
+                    title="Open TA folder in System Explorer"
+                    aria-label="Open TA folder in System Explorer"
+                    onClick={() => {
+                      const folder = textAssetPath.slice(0, textAssetPath.lastIndexOf('/'));
+                      openProjectFolder(folder).catch((err) => {
+                        game.showNotification?.(`Failed to open TA folder: ${err}`);
+                      });
+                    }}
+                  >
+                    <span aria-hidden="true" style={{ visibility: 'hidden' }}>
+                      I
+                    </span>
+                    <svg
+                      width="16"
+                      height="16"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      style={{
+                        position: 'absolute',
+                        inset: '50% auto auto 50%',
+                        transform: 'translate(-50%, -50%)',
+                      }}
+                      aria-hidden="true"
+                    >
+                      <path d="M3 6.5h6l2 2H21v10H3z" />
+                      <path d="M3 8.5l1.5-3h5l2 3" />
+                    </svg>
+                  </button>
                 </div>
               </>
             )}
