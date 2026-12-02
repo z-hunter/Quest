@@ -58,6 +58,38 @@ describe('TextAssetManager', () => {
     ).toEqual({ action: 'look', targetId: 'Sofa' });
   });
 
+  it('rejects parser commands with empty normalized scopes or override targets', () => {
+    const textAssets = new TextAssetManager();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const base = { id: 'command', phrases: [], arguments: [], plan: [] };
+
+    expect((textAssets as any).normalizeParserCommandSpec(base).scenes).toBeUndefined();
+    expect(
+      (textAssets as any).normalizeParserCommandSpec({ ...base, scenes: [' ', '\t'] })
+    ).toBeNull();
+    expect(
+      (textAssets as any).normalizeParserCommandSpec({ ...base, scenes: { id: 'room' } })
+    ).toBeNull();
+    expect(
+      (textAssets as any).normalizeParserCommandSpec({ ...base, scenes: [null, 42, ' room '] })
+        .scenes
+    ).toEqual(['room']);
+    expect(
+      (textAssets as any).normalizeParserCommandSpec({
+        ...base,
+        override: { action: 'look', targetId: '  ' },
+      })
+    ).toBeNull();
+    expect(
+      (textAssets as any).normalizeParserCommandSpec({
+        ...base,
+        override: { action: 'look', targetId: { name: 'desk' } },
+      })
+    ).toBeNull();
+    expect(warn).toHaveBeenCalledTimes(4);
+    warn.mockRestore();
+  });
+
   it('normalizes NPC cognition Text Asset shorthand and nested objectives', () => {
     const textAssets = new TextAssetManager();
     const guard = { name: 'guard', textRedirects: {} } as any;

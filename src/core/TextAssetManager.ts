@@ -991,6 +991,28 @@ export class TextAssetManager {
       return null;
     }
 
+    let scenes: string[] | undefined;
+    if (spec.scenes !== undefined) {
+      if (!Array.isArray(spec.scenes)) {
+        console.warn(`[TextAssetManager] Parser command '${spec.id}' has an invalid scenes list.`);
+        return null;
+      }
+      scenes = spec.scenes
+        .filter((scene): scene is string => typeof scene === 'string')
+        .map((scene) => scene.trim())
+        .filter(Boolean);
+    }
+    if (scenes !== undefined && !scenes.length) {
+      console.warn(`[TextAssetManager] Parser command '${spec.id}' has no valid scene IDs.`);
+      return null;
+    }
+    const overrideTargetId =
+      typeof spec.override?.targetId === 'string' ? spec.override.targetId.trim() : '';
+    if (spec.override && ['look', 'examine'].includes(spec.override.action) && !overrideTargetId) {
+      console.warn(`[TextAssetManager] Parser command '${spec.id}' has an empty override target.`);
+      return null;
+    }
+
     return {
       id: String(spec.id),
       phrases: spec.phrases.map((item) => String(item).trim()).filter(Boolean),
@@ -1018,14 +1040,12 @@ export class TextAssetManager {
           : undefined,
       })),
       plan: spec.plan,
-      scenes: Array.isArray(spec.scenes)
-        ? spec.scenes.map((scene) => String(scene).trim()).filter(Boolean)
-        : undefined,
+      scenes,
       override:
         spec.override && ['look', 'examine'].includes(spec.override.action)
           ? {
               action: spec.override.action,
-              targetId: String(spec.override.targetId).trim(),
+              targetId: overrideTargetId,
               ...(spec.override.relation ? { relation: spec.override.relation } : {}),
               ...(spec.override.action === 'examine' &&
               !spec.override.relation &&

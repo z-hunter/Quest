@@ -20,6 +20,7 @@ ScriptRegistry.register('test_room_place_keys', ({ scene }) => {
   const anchor = scene.getObjectByName(parentNodeId);
   if (!anchor) throw new Error(`Placement anchor '${parentNodeId}' is missing`);
   keys.spatial = { parentNodeId, relation };
-  // shortcut: temporary placement diagnostics, remove after placement is verified.
-  console.info(`[test_room] keys_Miles_car placed ${relation} ${parentNodeId}`);
+  if (import.meta.env.DEV) {
+    console.info(`[test_room] keys_Miles_car placed ${relation} ${parentNodeId}`);
+  }
 });

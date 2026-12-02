@@ -288,6 +288,7 @@ function executeLookOverrideOnClick(scene: Scene, obj: SceneObject): boolean {
 
 function revealLookableByClick(scene: Scene, obj: SceneObject): void {
   const titleOwner = resolveSubtriggerTarget(scene, obj);
+  if (isInspectionOnly(titleOwner)) return;
   if (hasLookOverrideForTarget(scene, titleOwner)) return;
   const accessState = getSceneTextLayerAccessState(scene, scene.game, titleOwner);
   if (accessState.hiddenReason === 'lookable') {
@@ -297,8 +298,9 @@ function revealLookableByClick(scene: Scene, obj: SceneObject): void {
 
 function shouldSuppressTitleByHiddenState(scene: Scene, obj: SceneObject): boolean {
   const titleOwner = resolveSubtriggerTarget(scene, obj);
-  if (hasLookOverrideForTarget(scene, titleOwner)) return true;
   const accessState = getSceneTextLayerAccessState(scene, scene.game, titleOwner);
+  if (isInspectionOnly(titleOwner) && accessState.hidden) return true;
+  if (hasLookOverrideForTarget(scene, titleOwner)) return true;
   return accessState.hiddenReason === 'examinable';
 }
 

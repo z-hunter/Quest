@@ -331,7 +331,7 @@ describe('LlmCascade', () => {
 
     const result = await cascade.parse('look under sofa', {
       ...mockContext,
-      sceneId: 'room',
+      scene: { id: 'room' },
     } as ParserContext);
 
     expect(result).toBeNull();

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ScriptRegistry } from '../../src/core/ScriptRegistry';
+import { Entity } from '../../src/entities/Entity';
 import { ComponentSystem } from '../../src/systems/ComponentSystem';
 import { StateEventSystem } from '../../src/systems/StateEventSystem';
 import { createSceneFixture } from '../fixtures/sceneFactory';
@@ -73,6 +74,35 @@ describe('StateEventSystem', () => {
 
     expect(result).toMatchObject({ ok: true, changed: false, dispatchedScripts: [] });
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('binds state event ScriptAPI to the target scene when that scene is offscreen', () => {
+    const fixture = createSceneFixture('current-scene');
+    fixture.addEntity('current-only');
+    const offscreen = fixture.addScene('offscreen-scene');
+    const target = new Entity(fixture.game as any, 0, 0, 10, 10, 'offscreen-target');
+    target.components = [
+      { type: 'State', id: 'power', valueType: 'boolean', initialValue: false, value: false },
+    ];
+    target.interactions = { 'state:power': 'test.state.offscreen' };
+    offscreen.addEntity(target);
+    const inspect = vi.fn(({ api, scene }) => ({
+      target: api.getEntity('offscreen-target'),
+      currentOnly: api.getEntity('current-only'),
+      scene,
+    }));
+    ScriptRegistry.register('test.state.offscreen', inspect);
+
+    StateEventSystem.setState(fixture.game as any, target, 'power', true);
+
+    expect(inspect).toHaveBeenCalledWith(
+      expect.objectContaining({ api: expect.anything(), scene: offscreen })
+    );
+    expect(inspect.mock.results[0].value).toEqual({
+      target,
+      currentOnly: undefined,
+      scene: offscreen,
+    });
   });
 
   it('does not dispatch value-specific events for non-matching values', () => {

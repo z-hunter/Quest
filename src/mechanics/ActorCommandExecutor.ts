@@ -224,7 +224,7 @@ export class ActorCommandExecutor {
   }
 
   useItemOn(actor: Actor, itemId: string, targetId: string): ActorUseOutcome {
-    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const scene = this.getActorScene(actor);
     const item = scene?.getObjectByName(itemId);
     const target = scene?.getObjectByName(targetId);
     if (!(item instanceof Entity)) {
@@ -283,7 +283,7 @@ export class ActorCommandExecutor {
         game: this.game,
         entity: target,
         args: { actorId: actor.name, itemId: item.name, targetId: target.name },
-        scene: actor.scene,
+        scene,
       });
       this.game.emitActorAction?.(actor, 'use', target, {
         itemId: item.name,
@@ -639,7 +639,7 @@ export class ActorCommandExecutor {
   ): ActorCommandOutcome {
     const ref = step.entityRef ? state[step.entityRef] : undefined;
     const entity = step.entityId
-      ? (actor.scene || this.game.sceneManager.currentScene)?.getObjectByName(step.entityId)
+      ? this.getActorScene(actor)?.getObjectByName(step.entityId)
       : ref instanceof Entity
         ? ref
         : null;
@@ -676,7 +676,7 @@ export class ActorCommandExecutor {
     entityId: string,
     scopes: ParserScopeSlice[]
   ): SceneObject | null {
-    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const scene = this.getActorScene(actor);
     const entity = scene?.getObjectByName(entityId) || null;
     if (!entity) return null;
     return this.getRequirementStatus(actor, entityId, scopes, true).satisfied ? entity : null;
@@ -687,7 +687,7 @@ export class ActorCommandExecutor {
     command: ParserCommandSpec,
     step: Extract<ParserCommandActionSpec, { type: 'setEntityState' }>
   ): ActorCommandOutcome {
-    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const scene = this.getActorScene(actor);
     const entity = scene?.getObjectByName(step.entityId);
     if (!entity) {
       return {
@@ -753,7 +753,7 @@ export class ActorCommandExecutor {
     actor: Actor,
     step: Extract<ParserCommandActionSpec, { type: 'setGroupDisabled' }>
   ): ActorCommandOutcome {
-    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const scene = this.getActorScene(actor);
     if (!scene) return { status: 'failed', code: 'no_current_scene', recoverable: false };
     const normalizedGroupId = String(step.groupId || '')
       .trim()
@@ -776,7 +776,9 @@ export class ActorCommandExecutor {
     actor: Actor,
     step: Extract<ParserCommandActionSpec, { type: 'runScript' }>
   ): ActorCommandOutcome {
-    const sceneId = actor.scene?.id;
+    const scene = this.getActorScene(actor);
+    if (!scene) return { status: 'failed', code: 'no_current_scene', recoverable: false };
+    const sceneId = scene.id;
     if (!ScriptRegistry.has(step.scriptId)) {
       return {
         status: 'failed',
@@ -793,7 +795,7 @@ export class ActorCommandExecutor {
         game: this.game,
         entity: actor,
         args: { actorId: actor.name },
-        scene: actor.scene,
+        scene,
       });
     }
     return {
@@ -830,7 +832,9 @@ export class ActorCommandExecutor {
     actor: Actor,
     step: Extract<ParserCommandActionSpec, { type: 'stopScript' }>
   ): ActorCommandOutcome {
-    const sceneId = actor.scene?.id;
+    const scene = this.getActorScene(actor);
+    if (!scene) return { status: 'failed', code: 'no_current_scene', recoverable: false };
+    const sceneId = scene.id;
     const wasRunning = ScriptRegistry.isRunning(step.scriptId, sceneId);
     ScriptRegistry.stop(step.scriptId, sceneId);
     return {
@@ -882,7 +886,7 @@ export class ActorCommandExecutor {
   }
 
   private getScopeCandidates(actor: Actor, scopes: ParserScopeSlice[]): SceneObject[] {
-    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const scene = this.getActorScene(actor);
     if (!scene) return [];
     const candidates = new Map<string, SceneObject>();
     const add = (object: SceneObject | null | undefined) => {
@@ -1035,7 +1039,7 @@ export class ActorCommandExecutor {
   ): NonNullable<ActorCommandAffordance['preconditions']> {
     const state: ActorCommandPlanState = {};
     const preconditions: NonNullable<ActorCommandAffordance['preconditions']> = [];
-    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const scene = this.getActorScene(actor);
 
     for (const step of command.plan) {
       if (step.type === 'requireEntityAvailable') {
@@ -1193,7 +1197,7 @@ export class ActorCommandExecutor {
     scopes: ParserScopeSlice[],
     fast: boolean = false
   ): { satisfied: boolean; via?: 'held' | 'reachable' | 'visible' | 'takable' } {
-    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const scene = this.getActorScene(actor);
     const target = scene?.getObjectByName(entityId);
     if (!target) return { satisfied: false };
     for (const scope of scopes) {

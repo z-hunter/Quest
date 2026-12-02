@@ -20,18 +20,20 @@ export function findCommandOverride(
   relation?: SpatialRelationType,
   allowAllRelationsFallback = false
 ): ParserCommandSpec | null {
-  const exact = commands.find(
+  const findInScope = (predicate: (command: ParserCommandSpec) => boolean) =>
+    commands.find((command) => command.scenes?.includes(sceneId) && predicate(command)) ||
+    commands.find((command) => !command.scenes?.length && predicate(command)) ||
+    null;
+  const exact = findInScope(
     (command) =>
-      isCommandInScene(command, sceneId) &&
       command.override?.action === action &&
       command.override.targetId === targetId &&
       command.override.relation === relation
   );
   if (exact || !allowAllRelationsFallback || !relation) return exact || null;
   return (
-    commands.find(
+    findInScope(
       (command) =>
-        isCommandInScene(command, sceneId) &&
         command.override?.action === action &&
         command.override.targetId === targetId &&
         command.override.relation === undefined &&
@@ -41,9 +43,8 @@ export function findCommandOverride(
 }
 
 function overlapsScope(a: ParserCommandSpec, b: ParserCommandSpec): boolean {
-  return (
-    !a.scenes?.length || !b.scenes?.length || a.scenes.some((scene) => b.scenes?.includes(scene))
-  );
+  if (!a.scenes?.length || !b.scenes?.length) return !a.scenes?.length && !b.scenes?.length;
+  return a.scenes.some((scene) => b.scenes?.includes(scene));
 }
 
 export function buildParserCommandCatalog(commands: ParserCommandSpec[]): {

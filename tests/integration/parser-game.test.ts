@@ -420,6 +420,35 @@ describe('Parser + game integration smoke', () => {
     expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(true);
   });
 
+  it('does not passively reveal lookable contents blocked by an EXAMINE relation override', async () => {
+    const fixture = createParserFixture();
+    fixture.addPlayer();
+    fixture.addEntity('desk', {
+      title: 'Desk',
+      description: 'A desk.',
+      details: 'A walnut writing desk.',
+    });
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'examine_desk_under',
+        phrases: [],
+        arguments: [],
+        plan: [],
+        override: { action: 'examine', targetId: 'desk', relation: 'under' },
+      },
+    ]);
+    const key = fixture.addEntity('key', {
+      title: 'Key',
+      description: 'A hidden key.',
+      spatial: { parentNodeId: 'desk', relation: 'under' },
+    });
+    key.hidden = 'lookable';
+
+    await fixture.run('examine desk');
+
+    expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(false);
+  });
+
   it('automatically approaches and examines a far reachable target', async () => {
     vi.useFakeTimers();
     const fixture = createParserFixture();

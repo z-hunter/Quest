@@ -3107,6 +3107,7 @@ export class Parser {
 
           if (
             revealableLookables.length &&
+            !this.game.actorCommands.hasOverride(scene.id, 'examine', entity.name, relation) &&
             !this.game.actorCommands.hasOverride(scene.id, 'look', entity.name, relation)
           ) {
             revealableLookables.forEach((accessState) =>

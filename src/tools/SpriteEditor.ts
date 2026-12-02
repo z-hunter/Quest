@@ -112,6 +112,8 @@ export class SpriteEditor {
     this.game.canvas.removeEventListener('contextmenu', this.boundContextMenuHandler, true);
     window.removeEventListener('mousemove', this.boundMouseMoveHandler);
     window.removeEventListener('mouseup', this.boundMouseUpHandler);
+    this.drag = null;
+    this.game.canvas.style.cursor = '';
     this.stopPreviewLoop();
   }
 
@@ -145,6 +147,8 @@ export class SpriteEditor {
         this.updatePreviewCanvas();
       }, 50);
     } else {
+      this.drag = null;
+      this.game.canvas.style.cursor = '';
       // Re-enable Parser
       if (parserInput) {
         parserInput.disabled = false;
@@ -403,6 +407,13 @@ export class SpriteEditor {
           travel: scrollbars.bar.travel,
         };
       } else {
+        if (
+          pos.x < view.viewport.x ||
+          pos.x > view.viewport.x + view.viewport.width ||
+          pos.y < view.viewport.y ||
+          pos.y > view.viewport.y + view.viewport.height
+        )
+          return;
         const frame = {
           x: view.x + this.sprite.x * view.scale,
           y: view.y + this.sprite.y * view.scale,
@@ -419,21 +430,19 @@ export class SpriteEditor {
             )
           ),
         };
-        const handleSize = 12;
+        const handleSize = Math.min(12, frame.width / 2, frame.height / 2);
         const nearHandle =
           Math.abs(pos.x - (frame.x + frame.width)) <= handleSize &&
           Math.abs(pos.y - (frame.y + frame.height)) <= handleSize;
-        const onSecondaryFrame = Array.from({ length: Math.max(0, this.sprite.frames - 1) }).some(
-          (_, index) => {
-            const y = view.y + (this.sprite.y + (index + 1) * this.sprite.height) * view.scale;
-            return (
-              pos.x >= frame.x &&
-              pos.x <= frame.x + frame.width &&
-              pos.y >= y &&
-              pos.y <= y + frame.height
-            );
-          }
-        );
+        const secondaryFramesTop = frame.y + frame.height;
+        const secondaryFramesBottom =
+          frame.y + this.sprite.height * this.sprite.frames * view.scale;
+        const onSecondaryFrame =
+          this.sprite.frames > 1 &&
+          pos.x >= frame.x &&
+          pos.x <= frame.x + frame.width &&
+          pos.y >= secondaryFramesTop &&
+          pos.y <= secondaryFramesBottom;
         const onImage =
           pos.x >= view.x &&
           pos.x <= view.x + view.width &&
@@ -521,8 +530,8 @@ export class SpriteEditor {
     if (this.drag.kind === 'draw') {
       const frames = Math.max(1, this.sprite.frames);
       if (frames > this.sourceImage.height) return;
-      const x = Math.max(0, Math.min(this.sourceImage.width - 1, local.x));
-      const y = Math.max(0, Math.min(this.sourceImage.height - frames, local.y));
+      const x = Math.max(0, Math.min(this.sourceImage.width, local.x));
+      const y = Math.max(0, Math.min(this.sourceImage.height, local.y));
       this.sprite.x = Math.floor(Math.min(this.drag.start.x, x));
       this.sprite.y = Math.floor(Math.min(this.drag.start.y, y));
       this.sprite.width = Math.max(
@@ -841,7 +850,7 @@ export class SpriteEditor {
     }
 
     // Save As / Fallback
-    this.game.openFileBrowser('save', 'public/sprites', (file) => {
+    this.game.openFileBrowser('save', 'public/sprites', async (file) => {
       // Derive ID from path: chars/hero.json -> chars\hero
       // file path is used directly below
       // Actually use it or remove it. If logic below doesn't use it, remove.
@@ -855,16 +864,19 @@ export class SpriteEditor {
       // Actually FileBrowser logic constructs relative path from root of search.
 
       // Let's assume 'file' is the relative path we want to save to.
-      this.doSave(file);
-
-      // Update ID to match the save path
       const newId = file.replace('.json', '').replace(/\//g, '\\');
-      this.sprite.id = newId;
-      this.updateUI();
+      const sprite = this.sprite;
+      const originalData = JSON.stringify(sprite);
+      if (await this.doSave(file, newId)) {
+        if (this.sprite === sprite && JSON.stringify(sprite) === originalData) {
+          sprite.id = newId;
+          this.updateUI();
+        }
+      }
     });
   }
 
-  async doSave(filename: string): Promise<void> {
+  async doSave(filename: string, id = this.sprite.id): Promise<boolean> {
     if (
       this.sourceImage &&
       (!Number.isInteger(this.sprite.x) ||
@@ -881,7 +893,7 @@ export class SpriteEditor {
         this.sprite.y + this.sprite.height * this.sprite.frames > this.sourceImage.height)
     ) {
       this.game.showNotification?.('Sprite frame selection is outside the source image.');
-      return;
+      return false;
     }
 
     // Ensure filename has .json
@@ -892,7 +904,7 @@ export class SpriteEditor {
 
     const filePath = `public/sprites/${normalizedFilename}`;
 
-    const data = JSON.stringify(this.sprite, null, 2);
+    const data = JSON.stringify({ ...this.sprite, id }, null, 2);
 
     // Take snapshot of current state
     const savedData = data;
@@ -901,15 +913,17 @@ export class SpriteEditor {
       await saveProjectFile(filePath, data);
 
       // Only clear dirty if the sprite hasn't changed since we started saving
-      if (JSON.stringify(this.sprite, null, 2) === savedData) {
+      if (JSON.stringify({ ...this.sprite, id }, null, 2) === savedData) {
         this.isDirty = false;
       }
 
       // Use Toast Message instead of Alert
       this.game.showNotification?.(`Sprite saved as ${normalizedFilename}`);
+      return true;
     } catch (e) {
       console.error('[SpriteEditor] Failed to save sprite:', e);
       this.game.showNotification?.(`Error saving sprite: ${e}`);
+      return false;
     }
   }
 

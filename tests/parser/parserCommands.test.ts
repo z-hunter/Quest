@@ -60,6 +60,33 @@ describe('parser command catalog', () => {
     expect(catalog.diagnostics).toHaveLength(3);
   });
 
+  it('keeps global and scene-scoped commands with the same phrase', () => {
+    const global = command('global', ['inspect'], undefined);
+    const local = command('local', ['inspect'], ['room']);
+    const catalog = buildParserCommandCatalog([global, local]);
+
+    expect(catalog.commands).toEqual([global, local]);
+    expect(catalog.diagnostics).toEqual([]);
+    expect(matchParserCommandSpec('inspect', catalog.commands, 'room')?.command.id).toBe('local');
+  });
+
+  it('prefers a scene-scoped override over a global override with the same key', () => {
+    const global = command('global', [], undefined, {
+      action: 'look',
+      targetId: 'desk',
+      relation: 'under',
+    });
+    const local = command('local', [], ['room'], {
+      action: 'look',
+      targetId: 'desk',
+      relation: 'under',
+    });
+    const catalog = buildParserCommandCatalog([global, local]);
+
+    expect(catalog.commands).toEqual([global, local]);
+    expect(findCommandOverride(catalog.commands, 'room', 'look', 'desk', 'under')).toBe(local);
+  });
+
   it('matches scene membership and authored overrides', () => {
     const global = command('global', []);
     const local = command('local', [], ['room'], {

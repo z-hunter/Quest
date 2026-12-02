@@ -56,6 +56,7 @@ describe('Game SVS display lifecycle', () => {
       stop: Game.prototype.stop,
       editor: { destroy: vi.fn() },
       input: { destroy: vi.fn() },
+      sceneManager: { dispose: vi.fn() },
     } as any;
 
     Game.prototype.resize.call(game, 420, 300);
@@ -64,6 +65,7 @@ describe('Game SVS display lifecycle', () => {
 
     expect(virtualScreen.clearPersistence).toHaveBeenCalledTimes(1);
     expect(virtualScreen.dispose).toHaveBeenCalledTimes(1);
+    expect(game.sceneManager.dispose).toHaveBeenCalledOnce();
     expect(game.virtualScreen).toBeNull();
     expect(game.isRunning).toBe(false);
   });

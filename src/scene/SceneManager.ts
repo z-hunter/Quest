@@ -128,9 +128,11 @@ export class SceneManager {
   private sceneTextPreloads: Map<string, Promise<void>>;
   private sceneCacheBudget: number;
   private gameStarted = false;
+  private startingGame = false;
   private firstEnteredSceneIds = new Set<string>();
   private completedGameStartSceneIds = new Set<string>();
   private activatingFirstEnterSceneIds = new Set<string>();
+  private quarantinedFirstEnterSceneIds = new Set<string>();
   private restoringSavedScenes = false;
 
   constructor(game: IGame) {
@@ -402,6 +404,7 @@ export class SceneManager {
 
   activateCurrentSceneScripts(): void {
     if (
+      !this.restoringSavedScenes &&
       !this.game.editor?.enabled &&
       !(this.game as any).spriteEditor?.active &&
       this.currentScene?.player
@@ -419,14 +422,31 @@ export class SceneManager {
   }
 
   private activateSceneScripts(scene: Scene): void {
+    if (this.startingGame) return;
     if (!this.gameStarted) {
       this.gameStarted = true;
       const scriptId = scene.scripts?.gameStart;
-      if (scriptId && ScriptRegistry.executeSync(scriptId, { game: this.game, scene })) {
-        this.completedGameStartSceneIds.add(scene.id);
+      if (scriptId) {
+        this.startingGame = true;
+        try {
+          if (ScriptRegistry.executeSync(scriptId, { game: this.game, scene }) === true) {
+            this.completedGameStartSceneIds.add(scene.id);
+          }
+        } finally {
+          this.startingGame = false;
+        }
       }
     }
-    if (this.firstEnteredSceneIds.has(scene.id) || this.activatingFirstEnterSceneIds.has(scene.id))
+    if (this.currentScene !== scene) {
+      const currentScene = this.currentScene;
+      if (currentScene?.player) this.activateSceneScripts(currentScene);
+      return;
+    }
+    if (
+      this.firstEnteredSceneIds.has(scene.id) ||
+      this.activatingFirstEnterSceneIds.has(scene.id) ||
+      this.quarantinedFirstEnterSceneIds.has(scene.id)
+    )
       return;
     const scriptId = scene.scripts?.firstEnter;
     if (!scriptId) {
@@ -436,9 +456,11 @@ export class SceneManager {
     this.activatingFirstEnterSceneIds.add(scene.id);
     try {
       const result = ScriptRegistry.executeSync(scriptId, { game: this.game, scene });
-      if (result === true || result === 'async') {
-        // A returned promise may still mutate later; don't launch it again on re-entry.
+      if (result === true) {
         this.firstEnteredSceneIds.add(scene.id);
+      } else if (result === 'async') {
+        // A non-async function may return a live promise; quarantine it for this session only.
+        this.quarantinedFirstEnterSceneIds.add(scene.id);
       }
     } finally {
       this.activatingFirstEnterSceneIds.delete(scene.id);
@@ -632,6 +654,7 @@ export class SceneManager {
       const pathValue = explicitPath || `${sceneId.replace(/\\/g, '/')}.json`;
       this.sceneRuntimeSnapshots.delete(sceneId);
       const newScene = this.instantiateScene(sceneId, data, pathValue);
+      const hasLifecycleScripts = !!(newScene.scripts?.gameStart || newScene.scripts?.firstEnter);
 
       this.syncSceneRegistration(newScene, undefined, data);
       this.cacheScene(newScene, false);
@@ -641,12 +664,7 @@ export class SceneManager {
       await this.game.textAssets.preloadScene(newScene);
       if (this.disposed) return;
       StateEventSystem.syncSceneStateParserNotes(this.game, newScene);
-      this.syncSceneRegistration(
-        newScene,
-        undefined,
-        newScene.toJSON(),
-        !newScene.scripts?.gameStart && !newScene.scripts?.firstEnter
-      );
+      this.syncSceneRegistration(newScene, undefined, newScene.toJSON(), !hasLifecycleScripts);
       await this.refreshSceneFootprint(newScene.id);
 
       if (!this.disposed && this.game.editor) {

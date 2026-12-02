@@ -20,7 +20,7 @@ describe('Scene interaction text layer', () => {
       description: 'A shallow desk drawer.',
     });
 
-    handleSceneClick(fixture.scene, 215, 155);
+    handleSceneClick(fixture.scene, GAME_DESIGN_WIDTH / 2 + 5, GAME_DESIGN_HEIGHT / 2 + 5);
 
     expect(fixture.messages.at(-1)).toBe(
       fixture.game.text('engine.click_you_see', { title: 'Desk Drawer' })
@@ -215,12 +215,14 @@ describe('Scene interaction text layer', () => {
 
   it('does not reveal a hidden spatial child protected by a LOOK relation override on click', () => {
     const fixture = createSceneFixture();
-    fixture.addEntity('sofa', { title: null });
+    fixture.addPlayer('Hero', 0, 0);
+    fixture.addEntity('sofa', { title: 'Sofa' });
     const key = fixture.addEntity('key', {
       title: 'Key',
       description: 'A hidden key.',
       spatial: { parentNodeId: 'sofa', relation: 'under' },
     });
+    key.x = 100;
     key.hidden = 'lookable';
     fixture.textAssets.setParserCommands([
       {
@@ -233,10 +235,57 @@ describe('Scene interaction text layer', () => {
       } satisfies ParserCommandSpec,
     ]);
 
-    handleSceneClick(fixture.scene, 320, 180);
+    handleSceneClick(fixture.scene, GAME_DESIGN_WIDTH / 2 + 100, GAME_DESIGN_HEIGHT / 2 - 5);
 
     expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(false);
-    expect(fixture.messages).toHaveLength(0);
+    expect(fixture.messages).toContain('The underside stays a mystery.');
+  });
+
+  it('does not apply a relation-scoped look override to a plain click on its anchor', () => {
+    const fixture = createSceneFixture();
+    fixture.addPlayer('Hero', 0, 0);
+    fixture.addEntity('sofa', { title: 'Sofa' });
+    const key = fixture.addEntity('key', {
+      title: 'Key',
+      description: 'A hidden key.',
+      spatial: { parentNodeId: 'sofa', relation: 'under' },
+    });
+    key.x = 100;
+    key.hidden = 'lookable';
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'look_under_sofa_override',
+        phrases: ['look under sofa'],
+        arguments: [],
+        scenes: [fixture.scene.id],
+        override: { action: 'look', targetId: 'sofa', relation: 'under' },
+        plan: [{ type: 'showText', text: 'The underside stays a mystery.' }],
+      } satisfies ParserCommandSpec,
+    ]);
+
+    handleSceneClick(fixture.scene, GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2 - 5);
+
+    expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(false);
+    expect(fixture.messages.at(-1)).toBe(
+      fixture.game.text('engine.click_you_see', { title: 'Sofa' })
+    );
+  });
+
+  it('does not reveal or show the title of a hidden inspection-only click target', () => {
+    const fixture = createSceneFixture();
+    const target = fixture.addEntity('inspection_only', {
+      title: 'Blocked Item',
+      description: 'Hidden behind a blocker.',
+      components: [{ type: 'Blocker', inspectionOnly: true }],
+    });
+    target.hidden = 'lookable';
+
+    handleSceneClick(fixture.scene, GAME_DESIGN_WIDTH / 2, GAME_DESIGN_HEIGHT / 2 - 5);
+
+    expect(fixture.scene.isHiddenEntityRevealed(target)).toBe(false);
+    expect(fixture.messages).not.toContain(
+      fixture.game.text('engine.click_you_see', { title: 'Blocked Item' })
+    );
   });
 
   it('moves the player when clicking a walkbox instead of showing its floor title', () => {

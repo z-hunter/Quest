@@ -116,9 +116,78 @@ describe('scene script lifecycle', () => {
     manager.switchTo('async-room');
     finish();
     await Promise.resolve();
+    manager.switchTo('async-room');
 
     expect(calls).toBe(1);
-    expect(manager.getSceneScriptProgress().firstEnteredSceneIds).toContain('async-room');
+    expect(manager.getSceneScriptProgress().firstEnteredSceneIds).not.toContain('async-room');
+  });
+
+  it('does not run firstEnter reentrantly before gameStart finishes', () => {
+    const fixture = createSceneFixture('reentrant-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = {
+      gameStart: 'lifecycle.reentrant-start',
+      firstEnter: 'lifecycle.reentrant-enter',
+    };
+    const calls: string[] = [];
+    ScriptRegistry.register('lifecycle.reentrant-start', () => {
+      calls.push('start-begin');
+      manager.switchTo('reentrant-room');
+      calls.push('start-end');
+    });
+    ScriptRegistry.register('lifecycle.reentrant-enter', () => calls.push('firstEnter'));
+
+    manager.switchTo('reentrant-room');
+
+    expect(calls).toEqual(['start-begin', 'start-end', 'firstEnter']);
+  });
+
+  it('skips firstEnter when gameStart switches to another scene', () => {
+    const fixture = createSceneFixture('start-switch-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    const next = fixture.addScene('start-next-room');
+    manager.addScene(next);
+    next.player = fixture.scene.player;
+    fixture.scene.scripts = {
+      gameStart: 'lifecycle.switch-start',
+      firstEnter: 'lifecycle.skipped-enter',
+    };
+    const enter = vi.fn();
+    const order: string[] = [];
+    const destinationEnter = vi.fn(() => order.push('destination-enter'));
+    ScriptRegistry.register('lifecycle.switch-start', () => {
+      order.push('start-begin');
+      manager.switchTo('start-next-room');
+      order.push('start-end');
+    });
+    ScriptRegistry.register('lifecycle.skipped-enter', enter);
+    next.scripts = { firstEnter: 'lifecycle.destination-enter' };
+    ScriptRegistry.register('lifecycle.destination-enter', destinationEnter);
+
+    manager.switchTo('start-switch-room');
+
+    expect(manager.currentScene).toBe(next);
+    expect(enter).not.toHaveBeenCalled();
+    expect(order).toEqual(['start-begin', 'start-end', 'destination-enter']);
+  });
+
+  it('does not activate scripts from a scene-change callback during restore', () => {
+    const fixture = createSceneFixture('restore-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = { firstEnter: 'lifecycle.restore-enter' };
+    const enter = vi.fn();
+    ScriptRegistry.register('lifecycle.restore-enter', enter);
+    fixture.game.onSceneChange = () => manager.activateCurrentSceneScripts();
+
+    manager.restoreSavedScenes(
+      [{ id: 'restore-room', path: 'restore-room.json', data: fixture.scene.toJSON() }],
+      'restore-room'
+    );
+
+    expect(enter).not.toHaveBeenCalled();
   });
 
   it('does not finalize a scene after its lifecycle script switches away', () => {
@@ -206,13 +275,16 @@ describe('scene script lifecycle', () => {
     data.scripts = { firstEnter: 'lifecycle.mutate-scene' };
     ScriptRegistry.register('lifecycle.mutate-scene', ({ scene }) => {
       scene!.name = 'Runtime name';
+      scene!.scripts = undefined;
     });
 
     await manager.loadSceneData(data, 'baseline-room', 'baseline-room.json');
 
     const source = manager.getSaveSceneSources().find(({ id }) => id === 'baseline-room');
     expect(source?.authored.name).toBe('Test Scene');
+    expect(source?.authored.scripts).toEqual({ firstEnter: 'lifecycle.mutate-scene' });
     expect(source?.current.name).toBe('Runtime name');
+    expect(source?.current.scripts).toBeUndefined();
     expect(createJsonDelta(source?.authored, source?.current)).toMatchObject({
       kind: 'object',
       fields: { name: { kind: 'replace', value: 'Runtime name' } },

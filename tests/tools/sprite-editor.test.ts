@@ -75,6 +75,8 @@ describe('SpriteEditor direct manipulation', () => {
   });
 
   it('removes its canvas and window listeners when destroyed', () => {
+    (editor as any).drag = { kind: 'pan', last: { x: 1, y: 1 } };
+    game.canvas.style.cursor = 'grabbing';
     editor.destroy();
 
     expect(game.canvas.removeEventListener).toHaveBeenCalledWith(
@@ -85,6 +87,8 @@ describe('SpriteEditor direct manipulation', () => {
     expect(game.canvas.removeEventListener).toHaveBeenCalledWith('mousedown', expect.any(Function));
     expect(window.removeEventListener).toHaveBeenCalledWith('mousemove', expect.any(Function));
     expect(window.removeEventListener).toHaveBeenCalledWith('mouseup', expect.any(Function));
+    expect((editor as any).drag).toBeNull();
+    expect(game.canvas.style.cursor).toBe('');
   });
 
   it('zooms at the pointer and consumes the wheel event', () => {
@@ -250,6 +254,36 @@ describe('SpriteEditor direct manipulation', () => {
     expect(editor.sprite.height).toBe(40);
   });
 
+  it('can extend a crop to the final source row and column', () => {
+    const mouse = (clientX: number, clientY: number) =>
+      ({
+        clientX,
+        clientY,
+        button: 0,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      }) as unknown as MouseEvent;
+    (editor as any).handleMouseDown(mouse(196, 202));
+    (editor as any).handleMouseMove(mouse(800, 496));
+
+    expect(editor.sprite.x + editor.sprite.width).toBe(editor.sourceImage!.width);
+    expect(editor.sprite.y + editor.sprite.height).toBe(editor.sourceImage!.height);
+  });
+
+  it('does not start a crop from outside the viewport', () => {
+    const mouse = (clientX: number, clientY: number) =>
+      ({
+        clientX,
+        clientY,
+        button: 0,
+        preventDefault: vi.fn(),
+        stopPropagation: vi.fn(),
+      }) as unknown as MouseEvent;
+    (editor as any).handleMouseDown(mouse(400, 0));
+
+    expect((editor as any).drag).toBeNull();
+  });
+
   it('lets the resize handle win over secondary-frame hit testing', () => {
     editor.sprite.frames = 2;
     const mouse = (clientX: number, clientY: number) =>
@@ -300,8 +334,23 @@ describe('SpriteEditor direct manipulation', () => {
     );
   });
 
+  it('keeps the sprite ID when Save As fails and writes the new ID only in the saved copy', async () => {
+    game.openFileBrowser = vi.fn((_mode: string, _dir: string, callback: (file: string) => void) =>
+      callback('new_name.json')
+    );
+    saveProjectFile.mockRejectedValueOnce(new Error('disk full'));
+
+    editor.saveSprite(true);
+    await vi.waitFor(() => expect(saveProjectFile).toHaveBeenCalledOnce());
+
+    expect(JSON.parse(saveProjectFile.mock.calls[0][1]).id).toBe('new_name');
+    expect(editor.sprite.id).toBe('new_sprite');
+  });
+
   it('enables the scene editor before closing the sprite editor', () => {
     editor.active = true;
+    (editor as any).drag = { kind: 'pan', last: { x: 1, y: 1 } };
+    game.canvas.style.cursor = 'grabbing';
     game.editor = {
       enabled: false,
       toggle() {
@@ -317,5 +366,7 @@ describe('SpriteEditor direct manipulation', () => {
 
     expect(enabledDuringResume).toBe(true);
     expect(editor.active).toBe(false);
+    expect((editor as any).drag).toBeNull();
+    expect(game.canvas.style.cursor).toBe('');
   });
 });
