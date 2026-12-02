@@ -502,6 +502,13 @@ label.e-label:has(+ .custom-select-container input[type='number']):hover {
   margin-right: 0;
 }
 
+.properties-section-block:has(.custom-select-options),
+.properties-section-header:has(.custom-select-options),
+.properties-section-actions:has(.custom-select-options) {
+  position: relative;
+  z-index: 100;
+}
+
 .properties-section-number {
   display: inline-flex;
   align-items: center;
