@@ -1,6 +1,7 @@
 import React from 'react';
 import { usePropertiesContext } from './PropertiesContext';
 import { Select } from '../../common/Select';
+import { SegmentedControl } from '../../common/SegmentedControl';
 import { Entity } from '../../../entities/Entity';
 import { normalizeGroupIdList } from '../../../utils/GroupIds';
 import { findDuplicateSceneObjectName } from './SectionIdentityUtils';
@@ -190,15 +191,8 @@ export const SectionIdentity: React.FC<SectionIdentityProps> = ({
 
         {/* Parent / Relation */}
         {!isScene && !isSettings && !isWalkbox && (
-          <div
-            className="e-row"
-            style={{
-              display: o.spatial?.parentNodeId ? 'grid' : 'block',
-              gridTemplateColumns: o.spatial?.parentNodeId ? '1fr 1fr' : undefined,
-              gap: o.spatial?.parentNodeId ? '5px' : undefined,
-            }}
-          >
-            <div>
+          <>
+            <div className="e-row">
               <label className="e-label">Parent</label>
               <Select
                 className="parent-id-select"
@@ -222,9 +216,9 @@ export const SectionIdentity: React.FC<SectionIdentityProps> = ({
               />
             </div>
             {o.spatial?.parentNodeId && (
-              <div>
+              <div className="e-row">
                 <label className="e-label">Relation</label>
-                <Select
+                <SegmentedControl
                   value={o.spatial?.relation || 'in'}
                   onChange={(value) => {
                     game.editor.saveUndoState();
@@ -240,12 +234,11 @@ export const SectionIdentity: React.FC<SectionIdentityProps> = ({
                     incrementHierarchyVersion();
                   }}
                   options={getSpatialRelationOptions(true)}
-                  style={{ width: '100%' }}
                 />
               </div>
             )}
             {isOnBox3DFace && (
-              <div>
+              <div className="e-row">
                 <label className="e-label">Surface Side</label>
                 <Select
                   value={o.spatial?.surfaceSide || 'front'}
@@ -265,7 +258,7 @@ export const SectionIdentity: React.FC<SectionIdentityProps> = ({
                 />
               </div>
             )}
-          </div>
+          </>
         )}
       </div>
     </div>

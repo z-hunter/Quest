@@ -7,6 +7,7 @@ import {
   type PanningModelType,
 } from '../../../systems/SoundManager';
 import { Select } from '../../common/Select';
+import { SegmentedControl } from '../../common/SegmentedControl';
 
 type NumberDraftInputProps = {
   value: number;
@@ -566,34 +567,34 @@ export const SceneProperties: React.FC = () => {
             </div>
             <div>
               <label className="e-label">Panning Model</label>
-              <select
-                className="e-input"
+              <SegmentedControl
                 value={scene.soundEnv.panningModel}
-                onChange={(e) => {
-                  scene.soundEnv.panningModel = e.target.value as PanningModelType;
+                onChange={(value) => {
+                  scene.soundEnv.panningModel = value as PanningModelType;
                   SoundManager.getInstance().setEnvironment(scene.soundEnv);
                   incrementObjectVersion();
                 }}
-              >
-                <option value="HRTF">HRTF</option>
-                <option value="equalpower">Equal Power</option>
-              </select>
+                options={[
+                  { value: 'HRTF', label: 'HRTF' },
+                  { value: 'equalpower', label: 'Equal Power' },
+                ]}
+              />
             </div>
             <div>
               <label className="e-label">Distance Model</label>
-              <select
-                className="e-input"
+              <SegmentedControl
                 value={scene.soundEnv.distanceModel}
-                onChange={(e) => {
-                  scene.soundEnv.distanceModel = e.target.value as DistanceModelType;
+                onChange={(value) => {
+                  scene.soundEnv.distanceModel = value as DistanceModelType;
                   SoundManager.getInstance().setEnvironment(scene.soundEnv);
                   incrementObjectVersion();
                 }}
-              >
-                <option value="linear">Linear</option>
-                <option value="inverse">Inverse</option>
-                <option value="exponential">Exponential</option>
-              </select>
+                options={[
+                  { value: 'linear', label: 'Linear' },
+                  { value: 'inverse', label: 'Inverse' },
+                  { value: 'exponential', label: 'Exponential' },
+                ]}
+              />
             </div>
           </div>
 

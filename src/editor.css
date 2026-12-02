@@ -285,7 +285,7 @@ textarea {
 }
 
 .e-select {
-  background: var(--ui-dropdown-bg);
+  background: var(--ui-btn-bg);
   border: 1px solid var(--ui-control-border);
   color: var(--ui-dropdown-text);
   padding: 4px;
@@ -295,7 +295,16 @@ textarea {
 }
 
 .e-row {
-  margin-bottom: 6px;
+  margin-bottom: 10px;
+}
+
+.properties-section-block .e-row:last-child {
+  margin-bottom: 0;
+}
+
+.properties-section-block .e-input,
+.properties-section-block .e-select {
+  margin-bottom: 0;
 }
 
 .properties-section-block .e-row + .e-row {
@@ -305,7 +314,7 @@ textarea {
 .properties-section-block .e-row > .e-label + div,
 .properties-section-block .e-row > .e-label + input,
 .properties-section-block .e-row > .e-label + .custom-select-container {
-  margin-top: 3px;
+  margin-top: 0;
 }
 
 .e-label {
@@ -339,7 +348,7 @@ label.e-label:has(+ .custom-select-container input[type='number']):hover {
 }
 
 .properties-section-block {
-  margin-bottom: 10px;
+  margin-bottom: 12px;
   scroll-margin-top: 10px;
   border: 1px solid var(--ui-input-border);
   background: #080f0a;
@@ -350,7 +359,7 @@ label.e-label:has(+ .custom-select-container input[type='number']):hover {
 }
 
 .properties-section-headless > .e-row {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
 }
 
 .properties-section-headless > :last-child {
@@ -679,7 +688,7 @@ label.e-label:has(+ .custom-select-container input[type='number']):hover {
   min-width: 8.5em;
   font-size: 1.05em;
   min-height: 22px;
-  background: var(--ui-bg-color);
+  background: var(--ui-btn-bg);
   font-family: var(--ui-display-font);
 }
 
@@ -1118,6 +1127,7 @@ input[type='range']:focus::-webkit-slider-runnable-track {
   opacity: 0.35;
   transition: opacity 0.1s;
 }
+
 .hierarchy-row:hover .drag-handle {
   opacity: 1;
 }
@@ -1126,6 +1136,7 @@ input[type='range']:focus::-webkit-slider-runnable-track {
   border-color: #5a4a8a;
   background: #1a1428;
 }
+
 .e-btn-reset {
   padding: 2px 5px;
   font-size: 0.8em;
@@ -1133,9 +1144,11 @@ input[type='range']:focus::-webkit-slider-runnable-track {
   margin: 0;
   flex-shrink: 0;
 }
+
 .e-input-inherited-wrapper {
   position: relative;
 }
+
 .e-inherited-dot {
   position: absolute;
   top: 3px;

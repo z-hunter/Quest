@@ -1,6 +1,7 @@
 import React from 'react';
 import { usePropertiesContext } from './PropertiesContext';
 import { Select } from '../../common/Select';
+import { SegmentedControl } from '../../common/SegmentedControl';
 import {
   getQuadCentroid,
   renderOpacityBlurControls,
@@ -416,14 +417,13 @@ export const QuadProperties: React.FC<QuadPropertiesProps> = ({
             <>
               <div className="e-row">
                 <label className="e-label">Texture Mode</label>
-                <Select
+                <SegmentedControl
                   value={quad.textureMode || 'stretch'}
                   onChange={(value) => handleChange('textureMode', value)}
                   options={[
                     { value: 'stretch', label: 'Stretch' },
                     { value: 'tile', label: 'Tile' },
                   ]}
-                  style={{ width: '100%' }}
                 />
               </div>
 
