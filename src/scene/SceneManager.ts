@@ -501,6 +501,7 @@ export class SceneManager {
     }
 
     if (sourceScene && sourceScene !== targetScene) {
+      actor.spatial = {};
       for (const entity of transferEntities) {
         this.detachEntityForSceneTransfer(sourceScene, entity);
       }

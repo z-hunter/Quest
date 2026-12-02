@@ -1552,12 +1552,12 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 56,
-      "y": -192,
-      "width": 27.3,
-      "height": 27.3,
-      "baseWidth": 30,
-      "baseHeight": 30,
+      "x": 214,
+      "y": 71,
+      "width": 388,
+      "height": 306,
+      "baseWidth": 426.37362637362634,
+      "baseHeight": 336.26373626373623,
       "spriteName": null,
       "color": "#AAAAAA",
       "scale": 0.91,
@@ -1592,29 +1592,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1007.599630321594,
-      "y": 197.875311451809,
+      "x": 836.6988952319153,
+      "y": 228.88862125725504,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 1007.599630321594,
-          "y": 197.875311451809,
+          "x": 836.6988952319153,
+          "y": 228.88862125725504,
           "p": 1.0284991047125034
         },
         {
-          "x": 1083.024727714424,
-          "y": 196.9305903653178,
+          "x": 914.6273021757189,
+          "y": 227.9379005322349,
           "p": 1.0277014172129904
         },
         {
-          "x": 1614.9837650443487,
-          "y": 222.4824523408864,
+          "x": 1481.7985978495315,
+          "y": 253.68265315171828,
           "p": 1.0485129785677496
         },
         {
-          "x": 1521.6699951482751,
-          "y": 220.50218924121762,
+          "x": 1383.6588198698455,
+          "y": 251.68759236507182,
           "p": 1.0468963151083723
         }
       ],
@@ -2730,59 +2730,6 @@
       "colliderHeight": 0
     },
     {
-      "name": "keys_Miles_car",
-      "type": "Entity",
-      "locked": false,
-      "disabled": false,
-      "groupID": null,
-      "customName": "",
-      "textRedirects": {},
-      "interactions": {},
-      "components": [
-        {
-          "type": "Item"
-        },
-        {
-          "type": "Blocker",
-          "inspectionOnly": true,
-          "blockedRelation": "none"
-        }
-      ],
-      "layer": 0,
-      "visible": false,
-      "hidden": false,
-      "spatial": {
-        "parentNodeId": "miles",
-        "relation": "in"
-      },
-      "parallax": 1,
-      "x": 1030.9215571155155,
-      "y": 216.2499058264785,
-      "width": 21.65700729227959,
-      "height": 16.781836819558645,
-      "baseWidth": 1155,
-      "baseHeight": 895.0000000000001,
-      "spriteName": "Keys_Plymouth",
-      "color": "#AAAAAA",
-      "scale": 0.018750655664311333,
-      "refScale": 0.02,
-      "modelScale": 0.02,
-      "depthSortMode": "y",
-      "ignoreScaling": false,
-      "animationSpeed": 150,
-      "opacity": 1,
-      "blendMode": "source-over",
-      "blur": 0,
-      "brightness": 1,
-      "saturation": 1,
-      "contrast": 1,
-      "hueShift": 0,
-      "flipX": false,
-      "flipY": false,
-      "colliderWidth": 0,
-      "colliderHeight": 0
-    },
-    {
       "name": "batteryAAA",
       "type": "Entity",
       "locked": false,
@@ -3002,92 +2949,6 @@
       "colliderHeight": 0
     },
     {
-      "name": "miles",
-      "type": "Actor",
-      "locked": false,
-      "disabled": false,
-      "groupID": null,
-      "customName": "",
-      "textRedirects": {},
-      "interactions": {},
-      "components": [
-        {
-          "type": "Actor"
-        },
-        {
-          "type": "Shadow",
-          "shadowQuadId": "shadow",
-          "offsetX": -70,
-          "offsetY": -25,
-          "triggerId": "#f"
-        },
-        {
-          "type": "Inventory",
-          "capacity": 10,
-          "groups": [],
-          "protected": true,
-          "items": ["keys_Miles_car"],
-          "relation": "in"
-        },
-        {
-          "type": "Shadow",
-          "shadowQuadId": "shadow2",
-          "offsetX": -12,
-          "offsetY": -14,
-          "triggerId": "#F2"
-        }
-      ],
-      "layer": 0,
-      "visible": true,
-      "hidden": false,
-      "parallax": 1,
-      "x": 1030.9215571155155,
-      "y": 216.2499058264785,
-      "width": 116.55407560935924,
-      "height": 279.572275954882,
-      "baseWidth": 148,
-      "baseHeight": 355,
-      "spriteName": "miles2_ds-idle-left.json",
-      "color": "#00ffff",
-      "scale": 0.787527537901076,
-      "refScale": 0.84,
-      "modelScale": 0.84,
-      "depthSortMode": "y",
-      "ignoreScaling": false,
-      "animationSpeed": 53,
-      "opacity": 1,
-      "blendMode": "source-over",
-      "blur": 0,
-      "brightness": 1,
-      "saturation": 1,
-      "contrast": 1,
-      "hueShift": 0,
-      "flipX": true,
-      "flipY": false,
-      "isPlayer": true,
-      "speed": 0.24,
-      "perceptionRadius": 600,
-      "direction": "right",
-      "animSets": {
-        "idle": {
-          "id": "idle",
-          "up": "miles2_ds-idle-up.json",
-          "down": "miles2_ds-idle-down.json",
-          "left": "miles2_ds-idle-left.json",
-          "right": ""
-        },
-        "walk": {
-          "id": "walk",
-          "up": "miles2_ds-wlk-up.json",
-          "down": "miles2_ds-walk-down.json",
-          "left": "miles2_ds-walk-left.json",
-          "right": ""
-        }
-      },
-      "colliderWidth": 88,
-      "colliderHeight": 4
-    },
-    {
       "name": "room_light",
       "type": "Entity",
       "locked": false,
@@ -3294,6 +3155,136 @@
       "flipY": false,
       "colliderWidth": 0,
       "colliderHeight": 0
+    },
+    {
+      "name": "keys_Miles_car",
+      "type": "Entity",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "spatial": {
+        "parentNodeId": "shoe_cabinet",
+        "relation": "in"
+      },
+      "parallax": 1,
+      "x": 390,
+      "y": 295,
+      "width": 23.099999999999994,
+      "height": 17.900000000000002,
+      "baseWidth": 1154.9999999999998,
+      "baseHeight": 895,
+      "spriteName": "Keys_Plymouth",
+      "color": "#AAAAAA",
+      "scale": 0.02,
+      "refScale": 0.02,
+      "modelScale": 0.02,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 150,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "miles",
+      "type": "Actor",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "Actor"
+        },
+        {
+          "type": "Shadow",
+          "shadowQuadId": "shadow",
+          "offsetX": -70,
+          "offsetY": -25,
+          "triggerId": "#f"
+        },
+        {
+          "type": "Inventory",
+          "capacity": 10,
+          "groups": [],
+          "protected": true,
+          "items": [],
+          "relation": "in"
+        },
+        {
+          "type": "Shadow",
+          "shadowQuadId": "shadow2",
+          "offsetX": -12,
+          "offsetY": -14,
+          "triggerId": "#F2"
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 874.8111123637157,
+      "y": 248.08606500384053,
+      "width": 121.24102847519698,
+      "height": 290.8146291128036,
+      "baseWidth": 148,
+      "baseHeight": 355,
+      "spriteName": "miles2_ds-idle-left.json",
+      "color": "#00ffff",
+      "scale": 0.8191961383459255,
+      "refScale": 0.84,
+      "modelScale": 0.84,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 53,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPlayer": true,
+      "speed": 0.24,
+      "perceptionRadius": 600,
+      "direction": "left",
+      "animSets": {
+        "idle": {
+          "id": "idle",
+          "up": "miles2_ds-idle-up.json",
+          "down": "miles2_ds-idle-down.json",
+          "left": "miles2_ds-idle-left.json",
+          "right": ""
+        },
+        "walk": {
+          "id": "walk",
+          "up": "miles2_ds-wlk-up.json",
+          "down": "miles2_ds-walk-down.json",
+          "left": "miles2_ds-walk-left.json",
+          "right": ""
+        }
+      },
+      "colliderWidth": 88,
+      "colliderHeight": 4
     }
   ],
   "folders": [
