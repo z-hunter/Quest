@@ -1,3 +1,25 @@
 {
-  "commands": ["teleport_with", "use_on", "turn_tv_on", "turn_tv_off"]
+  "commands": [
+    "teleport_with",
+    "use_on",
+    "turn_tv_on",
+    "turn_tv_off",
+    "turn_room_light_on",
+    "turn_room_light_off",
+    "test_room_look_Desk_under",
+    "test_room_examine_Desk_all",
+    "test_room_look_Sofa_under",
+    "test_room_examine_Sofa_all",
+    "test_room_look_sofa_pillow1_under",
+    "test_room_examine_sofa_pillow1_all",
+    "test_room_look_sofa_pillow2_under",
+    "test_room_examine_sofa_pillow2_all",
+    "test_room_look_TV_cabinet_behind",
+    "test_room_examine_TV_cabinet_all",
+    "test_room_look_shoe_cabinet_under",
+    "test_room_look_shoe_cabinet_in",
+    "test_room_examine_shoe_cabinet_all",
+    "test_room_look_clothing_in",
+    "test_room_examine_clothing_all"
+  ]
 }

@@ -1,0 +1,27 @@
+{
+  "id": "test_room_look_TV_cabinet_behind",
+  "scenes": ["test_room"],
+  "override": {
+    "action": "look",
+    "targetId": "TV_cabinet",
+    "relation": "behind"
+  },
+  "phrases": [],
+  "arguments": [],
+  "plan": [
+    {
+      "type": "requireState",
+      "entityId": "room_light",
+      "stateId": "power",
+      "operator": "eq",
+      "value": true,
+      "missingMessageId": "dark"
+    },
+    {
+      "type": "runStandardAction"
+    }
+  ],
+  "messages": {
+    "dark": "It is too dark to search there."
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "id": "test_room_examine_clothing_all",
+  "scenes": ["test_room"],
+  "override": {
+    "action": "examine",
+    "targetId": "clothing",
+    "allRelations": true
+  },
+  "phrases": [],
+  "arguments": [],
+  "plan": [
+    {
+      "type": "requireState",
+      "entityId": "room_light",
+      "stateId": "power",
+      "operator": "eq",
+      "value": true,
+      "missingMessageId": "dark"
+    },
+    {
+      "type": "runStandardAction"
+    }
+  ],
+  "messages": {
+    "dark": "It is too dark to search there."
+  }
+}

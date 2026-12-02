@@ -1,0 +1,32 @@
+{
+  "id": "turn_room_light_on",
+  "scenes": ["test_room"],
+  "phrases": ["turn on light", "turn light on", "switch on light", "light on"],
+  "arguments": [],
+  "plan": [
+    {
+      "type": "requireState",
+      "entityId": "room_light",
+      "stateId": "power",
+      "operator": "eq",
+      "value": false,
+      "missingMessageId": "already_on"
+    },
+    {
+      "type": "setEntityState",
+      "entityId": "room_light",
+      "stateId": "power",
+      "value": true,
+      "missingMessageId": "missing_light"
+    },
+    {
+      "type": "showText",
+      "messageId": "success"
+    }
+  ],
+  "messages": {
+    "already_on": "The room light is already on.",
+    "missing_light": "The light switch does not respond.",
+    "success": "You switch on the room light."
+  }
+}

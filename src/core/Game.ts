@@ -279,6 +279,7 @@ export class Game implements IGame {
 
   destroy(): void {
     this.stop();
+    this.sceneManager.dispose();
     this.virtualScreen?.dispose();
     this.virtualScreen = null;
     if (this.editor) {

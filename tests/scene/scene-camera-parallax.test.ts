@@ -48,6 +48,23 @@ describe('Scene camera parallax centering', () => {
     expect(Math.max(...cameraPositions) - Math.min(...cameraPositions)).toBeLessThan(1);
   });
 
+  it('holds position when an active follow target crosses behind within the hysteresis band', () => {
+    const fixture = createSceneFixture();
+    const player = fixture.addPlayer('Hero', 49, 74);
+    fixture.scene.camera.x = 100;
+    fixture.scene.camera.y = 100;
+    fixture.scene.cameraSpeed = 1;
+
+    const state = updateSceneCamera(fixture.scene, 1000, {
+      centeringDirX: 1,
+      centeringDirY: 1,
+    });
+
+    expect(fixture.scene.camera).toMatchObject({ x: 100, y: 100 });
+    expect(state).toEqual({ centeringDirX: 0, centeringDirY: 0 });
+    expect(player.x).toBe(49);
+  });
+
   it('uses a stable authored player offset instead of depth-scaled height', () => {
     const fixture = createSceneFixture();
     const player = fixture.addPlayer('Hero', 100, 100);

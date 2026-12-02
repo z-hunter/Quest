@@ -485,7 +485,12 @@ Box3D позволяет раздельно задавать размеры ве
 - _Blocker_ ([transparent], [blockedRelation]) : Всегда активный семантический блокер, работающий как постоянно закрытый `Switch`, но без состояний и без логики `OPEN/CLOSE`.
   - если `transparent = false`, потомки на указанном `blockedRelation` скрыты и недоступны;
   - если `transparent = true`, они остаются видимыми для `LOOK`, но недоступны для интеракций;
-  - `blockedRelation` поддерживает `in | on | under | behind | none`.
+  - `blockedRelation` поддерживает `in | on | under | behind | none`;
+  - `inspectionOnly = true` на самом предмете запрещает пассивное обнаружение через клик и широкие команды, но не закрывает доступ через точный relation-look/examine. После раскрытия предмет остаётся доступен для `TAKE`; этот флаг управляет только обнаружением.
+
+В `test_room` first-enter-скрипт случайно размещает ключи Mile (`keys_Miles_car`) под Desk/Sofa/sofa_pillow1/sofa_pillow2, за TV_cabinet, под или внутри shoe_cabinet, либо внутри clothing. Ключи невидимы для рендера и имеют `hidden: lookable` вместе с `Blocker.inspectionOnly`: общий `LOOK` их не обнаруживает, а точный `LOOK <relation> <anchor>` или обычный `EXAMINE <anchor>` раскрывает ключи при включённом свете. `Blocker.inspectionOnly` ограничивает только обнаружение; найденные ключи можно взять, и они остаются доступными для инвентаря.
+
+`room_light.power` — authored boolean State со значением `false` при входе: игрок может ввести `turn on light` и `turn off light`; поиск до включения света отвечает, что слишком темно. Объект `room_light` служит только состоянием команд и не меняет графику. First-enter-скрипт временно пишет выбранную пару anchor/relation в browser developer console.
 
 Parser-команды `OPEN` и `CLOSE` используют тот же runtime-path, что и клик мышью по Switch:
 

@@ -910,20 +910,11 @@
       "type": "Entity",
       "locked": true,
       "disabled": false,
-      "groupID": null,
+      "groupID": "",
       "customName": "",
       "textRedirects": {},
       "interactions": {},
-      "components": [
-        {
-          "type": "Inventory",
-          "relation": "in",
-          "capacity": 9007199254740991,
-          "groups": [],
-          "protected": false,
-          "items": []
-        }
-      ],
+      "components": [],
       "layer": -1,
       "visible": true,
       "hidden": false,
@@ -1011,16 +1002,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
-      "components": [
-        {
-          "type": "Inventory",
-          "relation": "in",
-          "capacity": 9007199254740991,
-          "groups": [],
-          "protected": false,
-          "items": []
-        }
-      ],
+      "components": [],
       "layer": 0,
       "visible": true,
       "hidden": false,
@@ -1607,29 +1589,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 905.3626782998936,
-      "y": 227.47295093835038,
+      "x": 564.2020262699996,
+      "y": 234.18483478157682,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 905.3626782998936,
-          "y": 227.47295093835038,
+          "x": 564.2020262699996,
+          "y": 234.18483478157682,
           "p": 1.0284991047125034
         },
         {
-          "x": 984.8129244829437,
-          "y": 226.47629550811882,
+          "x": 643.9291291283024,
+          "y": 233.1922389072863,
           "p": 1.0277014172129904
         },
         {
-          "x": 1507.6956330364692,
-          "y": 253.41782040420162,
+          "x": 1181.3220582579186,
+          "y": 260.0357118333876,
           "p": 1.0485129785677496
         },
         {
-          "x": 1413.0915761053761,
-          "y": 251.32978462448068,
+          "x": 1085.1388216243708,
+          "y": 257.9553331004641,
           "p": 1.0468963151083723
         }
       ],
@@ -1884,6 +1866,10 @@
       "layer": 0,
       "visible": true,
       "hidden": false,
+      "spatial": {
+        "parentNodeId": "Desk",
+        "relation": "on"
+      },
       "parallax": 1,
       "x": -183,
       "y": 109,
@@ -1916,7 +1902,7 @@
       "type": "Entity",
       "locked": false,
       "disabled": false,
-      "groupID": null,
+      "groupID": "",
       "customName": "",
       "textRedirects": {},
       "interactions": {
@@ -2752,11 +2738,16 @@
       "components": [
         {
           "type": "Item"
+        },
+        {
+          "type": "Blocker",
+          "inspectionOnly": true,
+          "blockedRelation": "none"
         }
       ],
       "layer": 0,
-      "visible": true,
-      "hidden": false,
+      "visible": false,
+      "hidden": "lookable",
       "parallax": 1,
       "x": 390,
       "y": 298,
@@ -3043,15 +3034,15 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 930.8167499099144,
-      "y": 246.63429136685826,
-      "width": 121.02729683217767,
-      "height": 290.30196199610185,
+      "x": 599.1489159818657,
+      "y": 253.51734590855588,
+      "width": 122.04062736712697,
+      "height": 292.7325859143924,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.8177520056228221,
+      "scale": 0.8245988335616687,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -3088,6 +3079,52 @@
       },
       "colliderWidth": 88,
       "colliderHeight": 4
+    },
+    {
+      "name": "room_light",
+      "type": "Entity",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "State",
+          "id": "power",
+          "valueType": "boolean",
+          "initialValue": false,
+          "value": false
+        }
+      ],
+      "layer": 0,
+      "visible": false,
+      "hidden": false,
+      "parallax": 1,
+      "x": 0,
+      "y": 0,
+      "width": 1,
+      "height": 1,
+      "baseWidth": 1,
+      "baseHeight": 1,
+      "spriteName": null,
+      "color": "#AAAAAA",
+      "scale": 1,
+      "refScale": 1,
+      "modelScale": 1,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 150,
+      "opacity": 0,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false
     }
   ],
   "folders": [
@@ -3158,7 +3195,8 @@
     "desk_lamp",
     "Trig_450",
     "Entry",
-    "Trig_520"
+    "Trig_520",
+    "room_light"
   ],
   "camera": {
     "x": 226.41176470588238,
@@ -3184,5 +3222,8 @@
     "panningModel": "HRTF",
     "distanceModel": "linear",
     "defaultReverbIR": "/sounds/ir/room_drum_medium.wav"
+  },
+  "scripts": {
+    "firstEnter": "test_room_place_keys"
   }
 }

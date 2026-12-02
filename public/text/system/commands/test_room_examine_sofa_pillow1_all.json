@@ -1,0 +1,27 @@
+{
+  "id": "test_room_examine_sofa_pillow1_all",
+  "scenes": ["test_room"],
+  "override": {
+    "action": "examine",
+    "targetId": "sofa_pillow1",
+    "allRelations": true
+  },
+  "phrases": [],
+  "arguments": [],
+  "plan": [
+    {
+      "type": "requireState",
+      "entityId": "room_light",
+      "stateId": "power",
+      "operator": "eq",
+      "value": true,
+      "missingMessageId": "dark"
+    },
+    {
+      "type": "runStandardAction"
+    }
+  ],
+  "messages": {
+    "dark": "It is too dark to search there."
+  }
+}

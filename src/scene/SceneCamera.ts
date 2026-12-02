@@ -78,7 +78,10 @@ export function updateSceneCamera(
 
   if (dirX !== 0) {
     targetX = (playerCenterX + dirX * scene.camDeadzoneX) / playerParallax;
-    if (Math.abs(targetX - scene.camera.x) < 2) {
+    if ((targetX - scene.camera.x) * dirX < 0) {
+      targetX = scene.camera.x;
+      dirX = 0;
+    } else if (Math.abs(targetX - scene.camera.x) < 2) {
       dirX = 0;
       scene.camera.x = targetX;
     }
@@ -90,7 +93,10 @@ export function updateSceneCamera(
 
   if (dirY !== 0) {
     targetY = (playerCenterY + dirY * scene.camDeadzoneY) / playerParallax;
-    if (Math.abs(targetY - scene.camera.y) < 2) {
+    if ((targetY - scene.camera.y) * dirY < 0) {
+      targetY = scene.camera.y;
+      dirY = 0;
+    } else if (Math.abs(targetY - scene.camera.y) < 2) {
       dirY = 0;
       scene.camera.y = targetY;
     }

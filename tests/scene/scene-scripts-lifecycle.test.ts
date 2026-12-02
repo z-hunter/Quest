@@ -16,7 +16,36 @@ describe('scene script lifecycle', () => {
     return manager;
   };
 
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('does not activate a scene whose load finishes after disposal', async () => {
+    const fixture = createSceneFixture('intro');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = { firstEnter: 'lifecycle.disposed-enter' };
+    const script = vi.fn();
+    ScriptRegistry.register('lifecycle.disposed-enter', script);
+    let finishFetch!: (response: Response) => void;
+    const fetchScene = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          finishFetch = resolve;
+        })
+    );
+    vi.stubGlobal('fetch', fetchScene);
+
+    const load = manager.loadScene('intro.json');
+    await vi.waitFor(() => expect(fetchScene).toHaveBeenCalledOnce());
+    manager.dispose();
+    finishFetch(new Response(JSON.stringify(fixture.scene.toJSON())));
+    await load;
+
+    expect(manager.currentScene).toBeNull();
+    expect(script).not.toHaveBeenCalled();
+  });
 
   it('runs gameStart before firstEnter once on initial player activation', () => {
     const fixture = createSceneFixture('intro');

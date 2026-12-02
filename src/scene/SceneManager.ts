@@ -114,6 +114,7 @@ export type SceneScriptProgress = {
 };
 
 export class SceneManager {
+  private disposed = false;
   game: IGame;
   currentScene: Scene | null;
   /** ID of the Entry trigger to use when loading the next scene. */
@@ -587,7 +588,12 @@ export class SceneManager {
     }
   }
 
+  dispose(): void {
+    this.disposed = true;
+  }
+
   async loadScene(filename: string, activateScripts = true): Promise<void> {
+    if (this.disposed) return;
     try {
       const idFromPath = filename.replace('.json', '').replace(/\//g, '\\');
       const { isTauriRuntime, readProjectFileExisting } = await import('../platform/fileApi');
@@ -602,6 +608,7 @@ export class SceneManager {
       }
       await this.loadSceneData(data, idFromPath, filename, activateScripts);
     } catch (e) {
+      if (this.disposed) return;
       console.error(e);
       this.game.showNotification?.('Failed to load scene');
     }
@@ -613,6 +620,7 @@ export class SceneManager {
     explicitPath?: string,
     activateScripts = true
   ): Promise<void> {
+    if (this.disposed) return;
     try {
       const sceneId = filename || data.id || 'loaded_scene';
 
@@ -629,7 +637,9 @@ export class SceneManager {
       this.cacheScene(newScene, false);
       this.switchTo(newScene.id, undefined, activateScripts);
       await this.preloadSwitchSounds(newScene);
+      if (this.disposed) return;
       await this.game.textAssets.preloadScene(newScene);
+      if (this.disposed) return;
       StateEventSystem.syncSceneStateParserNotes(this.game, newScene);
       this.syncSceneRegistration(
         newScene,
@@ -639,10 +649,11 @@ export class SceneManager {
       );
       await this.refreshSceneFootprint(newScene.id);
 
-      if (this.game.editor) {
+      if (!this.disposed && this.game.editor) {
         this.game.editor.refreshHierarchy();
       }
     } catch (e) {
+      if (this.disposed) return;
       console.error('Failed to load scene:', e);
       if (this.game.showNotification) this.game.showNotification('Error loading JSON');
     }
