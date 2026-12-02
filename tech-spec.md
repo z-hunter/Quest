@@ -526,7 +526,26 @@ npm run tauri:build
 - Adjustable delays, thresholds, window sizes, budgets, model identifiers and paths are defined by **named constants/configuration in source code**. Documentation explains their purpose and points to the defining symbol/file, without duplicating volatile numeric defaults.
 - Distinguish **implemented behavior**, **known implementation limitations**, and **proposals**. When implementation changes, update its owning document; keep links from overviews stable.
 
-## 11. Documentation Index
+## 11. Backlog and Open Investigations
+
+### CRT HV Breathing: Remove the Synchronous Luma Readback
+
+**Status:** Root cause confirmed; implementation pending. Quest pins `scanline-virtual-screen` 2.1.9 at commit `8f7fc6558389385ba78f866911d4a9d2775f53f9`.
+
+- Quest calls `virtualScreen.render(bufferCanvas, ..., [], true)` every game frame ([`Game.ts`](src/core/Game.ts#L393)). In the pinned SVS `CRTFilter`, each new source frame schedules a 1×1 luma-FBO readback; `updateRasterScale()` consumes it on the next render through synchronous `gl.readPixels()`. That call can wait for prior GPU work and stalls the main thread. The resulting `rasterScale` drives both the CRT shader and pointer mapping ([`Input.ts`](src/core/Input.ts#L88)).
+- Debug API measurements on `box3d.json` in automated Chromium: breathing off **60 FPS**, pinned implementation on **about 53.5 FPS**. These measurements establish the regression direction; they do not reproduce the user’s exact Chrome profile or their reported 35 FPS.
+- A 16×16 Canvas 2D estimate using `getImageData()` was also synchronous in this path: approximately **16 ms per call**, with **56–57 FPS**. That experiment was reverted; Canvas readback is not a suitable per-frame replacement.
+- A separate WebGL2 PBO/fence proof of concept completed **240/240** reads with one-frame latency; submission was about **0.3 ms p95**, **3.4 ms max**. This tested the API in an isolated context, not an integrated CRT implementation. WebGL2 supports pixel-pack buffers and fences; readback must be polled and consumed after the fence signals ([MDN WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)).
+- The current pinned CRT requests WebGL1. The source maps measured luma directly to `rasterScale`; no temporal smoothing is applied there, so do not assume an 80 ms smoothing window masks added latency. Keep the last completed scale shared by rendering and hit-testing while a readback is pending.
+
+| Candidate | Rough effort | Main cost / possible loss |
+|---|---:|---|
+| Separate WebGL2 luma context | 1–3 engineer-days | Keeps the existing WebGL1 CRT shaders, but uploads the 420×300 RGBA source a second time (about 30 MB/s at 60 FPS) and creates another GPU context. Needs a defined fallback when WebGL2 is unavailable. |
+| Migrate the full CRTFilter to WebGL2 | 4–8 engineer-days | Avoids the duplicate upload and keeps luma in the render context, but ports all shader variants and checks FBO precision/half-float behavior. WebGL1-only devices would use the existing Canvas 2D passthrough unless a second shader implementation is maintained. |
+
+Effort estimates are preliminary (±50%) and include implementation plus focused validation, not broad device-matrix testing. **Next step:** prototype the separate luma context and measure integrated FPS in Chrome. Proceed with full CRTFilter migration only if the duplicate upload/context cost defeats the gain or broader WebGL2 work is independently justified.
+
+## 12. Documentation Index
 
 | Document | Subject |
 |----------|---------|
