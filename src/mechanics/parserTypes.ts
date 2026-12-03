@@ -223,11 +223,26 @@ export type ParserCommandActionSpec =
       missingMessage?: string;
     } & ({ entityId: string; entityRef?: never } | { entityRef: string; entityId?: never }))
   | {
+      type: 'requireSceneState';
+      stateId: string;
+      operator: 'eq' | 'gt' | 'gte' | 'lt' | 'lte';
+      value: StateValue;
+      missingMessageId?: string;
+      missingMessage?: string;
+    }
+  | {
       type: 'runStandardAction';
     }
   | {
       type: 'setEntityState';
       entityId: string;
+      stateId: string;
+      value: StateValue;
+      missingMessageId?: string;
+      missingMessage?: string;
+    }
+  | {
+      type: 'setSceneState';
       stateId: string;
       value: StateValue;
       missingMessageId?: string;

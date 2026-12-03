@@ -15,6 +15,7 @@ describe('StateEventSystem', () => {
       'test.state.invalid',
       'test.state.load-generic',
       'test.state.load-on',
+      'test.state.editor-scene',
     ].forEach((id) => ScriptRegistry.stop(id));
     vi.restoreAllMocks();
   });
@@ -74,6 +75,37 @@ describe('StateEventSystem', () => {
 
     expect(result).toMatchObject({ ok: true, changed: false, dispatchedScripts: [] });
     expect(handler).not.toHaveBeenCalled();
+  });
+
+  it('dispatches scene state events for values edited in the editor', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.components = [
+      { type: 'State', id: 'Light', valueType: 'boolean', initialValue: false, value: false },
+      { type: 'VisualMod', enabled: true },
+    ];
+    const handler = vi.fn(({ api, args, scene }) => {
+      api.setVisualMod(scene, { enabled: !args.value });
+    });
+    ScriptRegistry.register('test.state.editor-scene', handler);
+    fixture.scene.interactions = { 'state:Light': 'test.state.editor-scene' };
+
+    const result = StateEventSystem.setState(
+      fixture.game as any,
+      fixture.scene,
+      'Light',
+      true,
+      'editor'
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      changed: true,
+      dispatchedScripts: ['test.state.editor-scene'],
+    });
+    expect(handler).toHaveBeenCalledWith(
+      expect.objectContaining({ args: expect.objectContaining({ source: 'editor', value: true }) })
+    );
+    expect(fixture.scene.components[1]).toMatchObject({ enabled: false });
   });
 
   it('binds state event ScriptAPI to the target scene when that scene is offscreen', () => {

@@ -33,6 +33,44 @@ describe('ActorCommandExecutor scene context', () => {
     expect(fixture.game.sceneManager.currentScene).toBe(fixture.scene);
   });
 
+  it('requires and changes a state directly on the actor scene', () => {
+    const fixture = createSceneFixture('active');
+    const actorScene = fixture.addScene('actor_scene');
+    actorScene.components = [
+      { type: 'State', id: 'Light', valueType: 'boolean', initialValue: false },
+    ];
+    const actor = new Actor(fixture.game, 0, 0, 10, 10, 'RemoteActor');
+    actorScene.addEntity(actor);
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_scene_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: ['actor_scene'],
+        plan: [
+          {
+            type: 'requireSceneState',
+            stateId: 'Light',
+            operator: 'eq',
+            value: false,
+            missingMessageId: 'already_on',
+          },
+          { type: 'setSceneState', stateId: 'Light', value: true },
+        ],
+        messages: { already_on: 'The light is already on.' },
+      },
+    ]);
+
+    const result = fixture.game.actorCommands.executeCommand(actor, 'turn_scene_light_on');
+    const repeated = fixture.game.actorCommands.executeCommand(actor, 'turn_scene_light_on');
+
+    expect(result.status).toBe('ok');
+    expect(result.effects).toContain('scene_state_changed');
+    expect(ComponentSystem.getStateValue(actorScene, 'Light')).toBe(true);
+    expect(repeated.status).toBe('failed');
+    expect(repeated.message).toBe('The light is already on.');
+  });
+
   it('does not run the standard action for a replacement override or by command ID', () => {
     const fixture = createSceneFixture();
     const actor = fixture.addPlayer();

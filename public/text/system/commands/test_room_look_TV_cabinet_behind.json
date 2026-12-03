@@ -10,9 +10,8 @@
   "arguments": [],
   "plan": [
     {
-      "type": "requireState",
-      "entityId": "room_light",
-      "stateId": "power",
+      "type": "requireSceneState",
+      "stateId": "Light",
       "operator": "eq",
       "value": true,
       "missingMessageId": "dark"

@@ -5,17 +5,15 @@
   "arguments": [],
   "plan": [
     {
-      "type": "requireState",
-      "entityId": "room_light",
-      "stateId": "power",
+      "type": "requireSceneState",
+      "stateId": "Light",
       "operator": "eq",
       "value": false,
       "missingMessageId": "already_on"
     },
     {
-      "type": "setEntityState",
-      "entityId": "room_light",
-      "stateId": "power",
+      "type": "setSceneState",
+      "stateId": "Light",
       "value": true,
       "missingMessageId": "missing_light"
     },

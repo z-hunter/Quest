@@ -6,6 +6,31 @@
   "scripts": {
     "firstEnter": "test_room_place_keys"
   },
+  "components": [
+    {
+      "type": "State",
+      "id": "Light",
+      "valueType": "boolean",
+      "initialValue": false,
+      "value": false
+    },
+    {
+      "type": "VisualMod",
+      "enabled": true,
+      "blockExternal": false,
+      "modifiers": {
+        "opacity": 0,
+        "blur": 0,
+        "brightness": -40,
+        "saturation": -18.75,
+        "contrast": 0,
+        "hueShift": -20
+      }
+    }
+  ],
+  "interactions": {
+    "state:Light": "test_room_light_changed"
+  },
   "filename": "test_room",
   "walkbox": [
     {

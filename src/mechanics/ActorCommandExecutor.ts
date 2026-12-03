@@ -41,6 +41,7 @@ export type ActorCommandAffordance = {
     satisfied: boolean;
     entityId?: string;
     containerId?: string;
+    sceneId?: string;
     groupId?: string;
     itemId?: string;
     stateId?: string;
@@ -350,8 +351,12 @@ export class ActorCommandExecutor {
         return this.requireNumericState(command, step, state);
       case 'requireState':
         return this.requireState(actor, command, step, state);
+      case 'requireSceneState':
+        return this.requireSceneState(actor, command, step);
       case 'setEntityState':
         return this.setEntityState(actor, command, step);
+      case 'setSceneState':
+        return this.setSceneState(actor, command, step);
       case 'setGroupDisabled':
         return this.setGroupDisabled(actor, step);
       case 'runScript':
@@ -671,6 +676,40 @@ export class ActorCommandExecutor {
     return { status: 'ok', code: 'required_state_matches' };
   }
 
+  private requireSceneState(
+    actor: Actor,
+    command: ParserCommandSpec,
+    step: Extract<ParserCommandActionSpec, { type: 'requireSceneState' }>
+  ): ActorCommandOutcome {
+    const scene = this.getActorScene(actor);
+    const current = scene ? ComponentSystem.getStateValue(scene, step.stateId) : undefined;
+    const matches =
+      current !== undefined &&
+      typeof current === typeof step.value &&
+      (step.operator === 'eq'
+        ? current === step.value
+        : typeof current === 'number' &&
+          typeof step.value === 'number' &&
+          {
+            gt: current > step.value,
+            gte: current >= step.value,
+            lt: current < step.value,
+            lte: current <= step.value,
+          }[step.operator]);
+    if (!matches) {
+      return {
+        status: 'failed',
+        code: 'custom_command_scene_state_requirement_failed',
+        message:
+          (step.missingMessageId && command.messages?.[step.missingMessageId]) ||
+          step.missingMessage ||
+          this.game.text('parser.command_no_effect'),
+        recoverable: true,
+      };
+    }
+    return { status: 'ok', code: 'required_scene_state_matches' };
+  }
+
   private getAvailableEntityById(
     actor: Actor,
     entityId: string,
@@ -746,6 +785,58 @@ export class ActorCommandExecutor {
         dispatchedScripts: result.dispatchedScripts,
       },
       effects: ['entity_state_changed'],
+    };
+  }
+
+  private setSceneState(
+    actor: Actor,
+    command: ParserCommandSpec,
+    step: Extract<ParserCommandActionSpec, { type: 'setSceneState' }>
+  ): ActorCommandOutcome {
+    const scene = this.getActorScene(actor);
+    if (!scene) {
+      return { status: 'failed', code: 'no_current_scene', recoverable: false };
+    }
+    const component = ComponentSystem.getStateComponent(scene, step.stateId);
+    if (!component || !ComponentSystem.isStateValueOfType(step.value, component.valueType)) {
+      return {
+        status: 'failed',
+        code: 'scene_state_not_set',
+        message:
+          (step.missingMessageId && command.messages?.[step.missingMessageId]) ||
+          step.missingMessage ||
+          this.game.text('parser.command_no_effect'),
+        data: { commandId: command.id, sceneId: scene.id, stateId: step.stateId },
+        recoverable: true,
+      };
+    }
+    const result = StateEventSystem.setState(
+      this.game,
+      scene,
+      step.stateId,
+      step.value,
+      'actor-command'
+    );
+    if (!result.ok) {
+      return {
+        status: 'failed',
+        code: 'scene_state_not_set',
+        data: { commandId: command.id, sceneId: scene.id, stateId: step.stateId },
+        recoverable: true,
+      };
+    }
+    return {
+      status: 'ok',
+      code: 'scene_state_set',
+      data: {
+        commandId: command.id,
+        sceneId: scene.id,
+        stateId: step.stateId,
+        value: step.value,
+        changed: result.changed,
+        dispatchedScripts: result.dispatchedScripts,
+      },
+      effects: ['scene_state_changed'],
     };
   }
 
@@ -1152,6 +1243,33 @@ export class ActorCommandExecutor {
           ...(entity && typeof entity === 'object'
             ? { entityId: (entity as SceneObject).name }
             : {}),
+          stateId: step.stateId,
+          operator: step.operator,
+          expectedValue: step.value,
+          ...(actualValue !== undefined ? { actualValue } : {}),
+        });
+        continue;
+      }
+
+      if (step.type === 'requireSceneState') {
+        const actualValue = scene ? ComponentSystem.getStateValue(scene, step.stateId) : undefined;
+        const satisfied =
+          actualValue !== undefined &&
+          typeof actualValue === typeof step.value &&
+          (step.operator === 'eq'
+            ? actualValue === step.value
+            : typeof actualValue === 'number' &&
+              typeof step.value === 'number' &&
+              {
+                gt: actualValue > step.value,
+                gte: actualValue >= step.value,
+                lt: actualValue < step.value,
+                lte: actualValue <= step.value,
+              }[step.operator]);
+        preconditions.push({
+          type: 'state',
+          satisfied,
+          ...(scene ? { sceneId: scene.id } : {}),
           stateId: step.stateId,
           operator: step.operator,
           expectedValue: step.value,

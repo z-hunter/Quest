@@ -8,10 +8,12 @@ import { ScriptRegistry } from '../../src/core/ScriptRegistry';
 import { SceneManager } from '../../src/scene/SceneManager';
 import { handleSceneClick } from '../../src/scene/SceneInteraction';
 import { GameSemanticAPI } from '../../src/systems/GameSemanticAPI';
+import { StateEventSystem } from '../../src/systems/StateEventSystem';
 import type { ParserCommandSpec } from '../../src/mechanics/parserTypes';
 import { createParserFixture } from '../fixtures/parserFactory';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 import '../../src/scripts/game/test_room_place_keys';
+import '../../src/scripts/game/test_room_light_changed';
 
 const root = join(process.cwd(), 'public');
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(join(root, path), 'utf8')) as T;
@@ -56,19 +58,18 @@ function makeAuthoredParserFixture() {
     lastIndexed: Date.now(),
   });
   const data = authoredScene();
-  const needed = new Set(['room_light', 'keys_Miles_car', ...placements.map(([parent]) => parent)]);
+  fixture.scene.components = data.components.map((component: any) =>
+    component.type === 'State' && component.id === 'Light'
+      ? { ...component, value: false }
+      : component
+  );
+  fixture.scene.interactions = data.interactions || {};
+  const needed = new Set(['keys_Miles_car', ...placements.map(([parent]) => parent)]);
   for (const entityData of [...data.entities, ...data.triggerboxes].filter((entry: any) =>
     needed.has(entry.name)
   )) {
     addAuthoredObject(fixture, entityData);
-    if (entityData.name === 'room_light') {
-      fixture.textAssets.setObject(entityData.name, { title: entityData.name, description: '' });
-    } else {
-      fixture.textAssets.setObject(
-        entityData.name,
-        readJson(`text/objects/${entityData.name}.json`)
-      );
-    }
+    fixture.textAssets.setObject(entityData.name, readJson(`text/objects/${entityData.name}.json`));
   }
   fixture.addPlayer();
   const semantic = new GameSemanticAPI(fixture.game as any);
@@ -78,6 +79,7 @@ function makeAuthoredParserFixture() {
     semantic.examineEntityForActor(fixture.scene.player, entity);
   fixture.game.openEntity = (entity) => semantic.openEntityForActor(fixture.scene.player, entity);
   fixture.game.takeEntity = (entity) => semantic.takeEntityForActor(fixture.scene.player, entity);
+  StateEventSystem.dispatchSceneStateEvents(fixture.game as any, fixture.scene, 'scene-load');
   fixture.textAssets.setScene('test_room', readJson('text/scenes/test_room.json'));
   const index = readJson<{ commands: string[] }>('text/system/commands/index.json');
   fixture.textAssets.setParserCommands(
@@ -132,10 +134,12 @@ describe('test_room car key search', () => {
       const key = fixture.scene.findEntity('keys_Miles_car')!;
       key.hidden = 'lookable';
       key.spatial = { parentNodeId: parent, relation };
-      expect(fixture.scene.entities.some((entity) => entity.name === 'room_light')).toBe(true);
-      const light = fixture.scene.getObjectByName('room_light')!;
-      const power = light.components.find((component: any) => component.id === 'power') as any;
-      expect(power?.value).toBe(false);
+      expect(
+        fixture.scene.components.find((component: any) => component.type === 'VisualMod')?.enabled
+      ).toBe(true);
+      expect(
+        fixture.scene.components.find((component: any) => component.type === 'State')?.value
+      ).toBe(false);
       const anchor = fixture.scene.getObjectByName(parent)!;
       const points = (anchor as any).poly as Array<{ x: number; y: number }> | undefined;
       fixture.scene.player!.x = Number.isFinite(anchor.x)
@@ -157,6 +161,12 @@ describe('test_room car key search', () => {
       expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(false);
 
       await fixture.run('turn on light');
+      expect(
+        fixture.scene.components.find((component: any) => component.type === 'State')?.value
+      ).toBe(true);
+      expect(
+        fixture.scene.components.find((component: any) => component.type === 'VisualMod')?.enabled
+      ).toBe(false);
       const result = await fixture.run(`examine ${targetTitle}`);
       expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(true);
       expect(result.messages.join(' ')).not.toContain('too dark');
@@ -169,6 +179,12 @@ describe('test_room car key search', () => {
       }
 
       await fixture.run('turn off light');
+      expect(
+        fixture.scene.components.find((component: any) => component.type === 'State')?.value
+      ).toBe(false);
+      expect(
+        fixture.scene.components.find((component: any) => component.type === 'VisualMod')?.enabled
+      ).toBe(true);
       const darkAgain = await fixture.run(`look ${relation} ${targetTitle}`);
       expect(darkAgain.messages.join(' ')).toContain('too dark');
       expect(fixture.scene.isHiddenEntityRevealed(key)).toBe(true);
@@ -197,6 +213,9 @@ describe('test_room car key search', () => {
     expect(data.scripts?.firstEnter).toBe('test_room_place_keys');
     await manager.loadSceneData(data, 'test_room', 'test_room.json', false);
     const scene = manager.currentScene!;
+    expect(scene.components.find((component: any) => component.type === 'VisualMod')?.enabled).toBe(
+      !scene.components.find((component: any) => component.type === 'State')?.value
+    );
     const key = scene.findEntity('keys_Miles_car')!;
     key.hidden = 'lookable';
     const player = new Actor(fixture.game as any, 0, 0, 10, 10, 'Hero');

@@ -6,6 +6,7 @@ import { SceneObject } from '../../../entities/SceneObject';
 import { Actor } from '../../../entities/Actor';
 import { Entity } from '../../../entities/Entity';
 import { VISUAL_VALUE_KEYS } from '../../../systems/VisualModTypes';
+import { StateEventSystem } from '../../../systems/StateEventSystem';
 import {
   materializeNpcObjectives,
   formatNpcObjectivesForEditor,
@@ -73,6 +74,14 @@ export const SectionComponents: React.FC = () => {
     usePropertiesContext<SceneObject>();
   const o = obj;
   const isSceneRoot = selectedObjectType === 'SCENE';
+  const setCurrentState = (component: any, value: any) => {
+    const target = isSceneRoot ? game.sceneManager.currentScene : o;
+    const result = target
+      ? StateEventSystem.setState(game, target, component.id, value, 'editor')
+      : null;
+    if (!result?.ok) component.value = value;
+    incrementObjectVersion();
+  };
   const [stateParserNoteRows, setStateParserNoteRows] = React.useState<
     Record<string, Array<{ id: string; value: string; field: string }>>
   >({});
@@ -888,8 +897,7 @@ export const SectionComponents: React.FC = () => {
                       onChange={(value) => {
                         comp.valueType = value;
                         comp.initialValue = getDefaultStateValue(value);
-                        comp.value = comp.initialValue;
-                        incrementObjectVersion();
+                        setCurrentState(comp, comp.initialValue);
                       }}
                       options={stateValueTypeOptions}
                       style={{ width: '100%' }}
@@ -910,8 +918,7 @@ export const SectionComponents: React.FC = () => {
                           value={String(normalizeStateValue(comp.initialValue, 'boolean'))}
                           onChange={(value) => {
                             comp.initialValue = value === 'true';
-                            comp.value = comp.initialValue;
-                            incrementObjectVersion();
+                            setCurrentState(comp, comp.initialValue);
                           }}
                           options={[
                             { value: 'false', label: 'False' },
@@ -931,8 +938,7 @@ export const SectionComponents: React.FC = () => {
                               e.target.value,
                               comp.valueType || 'boolean'
                             );
-                            comp.value = comp.initialValue;
-                            incrementObjectVersion();
+                            setCurrentState(comp, comp.initialValue);
                           }}
                         />
                       )}
@@ -950,8 +956,7 @@ export const SectionComponents: React.FC = () => {
                             )
                           )}
                           onChange={(value) => {
-                            comp.value = value === 'true';
-                            incrementObjectVersion();
+                            setCurrentState(comp, value === 'true');
                           }}
                           options={[
                             { value: 'false', label: 'False' },
@@ -970,11 +975,10 @@ export const SectionComponents: React.FC = () => {
                             )
                           )}
                           onChange={(e) => {
-                            comp.value = normalizeStateValue(
-                              e.target.value,
-                              comp.valueType || 'boolean'
+                            setCurrentState(
+                              comp,
+                              normalizeStateValue(e.target.value, comp.valueType || 'boolean')
                             );
-                            incrementObjectVersion();
                           }}
                         />
                       )}
