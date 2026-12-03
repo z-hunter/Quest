@@ -31,7 +31,7 @@ import type {
   SpatialPlacement,
   SpatialRelationType,
 } from './spatialTypes';
-import type { SubsceneComponent } from '../systems/ComponentSystem';
+import type { AnyComponent, SubsceneComponent } from '../systems/ComponentSystem';
 import type { ParserSceneTurnContext } from '../mechanics/parserTypes';
 import type { SceneSoundEnv } from '../systems/SoundManager';
 import { SceneLog } from './SceneLog';
@@ -75,6 +75,8 @@ export interface SceneData {
   description?: string;
   textRedirects?: Record<string, string>;
   scripts?: { gameStart?: string; firstEnter?: string };
+  components?: AnyComponent[];
+  interactions?: Record<string, string>;
   filename?: string;
   walkbox: {
     poly: { x: number; y: number }[];
@@ -115,6 +117,8 @@ export class Scene {
   filename: string;
   background: HTMLImageElement | null;
   entities: Entity[];
+  components: AnyComponent[] = [];
+  interactions: Record<string, string> = {};
   folders: Folder[] = [];
   displayOrder: string[] = [];
   loadWarnings: string[] = [];
@@ -1582,6 +1586,8 @@ export class Scene {
       description: this.description,
       textRedirects: this.textRedirects,
       scripts: this.scripts,
+      components: this.components.length ? JSON.parse(JSON.stringify(this.components)) : undefined,
+      interactions: Object.keys(this.interactions).length ? { ...this.interactions } : undefined,
       filename: this.filename,
       walkbox: this.walkbox.map((wb) => wb.toJSON()),
       triggerboxes: this.triggerboxes.map((tb) => tb.toJSON()),

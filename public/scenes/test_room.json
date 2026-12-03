@@ -844,6 +844,54 @@
       "parallax": 1,
       "poly": [],
       "script": ""
+    },
+    {
+      "name": "zone_all_room",
+      "type": "Triggerbox",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "VisualMod",
+          "enabled": true,
+          "blockExternal": false,
+          "modifiers": {
+            "opacity": 0,
+            "blur": 0,
+            "brightness": -15.64,
+            "saturation": 0,
+            "contrast": 0,
+            "hueShift": 20
+          }
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "poly": [
+        {
+          "x": -318,
+          "y": -573
+        },
+        {
+          "x": -314,
+          "y": 645
+        },
+        {
+          "x": 1633,
+          "y": 680
+        },
+        {
+          "x": 1604,
+          "y": -579
+        }
+      ],
+      "script": ""
     }
   ],
   "scaling": {
@@ -1592,29 +1640,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 836.6988952319153,
+      "x": 840.7964356650903,
       "y": 228.88862125725504,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 836.6988952319153,
+          "x": 840.7964356650903,
           "y": 228.88862125725504,
           "p": 1.0284991047125034
         },
         {
-          "x": 914.6273021757189,
-          "y": 227.9379005322349,
+          "x": 918.3639820674792,
+          "y": 227.94390664987827,
           "p": 1.0277014172129904
         },
         {
-          "x": 1481.7985978495315,
-          "y": 253.68265315171828,
+          "x": 1494.9500815369443,
+          "y": 253.53196045445526,
           "p": 1.0485129785677496
         },
         {
-          "x": 1383.6588198698455,
-          "y": 251.68759236507182,
+          "x": 1396.078951929469,
+          "y": 251.54907219267938,
           "p": 1.0468963151083723
         }
       ],
@@ -3170,8 +3218,8 @@
       "visible": true,
       "hidden": false,
       "spatial": {
-        "parentNodeId": "shoe_cabinet",
-        "relation": "in"
+        "parentNodeId": "TV_cabinet",
+        "relation": "behind"
       },
       "parallax": 1,
       "x": 390,
@@ -3240,7 +3288,7 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 874.8111123637157,
+      "x": 878.7951123637159,
       "y": 248.08606500384053,
       "width": 121.24102847519698,
       "height": 290.8146291128036,
@@ -3261,12 +3309,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": false,
+      "flipX": true,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "left",
+      "direction": "right",
       "animSets": {
         "idle": {
           "id": "idle",

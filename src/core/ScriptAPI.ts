@@ -1,11 +1,17 @@
 import type { IGame } from './IGame';
 import { QuadObject } from '../entities/QuadObject';
+import { Entity } from '../entities/Entity';
 import { Actor } from '../entities/Actor';
 import { SoundManager, type SoundOptions } from '../systems/SoundManager';
 import { ComponentSystem, type StateValue } from '../systems/ComponentSystem';
 import { StateEventSystem } from '../systems/StateEventSystem';
 import type { SceneObject } from '../entities/SceneObject';
 import type { Scene } from '../scene/Scene';
+import {
+  VISUAL_VALUE_KEYS,
+  type VisualModComponent,
+  type VisualValues,
+} from '../systems/VisualModTypes';
 
 export interface CustomTimer {
   id: number;
@@ -19,7 +25,7 @@ export interface CustomTimer {
 export class ScriptAPI {
   public scope: 'scene' | 'global' = 'scene';
   public boundSceneId: string | null = null;
-  private readonly scene: Scene | null;
+  public readonly scene: Scene | null;
 
   private timers: Map<number, CustomTimer> = new Map();
   private nextTimerId: number = 1;
@@ -163,23 +169,40 @@ export class ScriptAPI {
     return scene.findEntity(name) as any;
   }
 
-  private resolveStateObject(objectIdOrObject: string | SceneObject): SceneObject | null {
+  private resolveStateObject(
+    objectIdOrObject: string | SceneObject | Scene
+  ): SceneObject | Scene | null {
     if (typeof objectIdOrObject !== 'string') {
       return objectIdOrObject || null;
     }
 
     const scene = this.scene;
     if (!scene) return null;
-    return scene.getObjectByName(objectIdOrObject);
+    const target = objectIdOrObject.trim();
+    const object = scene
+      .getAllSceneObjects()
+      .find((candidate: any) => candidate.name === target || candidate.id === target);
+    if (object) return object;
+    return target === 'scene' || target === scene.id || target === scene.name ? scene : null;
   }
 
-  getState(objectIdOrObject: string | SceneObject, stateId: string): StateValue | undefined {
-    return ComponentSystem.getStateValue(this.resolveStateObject(objectIdOrObject), stateId);
+  getState(
+    objectIdOrObject: string | SceneObject | Scene,
+    stateId: string
+  ): StateValue | undefined {
+    return ComponentSystem.getStateValue(
+      this.resolveStateObject(objectIdOrObject) as SceneObject,
+      stateId
+    );
   }
 
-  setState(objectIdOrObject: string | SceneObject, stateId: string, value: StateValue): boolean {
+  setState(
+    objectIdOrObject: string | SceneObject | Scene,
+    stateId: string,
+    value: StateValue
+  ): boolean {
     const target = this.resolveStateObject(objectIdOrObject);
-    const component = ComponentSystem.getStateComponent(target, stateId);
+    const component = ComponentSystem.getStateComponent(target as SceneObject, stateId);
     if (!component) {
       console.warn(`[ScriptAPI] State '${stateId}' not found.`);
       return false;
@@ -192,6 +215,67 @@ export class ScriptAPI {
       );
     }
     return result.ok;
+  }
+
+  setVisual(target: string | SceneObject, values: Partial<VisualValues>): boolean {
+    const object = this.resolveStateObject(target);
+    if (!object || (!(object instanceof Entity) && !(object instanceof QuadObject))) return false;
+    if (
+      !values ||
+      typeof values !== 'object' ||
+      Array.isArray(values) ||
+      Object.keys(values).some(
+        (key) => !VISUAL_VALUE_KEYS.includes(key as (typeof VISUAL_VALUE_KEYS)[number])
+      ) ||
+      Object.values(values).some((value) => typeof value !== 'number' || !Number.isFinite(value))
+    )
+      return false;
+    for (const key of Object.keys(values) as (keyof VisualValues)[]) object[key] = values[key]!;
+    return true;
+  }
+
+  setVisualMod(
+    target: string | SceneObject | Scene,
+    patch: Partial<Omit<VisualModComponent, 'type'>>
+  ): boolean {
+    const object = this.resolveStateObject(target);
+    if (
+      !object ||
+      !Array.isArray(object.components) ||
+      !patch ||
+      typeof patch !== 'object' ||
+      Array.isArray(patch)
+    )
+      return false;
+    const allowed = ['enabled', 'blockExternal', 'modifiers'];
+    if (
+      Object.keys(patch).some((key) => !allowed.includes(key)) ||
+      (patch.enabled !== undefined && typeof patch.enabled !== 'boolean') ||
+      (patch.blockExternal !== undefined && typeof patch.blockExternal !== 'boolean')
+    )
+      return false;
+    if (
+      patch.modifiers !== undefined &&
+      (!patch.modifiers ||
+        typeof patch.modifiers !== 'object' ||
+        Array.isArray(patch.modifiers) ||
+        Object.keys(patch.modifiers).some(
+          (key) => !VISUAL_VALUE_KEYS.includes(key as (typeof VISUAL_VALUE_KEYS)[number])
+        ) ||
+        Object.values(patch.modifiers).some(
+          (value) => typeof value !== 'number' || !Number.isFinite(value)
+        ))
+    )
+      return false;
+    const visualMods = object.components?.filter((item) => item.type === 'VisualMod') as
+      | VisualModComponent[]
+      | undefined;
+    if (visualMods?.length !== 1) return false;
+    const component = visualMods[0];
+    if (patch.modifiers) component.modifiers = { ...component.modifiers, ...patch.modifiers };
+    if (patch.enabled !== undefined) component.enabled = patch.enabled;
+    if (patch.blockExternal !== undefined) component.blockExternal = patch.blockExternal;
+    return true;
   }
 
   transferActor(actorName: string, targetSceneId: string, targetEntryId?: string | null): boolean {

@@ -12,16 +12,20 @@ import {
   renameInteractionKey,
 } from './SectionScriptEventsUtils';
 
-export const SectionScriptEvents: React.FC = () => {
-  const { game, obj, setSectionRef, incrementObjectVersion } = usePropertiesContext();
+export const SectionScriptEvents: React.FC<{ stateOnly?: boolean }> = ({ stateOnly = false }) => {
+  const { game, obj, selectedObjectType, setSectionRef, incrementObjectVersion } =
+    usePropertiesContext();
   const o = obj as any;
   const stateIds = ComponentSystem.getStateComponents(o).map((state) => state.id);
-  const addOptions = buildScriptEventAddOptions(stateIds);
-  const interactionKeys = Object.keys(o.interactions || {});
+  const addOptions = buildScriptEventAddOptions(stateIds, stateOnly);
+  const interactionKeys = Object.keys(o.interactions || {}).filter((key) =>
+    stateOnly ? parseStateEventKey(key).isState : true
+  );
   const hasInteractions = interactionKeys.length > 0;
   const sectionRef = React.useRef<HTMLDivElement | null>(null);
 
-  const selectedObject = game.editor.selectedObject as any;
+  const selectedObject =
+    selectedObjectType === 'SCENE' ? null : (game.editor.selectedObject as any);
 
   const ensureInteractions = () => {
     if (!o.interactions) o.interactions = {};

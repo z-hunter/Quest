@@ -11,6 +11,8 @@ import {
   type Box3DFragment,
 } from '../entities/Box3DObject';
 import { expandPolygonForCoverage, QuadObject } from '../entities/QuadObject';
+import { resolveVisualMods } from '../systems/VisualModSystem';
+import type { VisualValues } from '../systems/VisualModTypes';
 
 export interface Box3DLayerDiagnostics {
   layer: number;
@@ -69,6 +71,7 @@ type Box3DBitmapCacheEntry = {
 };
 
 export class SceneRenderer {
+  private visualMods = new Map<Entity, VisualValues>();
   private blurCanvas: HTMLCanvasElement | null = null;
   private quadBlurCanvas: HTMLCanvasElement | null = null;
   private box3dBitmapCache = new Map<number, Map<string, Box3DBitmapCacheEntry>>();
@@ -296,6 +299,7 @@ export class SceneRenderer {
     (scene.entities as any[])
       .filter((entity) => entity instanceof Box3DObject)
       .forEach((box: Box3DObject) => box.syncFaces(scene));
+    this.visualMods = resolveVisualMods(scene);
     const { camera, entities, activeSubscene, subsceneEntities, pickupAnimations } = scene;
     const inventoryPreviewActive = !!this.game?.getInventoryPreviewEntity();
     const focusOverlayActive = !!activeSubscene || inventoryPreviewActive;
@@ -806,8 +810,10 @@ export class SceneRenderer {
       surfaceTopology,
       ...fragments.map((fragment) => {
         const quad = fragment.quad;
+        const mods = this.visualMods.get(fragment.entity || quad);
         return [
           fragment.entity?.name || '',
+          ...(mods ? Object.values(mods) : []),
           quad.name,
           quad.spriteName,
           quad.image?.complete,
@@ -858,8 +864,8 @@ export class SceneRenderer {
     if (fragment.fragmented || (fragment.entity && clipEntity)) {
       const clipPoints =
         !fragment.entity &&
-        entity.opacity >= 1 &&
-        entity.blur <= 0 &&
+        (this.visualMods.get(entity)?.opacity ?? entity.opacity) >= 1 &&
+        (this.visualMods.get(entity)?.blur ?? entity.blur) <= 0 &&
         entity.blendMode === 'source-over'
           ? expandPolygonForCoverage(fragment.projected, 1.25 / scene.camera.zoom)
           : fragment.projected;
@@ -876,9 +882,12 @@ export class SceneRenderer {
     }
     if (this.box3dProfile.enabled) (ctx as any).__box3dProfile = this.box3dProfile;
     if (entity instanceof QuadObject) {
-      entity.render(ctx, { textureMeshFrameId: this.box3dRenderFrame });
+      entity.render(ctx, {
+        textureMeshFrameId: this.box3dRenderFrame,
+        visualMods: this.visualMods.get(entity),
+      });
     } else {
-      entity.render(ctx);
+      entity.render(ctx, this.visualMods.get(entity));
     }
     if (this.box3dProfile.enabled) delete (ctx as any).__box3dProfile;
     ctx.restore();
@@ -891,20 +900,27 @@ export class SceneRenderer {
   }
 
   private getQuadBlurBatchKey(entity: Entity): string | null {
+    const mods = this.visualMods.get(entity);
+    const blur = mods?.blur ?? entity.blur;
+    const opacity = mods?.opacity ?? entity.opacity;
+    const brightness = mods?.brightness ?? entity.brightness;
+    const saturation = mods?.saturation ?? entity.saturation;
+    const contrast = mods?.contrast ?? entity.contrast;
+    const hueShift = mods?.hueShift ?? entity.hueShift;
     if (
       !(entity instanceof QuadObject) ||
       entity.disabled ||
       entity.visible === false ||
-      entity.blur <= 0 ||
+      blur <= 0 ||
       entity.blendMode !== 'screen' ||
-      entity.brightness !== 1 ||
-      entity.saturation !== 1 ||
-      entity.contrast !== 1 ||
-      entity.hueShift !== 0
+      brightness !== 1 ||
+      saturation !== 1 ||
+      contrast !== 1 ||
+      hueShift !== 0
     ) {
       return null;
     }
-    return `${entity.blur}:${entity.opacity}`;
+    return `${blur}:${opacity}`;
   }
 
   private renderEntity(
@@ -921,8 +937,9 @@ export class SceneRenderer {
     ctx.translate(halfW, halfH);
     ctx.scale(scene.camera.zoom, scene.camera.zoom);
     ctx.translate(-scene.camera.x * p, -scene.camera.y * p);
-    if (entity instanceof QuadObject && quadOptions) entity.render(ctx, quadOptions);
-    else entity.render(ctx);
+    if (entity instanceof QuadObject)
+      entity.render(ctx, { ...quadOptions, visualMods: this.visualMods.get(entity) });
+    else entity.render(ctx, this.visualMods.get(entity));
     ctx.restore();
   }
 
@@ -959,9 +976,9 @@ export class SceneRenderer {
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = quads[0].opacity;
+    ctx.globalAlpha = this.visualMods.get(quads[0])?.opacity ?? quads[0].opacity;
     ctx.globalCompositeOperation = 'screen';
-    ctx.filter = `blur(${quads[0].blur * scene.camera.zoom}px)`;
+    ctx.filter = `blur(${(this.visualMods.get(quads[0])?.blur ?? quads[0].blur) * scene.camera.zoom}px)`;
     ctx.drawImage(this.quadBlurCanvas, 0, 0);
     ctx.restore();
   }

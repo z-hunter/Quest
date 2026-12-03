@@ -154,6 +154,74 @@ describe('SceneRenderer Quad depth sorting', () => {
     }
   });
 
+  it('applies effective Visual Mod opacity and filters to a regular Quad render', () => {
+    const fixture = createSceneFixture();
+    const source = new QuadObject(fixture.game, 'visual_mod_source');
+    source.components.push({
+      type: 'VisualMod',
+      modifiers: { opacity: -40, brightness: 50 },
+    } as any);
+    const targetQuad = new QuadObject(fixture.game, 'visual_mod_target');
+    fixture.scene.addEntity(source);
+    fixture.scene.addEntity(targetQuad);
+
+    const target = createMockContext();
+    new SceneRenderer(fixture.game).render(target, fixture.scene);
+
+    expect(target.globalAlpha).toBeCloseTo(0.6);
+    expect(target.filter).toContain('brightness(1.5)');
+    expect(targetQuad.opacity).toBe(1);
+    expect(targetQuad.brightness).toBe(1);
+  });
+
+  it('uses effective Visual Mod blur and opacity for compatible Quad batching', () => {
+    const fixture = createSceneFixture();
+    const source = new QuadObject(fixture.game, 'visual_mod_source');
+    source.components.push({ type: 'VisualMod', modifiers: { blur: 2, opacity: -5 } } as any);
+    const quads = [new QuadObject(fixture.game, 'first'), new QuadObject(fixture.game, 'second')];
+    fixture.scene.addEntity(source);
+    for (const quad of quads) {
+      quad.blendMode = 'screen';
+      quad.isGrid = false;
+      fixture.scene.addEntity(quad);
+    }
+
+    const target = createMockContext();
+    const layer = createMockContext();
+    const batchCanvas = { width: 0, height: 0, getContext: vi.fn(() => layer) } as any;
+    vi.stubGlobal('document', { createElement: vi.fn(() => batchCanvas) });
+    try {
+      new SceneRenderer(fixture.game).render(target, fixture.scene);
+
+      expect(layer.fill).toHaveBeenCalledTimes(2);
+      expect(target.drawImage).toHaveBeenCalledTimes(1);
+      expect(target.globalAlpha).toBeCloseTo(0.95);
+      expect(target.filter).toBe('blur(2px)');
+      expect(quads.every((quad) => quad.blur === 0 && quad.opacity === 1)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not batch blurred screen Quads when a Visual Mod adds another filter', () => {
+    const fixture = createSceneFixture();
+    const source = new QuadObject(fixture.game, 'visual_mod_source');
+    source.components.push({ type: 'VisualMod', modifiers: { blur: 2, saturation: 50 } } as any);
+    const first = new QuadObject(fixture.game, 'first');
+    const second = new QuadObject(fixture.game, 'second');
+    for (const quad of [source, first, second]) {
+      quad.blendMode = 'screen';
+      quad.isGrid = false;
+      fixture.scene.addEntity(quad);
+    }
+
+    const target = createMockContext();
+    new SceneRenderer(fixture.game).render(target, fixture.scene);
+
+    expect(target.drawImage).not.toHaveBeenCalled();
+    expect(target.filter).toContain('saturate(1.5)');
+  });
+
   it('keeps textured Quad seam compositing inside one shared blur batch', () => {
     const fixture = createSceneFixture();
     for (const name of ['first_texture', 'second_texture']) {

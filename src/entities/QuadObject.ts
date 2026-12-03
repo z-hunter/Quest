@@ -32,6 +32,9 @@ export interface QuadRenderOptions {
   blendMode?: GlobalCompositeOperation;
   /** Identifies one SceneRenderer pass so BSP fragments can share a full-face mesh. */
   textureMeshFrameId?: number;
+  visualMods?: Partial<
+    Pick<QuadObject, 'opacity' | 'blur' | 'brightness' | 'saturation' | 'contrast' | 'hueShift'>
+  >;
 }
 
 export interface QuadSurfaceMetrics {
@@ -1043,7 +1046,9 @@ export class QuadObject extends Entity {
     const flatTexture = isStretch && isQuadNearlyAffine(v0, v1, v2, v3, 0.75 / screenScale);
     const pixelOverlap = 1.25 / screenScale;
     const blendMode = options?.blendMode ?? this.blendMode;
-    const needsTextureLayer = this.opacity < 1 || this.blur > 0;
+    const needsTextureLayer =
+      (options?.visualMods?.opacity ?? this.opacity) < 1 ||
+      (options?.visualMods?.blur ?? this.blur) > 0;
     const textureCtx = needsTextureLayer ? getTextureLayerContext(ctx.canvas) : ctx;
     if (!textureCtx) return false;
 
@@ -1201,17 +1206,22 @@ export class QuadObject extends Entity {
     const camY = scene.camera.y;
 
     ctx.save();
-    const opacity = options?.opacity ?? this.opacity;
+    const opacity = options?.opacity ?? options?.visualMods?.opacity ?? this.opacity;
     const blendMode = options?.blendMode ?? this.blendMode;
+    const blur = options?.visualMods?.blur ?? this.blur;
+    const brightness = options?.visualMods?.brightness ?? this.brightness;
+    const saturation = options?.visualMods?.saturation ?? this.saturation;
+    const contrast = options?.visualMods?.contrast ?? this.contrast;
+    const hueShift = options?.visualMods?.hueShift ?? this.hueShift;
     ctx.globalAlpha = opacity;
 
     let filterStr = '';
     if (!options?.skipFilters) {
-      if (this.blur > 0) filterStr += `blur(${this.blur}px) `;
-      if (this.brightness !== 1.0) filterStr += `brightness(${this.brightness}) `;
-      if (this.saturation !== 1.0) filterStr += `saturate(${this.saturation}) `;
-      if (this.contrast !== 1.0) filterStr += `contrast(${this.contrast}) `;
-      if (this.hueShift !== 0) filterStr += `hue-rotate(${this.hueShift}deg) `;
+      if (blur > 0) filterStr += `blur(${blur}px) `;
+      if (brightness !== 1.0) filterStr += `brightness(${brightness}) `;
+      if (saturation !== 1.0) filterStr += `saturate(${saturation}) `;
+      if (contrast !== 1.0) filterStr += `contrast(${contrast}) `;
+      if (hueShift !== 0) filterStr += `hue-rotate(${hueShift}deg) `;
     }
     if (filterStr) ctx.filter = filterStr.trim();
 
@@ -1229,7 +1239,7 @@ export class QuadObject extends Entity {
       ? Math.max(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d), HOMOGRAPHY_EPSILON)
       : 1;
     const useBoxCoverage =
-      !!this.box3dCameraProjected && opacity >= 1 && this.blur <= 0 && blendMode === 'source-over';
+      !!this.box3dCameraProjected && opacity >= 1 && blur <= 0 && blendMode === 'source-over';
     const coverageVerts = useBoxCoverage
       ? expandPolygonForCoverage(screenVerts, 1.25 / screenScale)
       : screenVerts;
@@ -1262,7 +1272,7 @@ export class QuadObject extends Entity {
       const viewB = camY * globalP + vHH;
 
       // Padding for Line Width and Blur
-      const pad = (this.lineWidth || 1) + (this.blur || 0) * 3;
+      const pad = (this.lineWidth || 1) + (blur || 0) * 3;
 
       if (maxX + pad < viewL || minX - pad > viewR || maxY + pad < viewT || minY - pad > viewB) {
         ctx.restore();

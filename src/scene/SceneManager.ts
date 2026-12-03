@@ -1080,6 +1080,11 @@ export class SceneManager {
     if (data.description !== undefined) newScene.description = data.description;
     if (data.textRedirects) newScene.textRedirects = { ...data.textRedirects };
     if (data.scripts) newScene.scripts = { ...data.scripts };
+    if (Array.isArray(data.components))
+      newScene.components = JSON.parse(JSON.stringify(data.components));
+    if (data.interactions && typeof data.interactions === 'object') {
+      newScene.interactions = { ...data.interactions };
+    }
 
     if (data.camera) {
       newScene.defaultCamera = { ...data.camera };

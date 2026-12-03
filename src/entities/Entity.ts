@@ -393,22 +393,33 @@ export class Entity extends SceneObject {
     }
   }
 
-  render(ctx: CanvasRenderingContext2D): void {
+  render(
+    ctx: CanvasRenderingContext2D,
+    visualMods?: Partial<
+      Pick<Entity, 'opacity' | 'blur' | 'brightness' | 'saturation' | 'contrast' | 'hueShift'>
+    >
+  ): void {
     if (!this.visible) return;
 
     // Save Context State
     ctx.save();
 
     // Apply Visual Properties
-    if (this.opacity < 1.0) ctx.globalAlpha = this.opacity;
+    const opacity = visualMods?.opacity ?? this.opacity;
+    const blur = visualMods?.blur ?? this.blur;
+    const brightness = visualMods?.brightness ?? this.brightness;
+    const saturation = visualMods?.saturation ?? this.saturation;
+    const contrast = visualMods?.contrast ?? this.contrast;
+    const hueShift = visualMods?.hueShift ?? this.hueShift;
+    if (opacity < 1.0) ctx.globalAlpha = opacity;
     if (this.blendMode !== 'source-over') ctx.globalCompositeOperation = this.blendMode;
 
     let filterStr = '';
-    if (this.blur > 0) filterStr += `blur(${this.blur}px) `;
-    if (this.brightness !== 1.0) filterStr += `brightness(${this.brightness}) `;
-    if (this.saturation !== 1.0) filterStr += `saturate(${this.saturation}) `;
-    if (this.contrast !== 1.0) filterStr += `contrast(${this.contrast}) `;
-    if (this.hueShift !== 0) filterStr += `hue-rotate(${this.hueShift}deg) `;
+    if (blur > 0) filterStr += `blur(${blur}px) `;
+    if (brightness !== 1.0) filterStr += `brightness(${brightness}) `;
+    if (saturation !== 1.0) filterStr += `saturate(${saturation}) `;
+    if (contrast !== 1.0) filterStr += `contrast(${contrast}) `;
+    if (hueShift !== 0) filterStr += `hue-rotate(${hueShift}deg) `;
     if (filterStr) ctx.filter = filterStr.trim();
 
     // Viewport Culling

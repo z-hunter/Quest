@@ -35,7 +35,13 @@ export const formatInteractionLabel = (key: string): string => {
   return normalized.toUpperCase();
 };
 
-export const buildScriptEventAddOptions = (stateIds: string[]): ScriptEventAddOption[] => {
+export const buildScriptEventAddOptions = (
+  stateIds: string[],
+  stateOnly = false
+): ScriptEventAddOption[] => {
+  if (stateOnly) {
+    return stateIds.length > 0 ? [{ value: STATE_CHANGED_ADD_VALUE, label: 'State Changed' }] : [];
+  }
   const options: ScriptEventAddOption[] = [
     { value: 'look', label: 'Look' },
     { value: 'use', label: 'Use' },

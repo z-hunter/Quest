@@ -913,6 +913,7 @@ export const PropertiesPanel: React.FC = () => {
     selectedObjectType !== 'MULTI' &&
     selectedObjectType !== 'Box3D';
   const hasComponents =
+    selectedObjectType === 'SCENE' ||
     selectedObjectType === 'Triggerbox' ||
     selectedObjectType === 'Walkbox' ||
     selectedObjectType === 'Entity' ||
@@ -1086,6 +1087,11 @@ export const PropertiesPanel: React.FC = () => {
 
           {/* Section 5: Script Events */}
           {isObjectWithScriptEvents && <SectionScriptEvents />}
+          {isScene &&
+            ((obj.components || []).some((component: any) => component?.type === 'State') ||
+              Object.keys(obj.interactions || {}).some((key) => /^state:/i.test(key))) && (
+              <SectionScriptEvents stateOnly />
+            )}
 
           {/* Section 6: Lock/Disabled/Misc */}
           {!isSettings && !isScene && !isWalkbox && (

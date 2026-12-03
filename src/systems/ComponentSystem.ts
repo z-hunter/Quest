@@ -16,6 +16,7 @@ import { ShadowSystem, type ShadowComponent } from './ShadowSystem';
 
 import { BackfaceSystem, type BackfaceComponent } from './BackfaceSystem';
 import { traceNavigation } from './navigation/navigationDebug';
+import type { VisualModComponent } from './VisualModTypes';
 
 export interface SubsceneComponent {
   type: 'Subscene';
@@ -130,6 +131,7 @@ export interface SurfaceComponent {
 
 export type StateValueType = 'string' | 'number' | 'boolean';
 export type StateValue = string | number | boolean;
+export type StateComponentHost = Pick<SceneObject, 'components'> | null | undefined;
 
 export interface StateComponent {
   type: 'State';
@@ -173,6 +175,7 @@ export type AnyComponent = (
   | ShadowComponent
   | BackfaceComponent
   | ThreeDParallaxComponent
+  | VisualModComponent
 ) & { mode?: string };
 
 import type { IGame } from '../core/IGame';
@@ -283,7 +286,7 @@ export class ComponentSystem {
     );
   }
 
-  static getStateComponents(entity: SceneObject | null | undefined): StateComponent[] {
+  static getStateComponents(entity: StateComponentHost): StateComponent[] {
     if (!entity?.components) return [];
     return entity.components
       .filter((component: any): component is StateComponent => component?.type === 'State')
@@ -396,10 +399,7 @@ export class ComponentSystem {
     return !!this.getNpcComponent(entity)?.enabled;
   }
 
-  static getStateComponent(
-    entity: SceneObject | null | undefined,
-    stateId: string
-  ): StateComponent | null {
+  static getStateComponent(entity: StateComponentHost, stateId: string): StateComponent | null {
     const normalizedId = String(stateId || '').trim();
     if (!normalizedId) return null;
     const component = entity?.components?.find(
@@ -409,20 +409,13 @@ export class ComponentSystem {
     return this.normalizeStateComponent(component);
   }
 
-  static getStateValue(
-    entity: SceneObject | null | undefined,
-    stateId: string
-  ): StateValue | undefined {
+  static getStateValue(entity: StateComponentHost, stateId: string): StateValue | undefined {
     const component = this.getStateComponent(entity, stateId);
     if (!component) return undefined;
     return component.value !== undefined ? component.value : component.initialValue;
   }
 
-  static setStateValue(
-    entity: SceneObject | null | undefined,
-    stateId: string,
-    value: unknown
-  ): boolean {
+  static setStateValue(entity: StateComponentHost, stateId: string, value: unknown): boolean {
     const normalizedId = String(stateId || '').trim();
     if (!normalizedId || !entity?.components) return false;
     const component = entity.components.find(

@@ -5,6 +5,7 @@ import type { Scene } from '../scene/Scene';
 import { ComponentSystem, type StateValue, type StateValueType } from './ComponentSystem';
 
 export type StateChangeSource = 'parser' | 'script-api' | 'llm' | 'custom-command' | string;
+type StateTarget = SceneObject | Scene;
 
 export type StateChangeResult =
   | {
@@ -24,7 +25,7 @@ export type StateChangeResult =
 export class StateEventSystem {
   static setState(
     game: IGame,
-    entity: SceneObject | null | undefined,
+    entity: StateTarget | null | undefined,
     stateId: string,
     value: StateValue,
     source: StateChangeSource = 'parser'
@@ -62,7 +63,8 @@ export class StateEventSystem {
       valueType: component.valueType,
       source,
     });
-    this.applyStateParserNoteTextAsset(game, entity, component.id, entity.scene);
+    if ('scene' in entity)
+      this.applyStateParserNoteTextAsset(game, entity, component.id, entity.scene);
 
     return {
       ok: true,
@@ -87,9 +89,10 @@ export class StateEventSystem {
     scene: Scene | null | undefined,
     source: StateChangeSource = 'scene-load'
   ): string[] {
+    if (!scene) return [];
     const dispatchedScripts: string[] = [];
 
-    for (const entity of this.getSceneStateObjects(scene)) {
+    for (const entity of [scene, ...this.getSceneStateObjects(scene)]) {
       for (const component of ComponentSystem.getStateComponents(entity)) {
         const value = ComponentSystem.getStateValue(entity, component.id) ?? component.initialValue;
         dispatchedScripts.push(
@@ -118,9 +121,10 @@ export class StateEventSystem {
 
   private static applyStateParserNoteTextAsset(
     game: IGame,
-    entity: SceneObject,
+    entity: StateTarget,
     stateId: string,
-    scene: Scene | null | undefined = entity.scene || game.sceneManager?.currentScene
+    scene: Scene | null | undefined = ('scene' in entity ? entity.scene : undefined) ||
+      game.sceneManager?.currentScene
   ): void {
     const component = ComponentSystem.getStateComponent(entity, stateId);
     if (!component?.parserNoteTextAssets || !scene) return;
@@ -129,6 +133,7 @@ export class StateEventSystem {
     const textAssetField = component.parserNoteTextAssets[String(value)]?.trim();
     if (!textAssetField) return;
 
+    if (!('scene' in entity)) return;
     const note = game.textAssets.getResolvedObjectField(entity, textAssetField)?.trim();
     if (!note) {
       console.warn(
@@ -142,7 +147,7 @@ export class StateEventSystem {
 
   private static dispatchStateEvents(
     game: IGame,
-    entity: SceneObject,
+    entity: StateTarget,
     stateId: string,
     args: {
       stateId: string;
@@ -152,7 +157,7 @@ export class StateEventSystem {
       source: StateChangeSource;
     }
   ): string[] {
-    const interactions = (entity as any).interactions || {};
+    const interactions = entity.interactions || {};
     const genericKey = this.normalizeEventKey(`state:${stateId}`);
     const valueKey = this.normalizeEventKey(`state:${stateId}=${String(args.value)}`);
     const scriptIds: string[] = [];
@@ -170,7 +175,12 @@ export class StateEventSystem {
 
     for (const scriptId of scriptIds) {
       if (ScriptRegistry.has(scriptId)) {
-        ScriptRegistry.execute(scriptId, { game, entity, args, scene: entity.scene });
+        ScriptRegistry.execute(scriptId, {
+          game,
+          entity,
+          args,
+          scene: 'scene' in entity ? entity.scene : entity,
+        });
       } else {
         console.warn(`[StateEventSystem] Script not found for state event: ${scriptId}`);
       }

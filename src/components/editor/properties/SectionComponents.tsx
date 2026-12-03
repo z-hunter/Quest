@@ -5,6 +5,7 @@ import { Select } from '../../common/Select';
 import { SceneObject } from '../../../entities/SceneObject';
 import { Actor } from '../../../entities/Actor';
 import { Entity } from '../../../entities/Entity';
+import { VISUAL_VALUE_KEYS } from '../../../systems/VisualModTypes';
 import {
   materializeNpcObjectives,
   formatNpcObjectivesForEditor,
@@ -12,6 +13,52 @@ import {
   normalizeNpcObjectives,
   parseNpcObjectivesFromEditor,
 } from '../../../mechanics/npcState';
+
+const VisualModNumberInput: React.FC<{
+  value: number;
+  className: string;
+  onBegin: () => void;
+  onCommit: (value: number) => void;
+}> = ({ value, className, onBegin, onCommit }) => {
+  const [draft, setDraft] = React.useState(String(value));
+  const [focused, setFocused] = React.useState(false);
+  const committedRef = React.useRef(false);
+  React.useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [focused, value]);
+
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      step="0.01"
+      className={className}
+      value={focused ? draft : String(value)}
+      onFocus={() => {
+        committedRef.current = false;
+        setFocused(true);
+        setDraft(String(value));
+      }}
+      onChange={(event) => {
+        const raw = event.target.value;
+        setDraft(raw);
+        if (raw === '') return;
+        const parsed = Number(raw);
+        if (Number.isFinite(parsed)) {
+          if (!committedRef.current && parsed !== value) {
+            onBegin();
+            committedRef.current = true;
+          }
+          onCommit(parsed);
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        setDraft(String(value));
+      }}
+    />
+  );
+};
 
 const iconModules = import.meta.glob('../../../assets/components-icon/*.svg', { eager: true });
 function getIconUrl(type: string): string | undefined {
@@ -25,6 +72,7 @@ export const SectionComponents: React.FC = () => {
   const { game, obj, selectedObjectType, setSectionRef, incrementObjectVersion } =
     usePropertiesContext<SceneObject>();
   const o = obj;
+  const isSceneRoot = selectedObjectType === 'SCENE';
   const [stateParserNoteRows, setStateParserNoteRows] = React.useState<
     Record<string, Array<{ id: string; value: string; field: string }>>
   >({});
@@ -252,31 +300,49 @@ export const SectionComponents: React.FC = () => {
           <Select
             className="compact-action-select header-dropdown"
             options={[
-              { value: 'Item', label: 'Item (Pickup)' },
-              { value: 'State', label: 'State' },
-              { value: 'Inventory', label: 'Inventory' },
-              { value: 'Surface', label: 'Surface' },
-              { value: 'Subscene', label: 'Subscene' },
-              { value: 'Subtrigger', label: 'Subtrigger' },
-              { value: 'Switch', label: 'Switch' },
-              { value: 'Blocker', label: 'Blocker' },
-              { value: 'Exit', label: 'Exit (Transition)' },
-              { value: 'Entry', label: 'Entry (Spawn Point)' },
-              ...(selectedObjectType === 'Static' || selectedObjectType === 'Entity'
-                ? [{ value: 'Actor', label: 'Actor' }]
-                : []),
-              ...(selectedObjectType === 'Quad'
+              ...(isSceneRoot
                 ? [
-                    { value: 'Backface', label: 'Backface' },
-                    { value: '3d-parallax', label: '3d-parallax' },
-                    { value: 'Depth scaling controller', label: 'Depth scaling controller' },
-                    { value: 'WalkBox', label: 'WalkBox (Collider)' },
+                    { value: 'State', label: 'State' },
+                    ...(!(o.components || []).some((c: any) => c?.type === 'VisualMod')
+                      ? [{ value: 'VisualMod', label: 'Visual Mod' }]
+                      : []),
                   ]
                 : []),
-              ...(selectedObjectType === 'Actor'
+              ...(!isSceneRoot
                 ? [
-                    { value: 'NPC', label: 'NPC' },
-                    { value: 'Shadow', label: 'Shadow' },
+                    { value: 'Item', label: 'Item (Pickup)' },
+                    { value: 'State', label: 'State' },
+                    { value: 'Inventory', label: 'Inventory' },
+                    { value: 'Surface', label: 'Surface' },
+                    { value: 'Subscene', label: 'Subscene' },
+                    { value: 'Subtrigger', label: 'Subtrigger' },
+                    { value: 'Switch', label: 'Switch' },
+                    { value: 'Blocker', label: 'Blocker' },
+                    { value: 'Exit', label: 'Exit (Transition)' },
+                    { value: 'Entry', label: 'Entry (Spawn Point)' },
+                    ...(selectedObjectType === 'Static' || selectedObjectType === 'Entity'
+                      ? [{ value: 'Actor', label: 'Actor' }]
+                      : []),
+                    ...(selectedObjectType === 'Quad'
+                      ? [
+                          { value: 'Backface', label: 'Backface' },
+                          { value: '3d-parallax', label: '3d-parallax' },
+                          { value: 'Depth scaling controller', label: 'Depth scaling controller' },
+                          { value: 'WalkBox', label: 'WalkBox (Collider)' },
+                        ]
+                      : []),
+                    ...(selectedObjectType === 'Actor'
+                      ? [
+                          { value: 'NPC', label: 'NPC' },
+                          { value: 'Shadow', label: 'Shadow' },
+                        ]
+                      : []),
+                    ...(['Actor', 'Entity', 'Static', 'Quad', 'Triggerbox', 'Walkbox'].includes(
+                      selectedObjectType
+                    ) &&
+                    !(o.components || []).some((component: any) => component?.type === 'VisualMod')
+                      ? [{ value: 'VisualMod', label: 'Visual Mod' }]
+                      : []),
                   ]
                 : []),
             ].map((opt) => ({ ...opt, icon: getIconUrl(opt.value) }))}
@@ -395,9 +461,23 @@ export const SectionComponents: React.FC = () => {
                 o.components.unshift({ type: 'Depth scaling controller', min: 0.5, max: 1 });
               } else if (type === 'WalkBox') {
                 o.components.unshift({ type: 'WalkBox', mode: 'Invert' });
+              } else if (type === 'VisualMod') {
+                o.components.unshift({
+                  type: 'VisualMod',
+                  enabled: true,
+                  blockExternal: false,
+                  modifiers: {
+                    opacity: 0,
+                    blur: 0,
+                    brightness: 0,
+                    saturation: 0,
+                    contrast: 0,
+                    hueShift: 0,
+                  },
+                });
               }
 
-              if (game.editor.selectedObject) {
+              if (!isSceneRoot && game.editor.selectedObject) {
                 (game.editor.selectedObject as any).components = o.components;
               }
               incrementObjectVersion();
@@ -901,76 +981,78 @@ export const SectionComponents: React.FC = () => {
                     </div>
                   </div>
                 </div>
-                <div className="e-row">
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div
-                      style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'minmax(0, 0.7fr) minmax(0, 1fr) 28px',
-                        gap: '6px',
-                      }}
-                    >
-                      <label className="e-label" style={{ fontSize: '9px' }}>
-                        State Value
-                      </label>
-                      <label className="e-label" style={{ fontSize: '9px' }}>
-                        TA Field
-                      </label>
-                    </div>
-                    {getStateParserNoteRows(comp, idx).map((row) => (
+                {!isSceneRoot && (
+                  <div className="e-row">
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                       <div
-                        key={row.id}
                         style={{
                           display: 'grid',
                           gridTemplateColumns: 'minmax(0, 0.7fr) minmax(0, 1fr) 28px',
                           gap: '6px',
                         }}
                       >
-                        <input
-                          className="e-input"
-                          placeholder="state value"
-                          value={row.value}
-                          onChange={(e) =>
-                            updateStateParserNoteRow(comp, idx, row.id, { value: e.target.value })
-                          }
-                        />
-                        <input
-                          type="text"
-                          className="e-input"
-                          placeholder="object TA field"
-                          value={row.field}
-                          onChange={(e) =>
-                            updateStateParserNoteRow(comp, idx, row.id, { field: e.target.value })
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="e-button"
-                          title="Remove"
-                          onClick={() => removeStateParserNoteRow(comp, idx, row.id)}
+                        <label className="e-label" style={{ fontSize: '9px' }}>
+                          State Value
+                        </label>
+                        <label className="e-label" style={{ fontSize: '9px' }}>
+                          TA Field
+                        </label>
+                      </div>
+                      {getStateParserNoteRows(comp, idx).map((row) => (
+                        <div
+                          key={row.id}
                           style={{
-                            alignSelf: 'center',
-                            width: '20px',
-                            height: '20px',
-                            minWidth: 0,
-                            padding: 0,
-                            lineHeight: '18px',
-                            fontSize: '10px',
+                            display: 'grid',
+                            gridTemplateColumns: 'minmax(0, 0.7fr) minmax(0, 1fr) 28px',
+                            gap: '6px',
                           }}
                         >
-                          X
-                        </button>
-                      </div>
-                    ))}
-                    <button
-                      type="button"
-                      className="e-button"
-                      onClick={() => addStateParserNoteRow(comp, idx)}
-                    >
-                      Add State Value
-                    </button>
+                          <input
+                            className="e-input"
+                            placeholder="state value"
+                            value={row.value}
+                            onChange={(e) =>
+                              updateStateParserNoteRow(comp, idx, row.id, { value: e.target.value })
+                            }
+                          />
+                          <input
+                            type="text"
+                            className="e-input"
+                            placeholder="object TA field"
+                            value={row.field}
+                            onChange={(e) =>
+                              updateStateParserNoteRow(comp, idx, row.id, { field: e.target.value })
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="e-button"
+                            title="Remove"
+                            onClick={() => removeStateParserNoteRow(comp, idx, row.id)}
+                            style={{
+                              alignSelf: 'center',
+                              width: '20px',
+                              height: '20px',
+                              minWidth: 0,
+                              padding: 0,
+                              lineHeight: '18px',
+                              fontSize: '10px',
+                            }}
+                          >
+                            X
+                          </button>
+                        </div>
+                      ))}
+                      <button
+                        type="button"
+                        className="e-button"
+                        onClick={() => addStateParserNoteRow(comp, idx)}
+                      >
+                        Add State Value
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
               </>
             )}
 
@@ -1439,6 +1521,54 @@ export const SectionComponents: React.FC = () => {
                     Interpolates Actor Parallax based on Quad's vertexes P.
                   </div>
                 </div>
+              </>
+            )}
+
+            {comp.type === 'VisualMod' && (
+              <>
+                <div className="e-row">
+                  <label className="e-label">
+                    <input
+                      type="checkbox"
+                      checked={comp.enabled !== false}
+                      onChange={(e) => {
+                        comp.enabled = e.target.checked;
+                        incrementObjectVersion();
+                      }}
+                    />{' '}
+                    Enabled
+                  </label>
+                  <label className="e-label">
+                    <input
+                      type="checkbox"
+                      checked={!!comp.blockExternal}
+                      onChange={(e) => {
+                        comp.blockExternal = e.target.checked;
+                        incrementObjectVersion();
+                      }}
+                    />{' '}
+                    Block external Visual Mods
+                  </label>
+                </div>
+                {comp.enabled !== false && (
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}>
+                    {VISUAL_VALUE_KEYS.map((key) => (
+                      <label className="e-label" key={key}>
+                        {key} {key === 'blur' ? '(px)' : key === 'hueShift' ? '(degrees)' : '(pp)'}
+                        <VisualModNumberInput
+                          key={`${o.name || selectedObjectType}:${idx}:${key}`}
+                          value={Number(comp.modifiers?.[key] ?? 0)}
+                          className="e-input"
+                          onBegin={() => game.editor?.saveUndoState()}
+                          onCommit={(value) => {
+                            comp.modifiers = { ...comp.modifiers, [key]: value };
+                            incrementObjectVersion();
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                )}
               </>
             )}
 

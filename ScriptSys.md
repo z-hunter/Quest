@@ -64,6 +64,12 @@ The `ScriptContext` provides access to the `api` object.
 | `api.getActor(name)`   | Returns an `Actor` instance by name, or `null`.         |
 | `api.getEntity(name)`  | Returns a generic `Entity` instance by name, or `null`. |
 | `api.saveCheckpoint()` | Saves the current scene state to the Undo History.      |
+| `api.setVisual(target, partial)` | Sets base visual properties in engine units; target is an Entity/Actor or Quad. |
+| `api.setVisualMod(target, partial)` | Patches `enabled`, `blockExternal`, or `modifiers` on the target's single VisualMod component. |
+
+Visual Mod component modifiers use percentage points for opacity, brightness, saturation, and contrast; blur uses pixels and hue shift uses degrees. For example, `{ brightness: 20, blur: 2 }` adds 20 percentage points of brightness and 2 px of blur to overlapping renderable objects. The source/target geometry, blocker behavior, and overlap rules are documented in [Dynamic Visual Mods](docs/dynamic-visual.md).
+
+Pass the script context’s `scene` to `api.getState`, `api.setState`, or `api.setVisualMod` to work with components on the scene root. A root boolean State handler can call `api.setVisualMod(scene, { enabled: args.value === true })`. The `state:<id>` and `state:<id>=<value>` event keys also apply to root State components.
 
 ### 2.1 QuadObject Methods
 
