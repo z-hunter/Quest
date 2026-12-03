@@ -891,6 +891,19 @@
       "interactions": {},
       "components": [
         {
+          "type": "VisualMod",
+          "enabled": false,
+          "blockExternal": true,
+          "modifiers": {
+            "opacity": 0,
+            "blur": 0,
+            "brightness": 0,
+            "saturation": 0,
+            "contrast": 0,
+            "hueShift": 0
+          }
+        },
+        {
           "type": "Inventory",
           "relation": "in",
           "capacity": 9007199254740991,
@@ -1617,29 +1630,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 28.240653864928028,
-      "y": 236.6818728362036,
+      "x": 16.85506336405892,
+      "y": 234.23401064090808,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 28.240653864928028,
-          "y": 236.6818728362036,
+          "x": 16.85506336405892,
+          "y": 234.23401064090808,
           "p": 1.0284991047125034
         },
         {
-          "x": 106.62924828046768,
-          "y": 235.73440294924833,
+          "x": 95.006665538767,
+          "y": 233.28929271092738,
           "p": 1.0277014172129904
         },
         {
-          "x": 687.0292045116364,
-          "y": 261.40346949532864,
+          "x": 673.6634327089148,
+          "y": 258.88369399996765,
           "p": 1.0485129785677496
         },
         {
-          "x": 587.3369751709961,
-          "y": 259.4143348375105,
+          "x": 574.2714670174049,
+          "y": 256.9003447296381,
           "p": 1.0468963151083723
         }
       ],
@@ -2707,109 +2720,6 @@
       "colliderHeight": 0
     },
     {
-      "name": "test",
-      "type": "Entity",
-      "locked": false,
-      "disabled": false,
-      "groupID": "#compact_cassete",
-      "customName": "",
-      "textRedirects": {},
-      "interactions": {},
-      "components": [
-        {
-          "type": "Item"
-        }
-      ],
-      "layer": 0,
-      "visible": false,
-      "hidden": false,
-      "spatial": {
-        "parentNodeId": "boombox",
-        "relation": "in"
-      },
-      "parallax": 1,
-      "x": -152,
-      "y": -11,
-      "width": 14.341500682128244,
-      "height": 20.380027285129607,
-      "baseWidth": 19.69986357435198,
-      "baseHeight": 27.994542974079128,
-      "spriteName": null,
-      "color": "#AAAAAA",
-      "scale": 0.7280000000000001,
-      "refScale": 0.8,
-      "modelScale": 0.8,
-      "depthSortMode": "y",
-      "ignoreScaling": false,
-      "animationSpeed": 150,
-      "opacity": 1,
-      "blendMode": "source-over",
-      "blur": 0,
-      "brightness": 1,
-      "saturation": 1,
-      "contrast": 1,
-      "hueShift": 0,
-      "flipX": false,
-      "flipY": false,
-      "colliderWidth": 0,
-      "colliderHeight": 0
-    },
-    {
-      "name": "batteryAAA",
-      "type": "Entity",
-      "locked": false,
-      "disabled": false,
-      "groupID": "#aaa",
-      "customName": "",
-      "textRedirects": {},
-      "interactions": {},
-      "components": [
-        {
-          "type": "State",
-          "id": "charge_percent",
-          "valueType": "number",
-          "initialValue": 100,
-          "value": 0
-        },
-        {
-          "type": "Item"
-        }
-      ],
-      "layer": 0,
-      "visible": false,
-      "hidden": "examinable",
-      "spatial": {
-        "parentNodeId": "tv_rc",
-        "relation": "in"
-      },
-      "parallax": 1,
-      "x": 568,
-      "y": 346,
-      "width": 16,
-      "height": 14.8,
-      "baseWidth": 80,
-      "baseHeight": 74,
-      "spriteName": "aaa",
-      "color": "#AAAAAA",
-      "scale": 0.2,
-      "refScale": 0.2,
-      "modelScale": 0.2,
-      "depthSortMode": "y",
-      "ignoreScaling": false,
-      "animationSpeed": 150,
-      "opacity": 1,
-      "blendMode": "source-over",
-      "blur": 0,
-      "brightness": 1,
-      "saturation": 1,
-      "contrast": 1,
-      "hueShift": 0,
-      "flipX": false,
-      "flipY": false,
-      "colliderWidth": 0,
-      "colliderHeight": 0
-    },
-    {
       "name": "TV_cabinet",
       "type": "Entity",
       "locked": false,
@@ -3265,15 +3175,15 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 82.06550715420228,
-      "y": 256.07806500384174,
-      "width": 122.41761912782873,
-      "height": 293.63685669175135,
+      "x": 70.50512125814355,
+      "y": 253.56777588169277,
+      "width": 122.04805172085636,
+      "height": 292.75039433043247,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.827146075188032,
+      "scale": 0.8246489981138944,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -3310,6 +3220,275 @@
       },
       "colliderWidth": 88,
       "colliderHeight": 4
+    },
+    {
+      "name": "Quad_344",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "VisualMod",
+          "enabled": false,
+          "blockExternal": true,
+          "modifiers": {
+            "opacity": 0,
+            "blur": 0,
+            "brightness": 0,
+            "saturation": 0,
+            "contrast": 0,
+            "hueShift": 0
+          }
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -61.63243142041043,
+      "y": 201.43232902679716,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -108,
+          "y": 105,
+          "p": 1
+        },
+        {
+          "x": -49,
+          "y": 96,
+          "p": 1
+        },
+        {
+          "x": -40,
+          "y": 99,
+          "p": 1
+        },
+        {
+          "x": -94,
+          "y": 110,
+          "p": 1
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#c9f7f8",
+      "sortMode": "ignore",
+      "opacity": 0.07,
+      "blendMode": "lighter",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 2,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "VisualMod",
+          "enabled": false,
+          "blockExternal": true,
+          "modifiers": {
+            "opacity": 0,
+            "blur": 0,
+            "brightness": 0,
+            "saturation": 0,
+            "contrast": 0,
+            "hueShift": 0
+          }
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -57.723043021239114,
+      "y": 117.11050023572862,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -86,
+          "y": 119,
+          "p": 1
+        },
+        {
+          "x": -38,
+          "y": 111,
+          "p": 1
+        },
+        {
+          "x": -28,
+          "y": 114,
+          "p": 1
+        },
+        {
+          "x": -78,
+          "y": 121,
+          "p": 1
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#d5fafb",
+      "sortMode": "ignore",
+      "opacity": 0.19,
+      "blendMode": "lighter",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 1,
+      "brightness": 2,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "test",
+      "type": "Entity",
+      "locked": false,
+      "disabled": false,
+      "groupID": "#compact_cassete",
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "Item"
+        }
+      ],
+      "layer": 0,
+      "visible": false,
+      "hidden": false,
+      "spatial": {
+        "parentNodeId": "boombox",
+        "relation": "in"
+      },
+      "parallax": 1,
+      "x": -152,
+      "y": -11,
+      "width": 14.341500682128244,
+      "height": 20.380027285129607,
+      "baseWidth": 19.69986357435198,
+      "baseHeight": 27.994542974079128,
+      "spriteName": null,
+      "color": "#AAAAAA",
+      "scale": 0.7280000000000001,
+      "refScale": 0.8,
+      "modelScale": 0.8,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 150,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "batteryAAA",
+      "type": "Entity",
+      "locked": false,
+      "disabled": false,
+      "groupID": "#aaa",
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "State",
+          "id": "charge_percent",
+          "valueType": "number",
+          "initialValue": 100,
+          "value": 0
+        },
+        {
+          "type": "Item"
+        }
+      ],
+      "layer": 0,
+      "visible": false,
+      "hidden": "examinable",
+      "spatial": {
+        "parentNodeId": "tv_rc",
+        "relation": "in"
+      },
+      "parallax": 1,
+      "x": 568,
+      "y": 346,
+      "width": 16,
+      "height": 14.8,
+      "baseWidth": 80,
+      "baseHeight": 74,
+      "spriteName": "aaa",
+      "color": "#AAAAAA",
+      "scale": 0.2,
+      "refScale": 0.2,
+      "modelScale": 0.2,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 150,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
     }
   ],
   "folders": [
