@@ -1,0 +1,1091 @@
+{
+  "id": "cor",
+  "name": "New Scene",
+  "description": "You are in New Scene.",
+  "textRedirects": {},
+  "filename": "cor",
+  "walkbox": [],
+  "triggerboxes": [],
+  "scaling": {
+    "enabled": true,
+    "min": 0.5,
+    "max": 1,
+    "horizon": 107,
+    "front": 395,
+    "correctionalScale": 1.1
+  },
+  "entities": [
+    {
+      "name": "Quad_660",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -66.75,
+      "y": 41.25,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -98,
+          "y": 0,
+          "p": 0.55
+        },
+        {
+          "x": -35,
+          "y": 24,
+          "p": 0.5
+        },
+        {
+          "x": -36,
+          "y": 44,
+          "p": 0.5
+        },
+        {
+          "x": -98,
+          "y": 97,
+          "p": 0.5499213392340621,
+          "binding": {
+            "targetName": "Quad_756",
+            "type": "vertex",
+            "index": 1
+          }
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#405d77",
+      "sortMode": "parallax",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": true,
+      "gridLinesX": 12,
+      "gridLinesY": 9,
+      "lineWidth": 0.2,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_138",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "Depth scaling controller",
+          "min": 0.001,
+          "max": 1.12
+        },
+        {
+          "type": "3d-parallax"
+        },
+        {
+          "type": "WalkBox",
+          "mode": "Add",
+          "perspectiveWalk3D": true
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -137.5,
+      "y": 307.25,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -36,
+          "y": 44,
+          "p": 0.5,
+          "binding": {
+            "targetName": "Quad_660",
+            "type": "vertex",
+            "index": 2
+          }
+        },
+        {
+          "x": -21,
+          "y": 45,
+          "p": 0.5
+        },
+        {
+          "x": 169,
+          "y": 575,
+          "p": 1
+        },
+        {
+          "x": -662,
+          "y": 565,
+          "p": 1
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#411111",
+      "sortMode": "parallax",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": true,
+      "gridLinesX": 5,
+      "gridLinesY": 50,
+      "lineWidth": 0.2,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_56",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -11,
+      "y": 42.25,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -21,
+          "y": 45,
+          "p": 0.5,
+          "binding": {
+            "targetName": "Quad_138",
+            "type": "vertex",
+            "index": 1
+          }
+        },
+        {
+          "x": -21,
+          "y": 24,
+          "p": 0.5
+        },
+        {
+          "x": -1,
+          "y": 0,
+          "p": 0.5527
+        },
+        {
+          "x": -1,
+          "y": 100,
+          "p": 0.5516405130152033,
+          "binding": {
+            "targetName": "Quad",
+            "type": "vertex",
+            "index": 0
+          }
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#375067",
+      "sortMode": "parallax",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": true,
+      "gridLinesX": 12,
+      "gridLinesY": 9,
+      "lineWidth": 0.2,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_756",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "Depth scaling controller",
+          "min": 0.5,
+          "max": 1
+        },
+        {
+          "type": "3d-parallax"
+        },
+        {
+          "type": "WalkBox",
+          "mode": "Add",
+          "perspectiveWalk3D": true
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -186.25,
+      "y": 127.5,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -186,
+          "y": 97,
+          "p": 0.55
+        },
+        {
+          "x": -98,
+          "y": 97,
+          "p": 0.5499213392340621
+        },
+        {
+          "x": -173,
+          "y": 159,
+          "p": 0.6100859779341263
+        },
+        {
+          "x": -288,
+          "y": 157,
+          "p": 0.61
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#391919",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": true,
+      "gridLinesX": 3,
+      "gridLinesY": 3,
+      "lineWidth": 0.5,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "3d-parallax"
+        },
+        {
+          "type": "WalkBox",
+          "mode": "Add",
+          "perspectiveWalk3D": true
+        }
+      ],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 67.5,
+      "y": 132.75,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -1,
+          "y": 100,
+          "p": 0.5516405130152033
+        },
+        {
+          "x": 88,
+          "y": 100,
+          "p": 0.552
+        },
+        {
+          "x": 161,
+          "y": 166,
+          "p": 0.6131
+        },
+        {
+          "x": 22,
+          "y": 165,
+          "p": 0.6130849077516205
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#391919",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": true,
+      "gridLinesX": 3,
+      "gridLinesY": 3,
+      "lineWidth": 0.5,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_193",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 43.5,
+      "y": 50.5,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -1,
+          "y": 0,
+          "p": 0.5527,
+          "binding": {
+            "targetName": "Quad_56",
+            "type": "vertex",
+            "index": 2
+          }
+        },
+        {
+          "x": 88,
+          "y": 2,
+          "p": 0.552
+        },
+        {
+          "x": 88,
+          "y": 100,
+          "p": 0.552,
+          "binding": {
+            "targetName": "Quad",
+            "type": "vertex",
+            "index": 1
+          }
+        },
+        {
+          "x": -1,
+          "y": 100,
+          "p": 0.5516405130152033,
+          "binding": {
+            "targetName": "Quad_56",
+            "type": "vertex",
+            "index": 3
+          }
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#2e4052",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_902",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -142,
+      "y": 49,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -186,
+          "y": 2,
+          "p": 0.55
+        },
+        {
+          "x": -98,
+          "y": 0,
+          "p": 0.55,
+          "binding": {
+            "targetName": "Quad_660",
+            "type": "vertex",
+            "index": 0
+          }
+        },
+        {
+          "x": -98,
+          "y": 97,
+          "p": 0.5499825240540408
+        },
+        {
+          "x": -186,
+          "y": 97,
+          "p": 0.55,
+          "binding": {
+            "targetName": "Quad_756",
+            "type": "vertex",
+            "index": 0
+          }
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#2e4052",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_307",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -237.5,
+      "y": 56.5,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -290,
+          "y": -30,
+          "p": 0.61
+        },
+        {
+          "x": -186,
+          "y": 2,
+          "p": 0.55,
+          "binding": {
+            "targetName": "Quad_902",
+            "type": "vertex",
+            "index": 0
+          }
+        },
+        {
+          "x": -186,
+          "y": 97,
+          "p": 0.55,
+          "binding": {
+            "targetName": "Quad_756",
+            "type": "vertex",
+            "index": 0
+          }
+        },
+        {
+          "x": -288,
+          "y": 157,
+          "p": 0.61,
+          "binding": {
+            "targetName": "Quad_756",
+            "type": "vertex",
+            "index": 3
+          }
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_95",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 124.5,
+      "y": 58.75,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": 88,
+          "y": 2,
+          "p": 0.552,
+          "binding": {
+            "targetName": "Quad_193",
+            "type": "vertex",
+            "index": 1
+          }
+        },
+        {
+          "x": 161,
+          "y": -33,
+          "p": 0.6131
+        },
+        {
+          "x": 161,
+          "y": 166,
+          "p": 0.6131,
+          "binding": {
+            "targetName": "Quad",
+            "type": "vertex",
+            "index": 2
+          }
+        },
+        {
+          "x": 88,
+          "y": 100,
+          "p": 0.552,
+          "binding": {
+            "targetName": "Quad",
+            "type": "vertex",
+            "index": 1
+          }
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_654",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 555,
+      "y": 433,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": 505,
+          "y": 378,
+          "p": 1
+        },
+        {
+          "x": 595,
+          "y": 378,
+          "p": 1
+        },
+        {
+          "x": 615,
+          "y": 488,
+          "p": 1
+        },
+        {
+          "x": 505,
+          "y": 488,
+          "p": 1
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#95519a",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_1",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -416,
+      "y": 119.25,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -653,
+          "y": -193,
+          "p": 1
+        },
+        {
+          "x": -176,
+          "y": -54,
+          "p": 0.61
+        },
+        {
+          "x": -173,
+          "y": 159,
+          "p": 0.6100859779341263,
+          "binding": {
+            "targetName": "Quad_756",
+            "type": "vertex",
+            "index": 2
+          }
+        },
+        {
+          "x": -662,
+          "y": 565,
+          "p": 1,
+          "binding": {
+            "targetName": "Quad_138",
+            "type": "vertex",
+            "index": 3
+          }
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#405d77",
+      "sortMode": "parallax",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": true,
+      "gridLinesX": 12,
+      "gridLinesY": 9,
+      "lineWidth": 0.2,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Quad_2",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 91.5,
+      "y": 136.5,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": 155,
+          "y": -151,
+          "p": 1
+        },
+        {
+          "x": 20,
+          "y": -43,
+          "p": 0.61
+        },
+        {
+          "x": 22,
+          "y": 165,
+          "p": 0.6130849077516205,
+          "binding": {
+            "targetName": "Quad",
+            "type": "vertex",
+            "index": 3
+          }
+        },
+        {
+          "x": 169,
+          "y": 575,
+          "p": 1,
+          "binding": {
+            "targetName": "Quad_138",
+            "type": "vertex",
+            "index": 2
+          }
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#405d77",
+      "sortMode": "parallax",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": true,
+      "gridLinesX": 12,
+      "gridLinesY": 9,
+      "lineWidth": 0.2,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "miles",
+      "type": "Actor",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [
+        {
+          "type": "Actor"
+        },
+        {
+          "type": "Shadow",
+          "shadowQuadId": "shadow",
+          "offsetX": -70,
+          "offsetY": -25,
+          "triggerId": "#f"
+        },
+        {
+          "type": "Inventory",
+          "capacity": 10,
+          "groups": [],
+          "protected": true,
+          "items": [],
+          "relation": "in"
+        },
+        {
+          "type": "Shadow",
+          "shadowQuadId": "shadow2",
+          "offsetX": -12,
+          "offsetY": -14,
+          "triggerId": "#F2"
+        }
+      ],
+      "layer": 1,
+      "visible": true,
+      "hidden": false,
+      "spatial": {
+        "parentNodeId": "Quad_138",
+        "relation": "on"
+      },
+      "parallax": 0.8815725021459994,
+      "x": -162.2767229328283,
+      "y": 313.49395665653907,
+      "width": 149.64968142612284,
+      "height": 357.94585962734794,
+      "baseWidth": 148,
+      "baseHeight": 354.00000000000006,
+      "spriteName": "miles2_ds-idle-down.json",
+      "color": "#00ffff",
+      "scale": 1.0111464961224517,
+      "refScale": 0.924,
+      "modelScale": 0.924,
+      "depthSortMode": "parallax",
+      "ignoreScaling": false,
+      "animationSpeed": 53,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPlayer": true,
+      "speed": 0.24,
+      "perceptionRadius": 600,
+      "direction": "down",
+      "animSets": {
+        "idle": {
+          "id": "idle",
+          "up": "miles2_ds-idle-up.json",
+          "down": "miles2_ds-idle-down.json",
+          "left": "miles2_ds-idle-left.json",
+          "right": ""
+        },
+        "walk": {
+          "id": "walk",
+          "up": "miles2_ds-wlk-up.json",
+          "down": "miles2_ds-walk-down.json",
+          "left": "miles2_ds-walk-left.json",
+          "right": ""
+        }
+      },
+      "colliderWidth": 88,
+      "colliderHeight": 4
+    }
+  ],
+  "folders": [],
+  "camera": {
+    "x": 0,
+    "y": 0,
+    "zoom": 1
+  },
+  "autoCenter": true,
+  "cameraSpeed": 5,
+  "camDeadzoneX": 50,
+  "camDeadzoneY": 30,
+  "box3dPerspective": 1,
+  "box3dOcclusionMode": "exact",
+  "soundEnv": {
+    "audioMaxDistance": 10000,
+    "reverbMaxDist": 1750,
+    "reverbMinPercent": 0.2,
+    "zoomSensitivity": 0.7,
+    "pannerRefDistance": 100,
+    "pannerRolloffFactor": 0.7,
+    "panningModel": "HRTF",
+    "distanceModel": "linear"
+  }
+}

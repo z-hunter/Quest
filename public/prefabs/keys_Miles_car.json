@@ -1,0 +1,49 @@
+{
+  "name": "keys_Miles_car",
+  "type": "Entity",
+  "locked": false,
+  "disabled": false,
+  "groupID": null,
+  "customName": "",
+  "textRedirects": {},
+  "interactions": {},
+  "components": [
+    {
+      "type": "Item",
+      "ignoreDistance": true
+    }
+  ],
+  "layer": 0,
+  "visible": true,
+  "hidden": "lookable",
+  "spatial": {
+    "parentNodeId": "sofa_pillow2",
+    "relation": "under"
+  },
+  "parallax": 1,
+  "x": 390,
+  "y": 295,
+  "width": 23.099999999999994,
+  "height": 17.900000000000002,
+  "baseWidth": 1154.9999999999998,
+  "baseHeight": 895,
+  "spriteName": "Keys_Plymouth",
+  "color": "#AAAAAA",
+  "scale": 0.02,
+  "refScale": 0.02,
+  "modelScale": 0.02,
+  "depthSortMode": "y",
+  "ignoreScaling": false,
+  "animationSpeed": 150,
+  "opacity": 1,
+  "blendMode": "source-over",
+  "blur": 0,
+  "brightness": 1,
+  "saturation": 1,
+  "contrast": 1,
+  "hueShift": 0,
+  "flipX": false,
+  "flipY": false,
+  "colliderWidth": 0,
+  "colliderHeight": 0
+}

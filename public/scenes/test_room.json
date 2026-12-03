@@ -869,54 +869,6 @@
       "parallax": 1,
       "poly": [],
       "script": ""
-    },
-    {
-      "name": "zone_all_room",
-      "type": "Triggerbox",
-      "locked": false,
-      "disabled": false,
-      "groupID": null,
-      "customName": "",
-      "textRedirects": {},
-      "interactions": {},
-      "components": [
-        {
-          "type": "VisualMod",
-          "enabled": true,
-          "blockExternal": false,
-          "modifiers": {
-            "opacity": 0,
-            "blur": 0,
-            "brightness": -15.64,
-            "saturation": 0,
-            "contrast": 0,
-            "hueShift": 20
-          }
-        }
-      ],
-      "layer": 0,
-      "visible": true,
-      "hidden": false,
-      "parallax": 1,
-      "poly": [
-        {
-          "x": -318,
-          "y": -573
-        },
-        {
-          "x": -314,
-          "y": 645
-        },
-        {
-          "x": 1633,
-          "y": 680
-        },
-        {
-          "x": 1604,
-          "y": -579
-        }
-      ],
-      "script": ""
     }
   ],
   "scaling": {
@@ -1665,29 +1617,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 840.7964356650903,
-      "y": 228.88862125725504,
+      "x": 28.240653864928028,
+      "y": 236.6818728362036,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 840.7964356650903,
-          "y": 228.88862125725504,
+          "x": 28.240653864928028,
+          "y": 236.6818728362036,
           "p": 1.0284991047125034
         },
         {
-          "x": 918.3639820674792,
-          "y": 227.94390664987827,
+          "x": 106.62924828046768,
+          "y": 235.73440294924833,
           "p": 1.0277014172129904
         },
         {
-          "x": 1494.9500815369443,
-          "y": 253.53196045445526,
+          "x": 687.0292045116364,
+          "y": 261.40346949532864,
           "p": 1.0485129785677496
         },
         {
-          "x": 1396.078951929469,
-          "y": 251.54907219267938,
+          "x": 587.3369751709961,
+          "y": 259.4143348375105,
           "p": 1.0468963151083723
         }
       ],
@@ -3313,15 +3265,15 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 878.7951123637159,
-      "y": 248.08606500384053,
-      "width": 121.24102847519698,
-      "height": 290.8146291128036,
+      "x": 82.06550715420228,
+      "y": 256.07806500384174,
+      "width": 122.41761912782873,
+      "height": 293.63685669175135,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.8191961383459255,
+      "scale": 0.827146075188032,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -3334,12 +3286,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": true,
+      "flipX": false,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "right",
+      "direction": "left",
       "animSets": {
         "idle": {
           "id": "idle",

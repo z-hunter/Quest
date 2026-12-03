@@ -1627,29 +1627,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1076.2907062519294,
-      "y": 219.43937506565018,
+      "x": 162.01420260110308,
+      "y": 200.7501213745567,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 1076.2907062519294,
-          "y": 219.43937506565018,
+          "x": 162.01420260110308,
+          "y": 200.7501213745567,
           "p": 1.0284991047125034
         },
         {
-          "x": 1152.2338009639282,
-          "y": 218.511289689837,
+          "x": 236.92402835382148,
+          "y": 199.84304699443766,
           "p": 1.0277014172129904
         },
         {
-          "x": 1740.6045560739783,
-          "y": 243.65442159363,
+          "x": 791.736009815969,
+          "y": 224.41611497330268,
           "p": 1.0485129785677496
         },
         {
-          "x": 1641.454340459185,
-          "y": 241.70603862970472,
+          "x": 696.4512993439384,
+          "y": 222.51190303121194,
           "p": 1.0468963151083723
         }
       ],
@@ -2007,6 +2007,10 @@
       "layer": 0,
       "visible": true,
       "hidden": false,
+      "spatial": {
+        "parentNodeId": "Desk",
+        "relation": "on"
+      },
       "parallax": 1,
       "x": -41,
       "y": 91,
@@ -3205,7 +3209,7 @@
       "visible": true,
       "hidden": "lookable",
       "spatial": {
-        "parentNodeId": "shoe_cabinet",
+        "parentNodeId": "sofa_pillow1",
         "relation": "under"
       },
       "parallax": 1,
@@ -3275,15 +3279,15 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1101.15468928228,
-      "y": 238.39583817126774,
-      "width": 119.81442308066684,
-      "height": 287.392704011059,
+      "x": 213.2732641114671,
+      "y": 219.22995933544118,
+      "width": 116.99280222384715,
+      "height": 280.6246269558496,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.8095569127072084,
+      "scale": 0.7904919069178862,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -3296,12 +3300,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": true,
+      "flipX": false,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "right",
+      "direction": "left",
       "animSets": {
         "idle": {
           "id": "idle",
