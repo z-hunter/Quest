@@ -39,15 +39,30 @@ jobs:
         run: npm ci
 
       - name: Build Tauri App (Windows)
-        uses: tauri-apps/tauri-action@v1
+        run: npm run tauri:build
+
+      - name: Package Zip with Content
+        shell: pwsh
+        run: |
+          $stage = "release-package"
+          New-Item -ItemType Directory -Force -Path $stage | Out-Null
+          Copy-Item "src-tauri/target/release/Scanline.exe" -Destination $stage
+          Copy-Item "public" -Destination "$stage/public" -Recurse
+          New-Item -ItemType Directory -Force -Path "$stage/src" | Out-Null
+          Copy-Item "src/scripts" -Destination "$stage/src/scripts" -Recurse
+          Compress-Archive -Path "$stage/*" -DestinationPath "Scanline-windows-x64.zip" -Force
+
+      - name: Publish GitHub Pre-release
+        uses: softprops/action-gh-release@v2
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
-          tagName: v__VERSION__
-          releaseName: 'Scanline v__VERSION__'
-          releaseBody: 'Scanline Desktop Build for Windows'
-          releaseDraft: true
-          prerelease: false
+          tag_name: v0.1.0-pre
+          name: 'Scanline v0.1.0 (Pre-release)'
+          body: 'Scanline Desktop Pre-release for Windows (includes Scanline.exe, public/, and src/scripts/).'
+          draft: false
+          prerelease: true
+          files: Scanline-windows-x64.zip
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
@@ -55,6 +70,7 @@ jobs:
         with:
           name: tauri-windows-build
           path: |
+            Scanline-windows-x64.zip
             src-tauri/target/release/bundle/msi/*.msi
             src-tauri/target/release/bundle/nsis/*.exe
           if-no-files-found: warn
