@@ -1312,7 +1312,7 @@ export class QuadObject extends Entity {
       const viewB = camY * globalP + vHH;
 
       // Padding for Line Width and Blur
-      const pad = (this.lineWidth || 1) + (blur || 0) * 3;
+      const pad = (this.lineWidth || 1) / zoom + (blur || 0) * 3;
 
       if (maxX + pad < viewL || minX - pad > viewR || maxY + pad < viewT || minY - pad > viewB) {
         ctx.restore();
@@ -1409,7 +1409,7 @@ export class QuadObject extends Entity {
       if (profile) profile.gridPasses++;
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = this.gridColor;
-      ctx.lineWidth = this.lineWidth;
+      ctx.lineWidth = this.lineWidth / scene.camera.zoom;
 
       // Draw Outline
       ctx.beginPath();
