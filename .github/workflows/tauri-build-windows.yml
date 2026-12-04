@@ -46,7 +46,7 @@ jobs:
         run: |
           $stage = "release-package"
           New-Item -ItemType Directory -Force -Path $stage | Out-Null
-          Copy-Item "src-tauri/target/release/Scanline.exe" -Destination $stage
+          Copy-Item "src-tauri/target/release/*.exe" -Destination $stage
           Copy-Item "public" -Destination "$stage/public" -Recurse
           New-Item -ItemType Directory -Force -Path "$stage/src" | Out-Null
           Copy-Item "src/scripts" -Destination "$stage/src/scripts" -Recurse
