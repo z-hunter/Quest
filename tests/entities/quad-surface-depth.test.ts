@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   QuadObject,
   createQuadHomography,
@@ -7,8 +7,82 @@ import {
 import { Actor } from '../../src/entities/Actor';
 import { SceneEditor } from '../../src/tools/SceneEditor';
 import { createSceneFixture } from '../fixtures/sceneFactory';
+import { Theme } from '../../src/utils/Theme';
 
 describe('Quad surface depth', () => {
+  it.each(['Actor', 'Entity'] as const)(
+    'projects a bound %s sprite and collider with the floor at zoom',
+    (type) => {
+      const fixture = createSceneFixture();
+      const floor = new QuadObject(fixture.game, 'floor');
+      floor.vertices = [
+        { x: 0, y: 0, p: 0.5 },
+        { x: 100, y: 0, p: 0.5 },
+        { x: 100, y: 100, p: 0.5 },
+        { x: 0, y: 100, p: 0.5 },
+      ];
+      floor.components = [{ type: '3d-parallax' }];
+      fixture.scene.addEntity(floor);
+      const actor =
+        type === 'Actor'
+          ? new Actor(fixture.game, 50, 50, 30, 60, 'Miles')
+          : fixture.addEntity('prop');
+      if (type === 'Actor') fixture.scene.addEntity(actor);
+      actor.x = actor.y = 50;
+      actor.spatial = { parentNodeId: floor.name, relation: 'on' };
+      Object.assign(actor, { __surfaceParallaxBinding: { quadName: floor.name, u: 0.5, v: 0.5 } });
+      const ctx = {
+        save: vi.fn(),
+        restore: vi.fn(),
+        fillRect: vi.fn(),
+        strokeRect: vi.fn(),
+        lineWidth: 0,
+      };
+      fixture.game.editor.enabled = true;
+      actor.colliderWidth = 12;
+      actor.colliderHeight = 6;
+      const height = actor.height;
+      const collider = actor.colliderWidth;
+      fixture.scene.camera.zoom = 2;
+      const color = vi.spyOn(Theme, 'mainColor', 'get').mockReturnValue('#fff');
+      try {
+        actor.render(ctx as unknown as CanvasRenderingContext2D);
+        expect(ctx.lineWidth * fixture.scene.camera.zoom).toBeCloseTo(1);
+        floor.vertices[2].p = floor.vertices[3].p = 1;
+        fixture.scene.camera.zoom = 8;
+        actor.render(ctx as unknown as CanvasRenderingContext2D);
+        const zoomedHeight = ctx.fillRect.mock.calls[2][3];
+        expect(ctx.fillRect.mock.calls[3]).toEqual([49.75, 49.75, 0.5, 0.5]);
+        expect(actor.colliderHeight / zoomedHeight).toBeCloseTo(6 / height);
+        expect(actor.colliderWidth / ctx.fillRect.mock.calls[2][2]).toBeCloseTo(12 / actor.width);
+        expect(ctx.lineWidth * fixture.scene.camera.zoom).toBeCloseTo(1);
+        expect(ctx.strokeRect).toHaveBeenLastCalledWith(
+          actor.x - actor.colliderWidth / 2,
+          actor.y - actor.colliderHeight,
+          actor.colliderWidth,
+          actor.colliderHeight
+        );
+        floor.vertices[2].p = floor.vertices[3].p = 0.5;
+        fixture.scene.camera.zoom = 2;
+      } finally {
+        color.mockRestore();
+      }
+      const [, top, , drawnHeight] = ctx.fillRect.mock.calls[0];
+      expect(drawnHeight).toBeCloseTo((height * 2) / 3);
+      expect(top + drawnHeight).toBeCloseTo(actor.y);
+      expect(ctx.strokeRect).toHaveBeenCalledWith(
+        actor.x - actor.colliderWidth / 2,
+        actor.y - actor.colliderHeight,
+        actor.colliderWidth,
+        actor.colliderHeight
+      );
+      expect(actor.height).toBe(height);
+      expect(actor.colliderWidth).toBeCloseTo((collider * 2) / 3);
+      expect(actor.colliderHeight).toBeCloseTo(4);
+      expect(actor.toJSON()).toMatchObject({ colliderWidth: 12, colliderHeight: 6 });
+    }
+  );
+
   it('returns to legacy grid spacing on the same projected corners near collapse', () => {
     const fixture = createSceneFixture();
     const quad = new QuadObject(fixture.game, 'flattening-grid');

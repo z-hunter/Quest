@@ -100,21 +100,31 @@ export class Entity extends SceneObject {
     this.baseHeight = value / s;
   }
 
+  private getBoundSurfaceZoomScale(): number {
+    if (!this.scene?.camera || this.scene.camera.zoom === 1) return 1;
+    const binding = (this as any).__surfaceParallaxBinding as
+      | { quadName: string; v: number }
+      | undefined;
+    if (!binding) return 1;
+    const surface = this.scene.getNearestSpatialQuadWithComponent(this, '3d-parallax');
+    return surface?.name === binding.quadName ? surface.getSurfaceZoomScale(binding.v) : 1;
+  }
+
   get colliderWidth(): number {
-    return this._baseColliderWidth * this.scale;
+    return this._baseColliderWidth * this.scale * this.getBoundSurfaceZoomScale();
   }
   set colliderWidth(value: number) {
     if (this.isLoading) return;
-    const s = this.scale !== 0 ? this.scale : 1;
+    const s = this.scale * this.getBoundSurfaceZoomScale() || 1;
     this._baseColliderWidth = value / s;
   }
 
   get colliderHeight(): number {
-    return this._baseColliderHeight * this.scale;
+    return this._baseColliderHeight * this.scale * this.getBoundSurfaceZoomScale();
   }
   set colliderHeight(value: number) {
     if (this.isLoading) return;
-    const s = this.scale !== 0 ? this.scale : 1;
+    const s = this.scale * this.getBoundSurfaceZoomScale() || 1;
     this._baseColliderHeight = value / s;
   }
 
@@ -401,6 +411,10 @@ export class Entity extends SceneObject {
   ): void {
     if (!this.visible) return;
 
+    const zoomScale = this.getBoundSurfaceZoomScale();
+    const width = this.width * zoomScale;
+    const height = this.height * zoomScale;
+
     // Save Context State
     ctx.save();
 
@@ -445,10 +459,10 @@ export class Entity extends SceneObject {
 
       // Entity Bounds
       // Drawn at x - w/2, y - h
-      const halfW = this.width / 2;
+      const halfW = width / 2;
       const eL = this.x - halfW;
       const eR = this.x + halfW;
-      const eT = this.y - this.height;
+      const eT = this.y - height;
       const eB = this.y;
 
       // Safety Padding (Shadows, Particles, etc)
@@ -465,7 +479,7 @@ export class Entity extends SceneObject {
       const frame = this.animator.getCurrentFrame();
       if (frame && this.image && this.image.complete) {
         ctx.save();
-        ctx.translate(this.x, this.y - this.height / 2);
+        ctx.translate(this.x, this.y - height / 2);
         ctx.scale(this.flipX ? -1 : 1, this.flipY ? -1 : 1);
         ctx.drawImage(
           this.image,
@@ -473,50 +487,54 @@ export class Entity extends SceneObject {
           frame.y,
           frame.w,
           frame.h,
-          -this.width / 2,
-          -this.height / 2,
-          this.width,
-          this.height
+          -width / 2,
+          -height / 2,
+          width,
+          height
         );
         ctx.restore();
       } else {
         ctx.fillStyle = this.color;
-        ctx.fillRect(this.x - this.width / 2, this.y - this.height, this.width, this.height);
+        ctx.fillRect(this.x - width / 2, this.y - height, width, height);
       }
     } else if (this.image && this.image.complete && this.image.naturalWidth !== 0) {
       ctx.save();
-      ctx.translate(this.x, this.y - this.height / 2);
+      ctx.translate(this.x, this.y - height / 2);
       ctx.scale(this.flipX ? -1 : 1, this.flipY ? -1 : 1);
-      ctx.drawImage(this.image, -this.width / 2, -this.height / 2, this.width, this.height);
+      ctx.drawImage(this.image, -width / 2, -height / 2, width, height);
       ctx.restore();
     } else {
       ctx.fillStyle = this.color;
-      ctx.fillRect(this.x - this.width / 2, this.y - this.height, this.width, this.height);
-
-      if (this.game.editor && this.game.editor.enabled) {
-        ctx.fillStyle = Theme.mainColor;
-        ctx.fillRect(this.x - 2, this.y - 2, 4, 4);
-      }
+      ctx.fillRect(this.x - width / 2, this.y - height, width, height);
     }
 
     // Restore Context State (resets alpha, blend, filter)
     ctx.restore();
 
-    // Draw Collider if active AND Editor is enabled
-    if (
-      this.game.editor &&
-      this.game.editor.enabled &&
-      this.colliderWidth > 0 &&
-      this.colliderHeight > 0
-    ) {
-      ctx.strokeStyle = Theme.mainColor;
-      ctx.lineWidth = 2; // Make it visible
-      ctx.strokeRect(
-        this.x - this.colliderWidth / 2,
-        this.y - this.colliderHeight,
-        this.colliderWidth,
-        this.colliderHeight
-      );
+    if (this.game.editor?.enabled) {
+      const colliderWidth = this.colliderWidth;
+      const colliderHeight = this.colliderHeight;
+      const transform = ctx.getTransform?.();
+      const zoom = transform
+        ? Math.max(Math.hypot(transform.a, transform.b), Math.hypot(transform.c, transform.d))
+        : (this.scene?.camera.zoom ?? 1);
+      const pixel = 1 / (zoom || 1);
+      ctx.save();
+      if (!this.animator?.getCurrentFrame() && !(this.image?.complete && this.image.naturalWidth)) {
+        ctx.fillStyle = Theme.mainColor;
+        ctx.fillRect(this.x - 2 * pixel, this.y - 2 * pixel, 4 * pixel, 4 * pixel);
+      }
+      if (colliderWidth > 0 && colliderHeight > 0) {
+        ctx.strokeStyle = Theme.mainColor;
+        ctx.lineWidth = Math.min(pixel, colliderWidth / 4, colliderHeight / 4);
+        ctx.strokeRect(
+          this.x - colliderWidth / 2,
+          this.y - colliderHeight,
+          colliderWidth,
+          colliderHeight
+        );
+      }
+      ctx.restore();
     }
   }
 

@@ -38,9 +38,10 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 332.0485974192778,
-      "y": 483.9077399495369,
-      "ignoreScaling": false,
+      "x": 289.0219563074666,
+      "y": 491.0774586662262,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
       "vertices": [
         {
           "x": -1449,
@@ -63,21 +64,24 @@
           }
         },
         {
-          "x": 3912.6970289808196,
-          "y": 793.9017349358278,
+          "x": 3869.670387869008,
+          "y": 801.0714536525171,
           "p": 1
         },
         {
-          "x": -3352.3029710191804,
-          "y": 793.9017349358278,
+          "x": -3395.329612130992,
+          "y": 801.0714536525171,
           "p": 1
         }
       ],
       "spriteName": null,
+      "flipX": false,
+      "flipY": false,
       "textureMode": "stretch",
       "tileScaleX": 1,
       "tileScaleY": 1,
-      "texturePerspective": true,
+      "perspective": true,
+      "perspectiveAmount": 1,
       "color": "#000219",
       "sortMode": "ignore",
       "opacity": 1,
@@ -85,10 +89,8 @@
       "isGrid": true,
       "gridLinesX": 29,
       "gridLinesY": 7,
-      "lineWidth": 7.4,
+      "lineWidth": 2.5,
       "gridColor": "#061e28",
-      "gridPerspective": true,
-      "gridPerspectiveAmount": 1,
       "filled": true,
       "checkerboard": true,
       "secondColor": "#c2a22e",
@@ -97,6 +99,7 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
+      "receive3DParallax": false,
       "colliderWidth": 0,
       "colliderHeight": 0
     },
@@ -116,7 +119,8 @@
       "parallax": 1,
       "x": 363.1753332849686,
       "y": -1342.0347499102,
-      "ignoreScaling": false,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
       "vertices": [
         {
           "x": -1387,
@@ -150,10 +154,13 @@
         }
       ],
       "spriteName": null,
+      "flipX": false,
+      "flipY": false,
       "textureMode": "stretch",
       "tileScaleX": 1,
       "tileScaleY": 1,
-      "texturePerspective": true,
+      "perspective": true,
+      "perspectiveAmount": 1,
       "color": "#000219",
       "sortMode": "ignore",
       "opacity": 1,
@@ -161,10 +168,8 @@
       "isGrid": true,
       "gridLinesX": 29,
       "gridLinesY": 7,
-      "lineWidth": 7.4,
+      "lineWidth": 1,
       "gridColor": "#136382",
-      "gridPerspective": true,
-      "gridPerspectiveAmount": 1,
       "filled": true,
       "checkerboard": false,
       "secondColor": "#000000",
@@ -173,6 +178,7 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
+      "receive3DParallax": false,
       "colliderWidth": 0,
       "colliderHeight": 0
     },
@@ -200,9 +206,13 @@
       "layer": 0,
       "visible": true,
       "hidden": false,
-      "parallax": 0.7003037996038947,
-      "x": 1325.3103272057049,
-      "y": 656.8275353375648,
+      "spatial": {
+        "parentNodeId": "Quad_201",
+        "relation": "on"
+      },
+      "parallax": 0.9169709024065931,
+      "x": 741.450534055949,
+      "y": 1118.8603476500105,
       "width": 162.16320000000002,
       "height": 662.1664000000001,
       "baseWidth": 96,
@@ -212,6 +222,7 @@
       "scale": 1.6892,
       "refScale": 1.03,
       "modelScale": 1.6892,
+      "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 30,
       "opacity": 1,
@@ -221,10 +232,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
       "isPlayer": true,
       "speed": 0.86,
       "perceptionRadius": 600,
-      "direction": "left",
+      "direction": "right",
       "animSets": {
         "idle": {
           "id": "idle",
@@ -258,36 +271,40 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1189.875312908787,
-      "y": 656.0902917013939,
-      "ignoreScaling": false,
+      "x": 606.3677545469897,
+      "y": 1117.4372671365488,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 1189.875312908787,
-          "y": 656.0902917013939,
-          "p": 0.6986919053365989
+          "x": 606.3677545469897,
+          "y": 1117.4372671365488,
+          "p": 0.9172923385860552
         },
         {
-          "x": 1371.3028553327686,
-          "y": 655.0532968362445,
-          "p": 0.6964246411699914
+          "x": 775.5660224824276,
+          "y": 1115.4801923461425,
+          "p": 0.9177013846579186
         },
         {
-          "x": 1572.4002661400832,
-          "y": 678.7114567280731,
-          "p": 0.7481503535850531
+          "x": 1722.9965137144682,
+          "y": 1168.6553008496687,
+          "p": 0.9063620965815836
         },
         {
-          "x": 1317.752093013223,
-          "y": 720.5781661852604,
-          "p": 0.8396868628930072
+          "x": 1537.8801051369185,
+          "y": 1164.5379987832619,
+          "p": 0.9072298098723282
         }
       ],
       "spriteName": null,
+      "flipX": false,
+      "flipY": false,
       "textureMode": "stretch",
       "tileScaleX": 1,
       "tileScaleY": 1,
-      "texturePerspective": true,
+      "perspective": true,
+      "perspectiveAmount": 1,
       "color": "#000000",
       "sortMode": "ignore",
       "opacity": 1,
@@ -297,8 +314,6 @@
       "gridLinesY": 5,
       "lineWidth": 1,
       "gridColor": "#ffffff",
-      "gridPerspective": true,
-      "gridPerspectiveAmount": 1,
       "filled": true,
       "checkerboard": false,
       "secondColor": "#000000",
@@ -307,6 +322,7 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
+      "receive3DParallax": false,
       "colliderWidth": 0,
       "colliderHeight": 0
     },
@@ -326,15 +342,16 @@
       "parallax": 0.2,
       "x": -71,
       "y": 237,
-      "width": 623.3715753424659,
-      "height": 621.4681506849313,
+      "width": 1056.8238223371543,
+      "height": 1053.5968793681852,
       "baseWidth": 392.5513698630138,
       "baseHeight": 391.35273972602727,
       "spriteName": "scanline_logo",
       "color": "#AAAAAA",
-      "scale": 1.588,
+      "scale": 2.692192419825073,
       "refScale": 3.97,
       "modelScale": 3.97,
+      "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 150,
       "opacity": 1,
@@ -344,6 +361,8 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 14,
+      "flipX": false,
+      "flipY": false,
       "colliderWidth": 0,
       "colliderHeight": 0
     },
@@ -363,15 +382,16 @@
       "parallax": 0.2,
       "x": -64,
       "y": 346,
-      "width": 655.1999999999999,
-      "height": 668.64,
+      "width": 1423.1020408163265,
+      "height": 1452.2938775510204,
       "baseWidth": 585,
       "baseHeight": 597,
       "spriteName": "scanline_logo",
       "color": "#00ca4c",
-      "scale": 1.1199999999999999,
+      "scale": 2.4326530612244897,
       "refScale": 2.8,
       "modelScale": 2.8,
+      "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 150,
       "opacity": 0.35,
@@ -381,6 +401,8 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
       "colliderWidth": 0,
       "colliderHeight": 0
     },
@@ -400,7 +422,8 @@
       "parallax": 1,
       "x": -306.3073195313695,
       "y": 194.6463347631958,
-      "ignoreScaling": false,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
       "vertices": [
         {
           "x": -1132,
@@ -434,10 +457,13 @@
         }
       ],
       "spriteName": null,
+      "flipX": false,
+      "flipY": false,
       "textureMode": "stretch",
       "tileScaleX": 1,
       "tileScaleY": 1,
-      "texturePerspective": true,
+      "perspective": true,
+      "perspectiveAmount": 1,
       "color": "#ff007b",
       "sortMode": "ignore",
       "opacity": 1,
@@ -447,8 +473,6 @@
       "gridLinesY": 5,
       "lineWidth": 1,
       "gridColor": "#ffffff",
-      "gridPerspective": true,
-      "gridPerspectiveAmount": 1,
       "filled": true,
       "checkerboard": false,
       "secondColor": "#000000",
@@ -457,6 +481,7 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": -43,
+      "receive3DParallax": false,
       "colliderWidth": 0,
       "colliderHeight": 0
     },
@@ -476,7 +501,8 @@
       "parallax": 1,
       "x": 31.056518423854072,
       "y": -469.3074715804131,
-      "ignoreScaling": false,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
       "vertices": [
         {
           "x": -914,
@@ -510,10 +536,13 @@
         }
       ],
       "spriteName": null,
+      "flipX": false,
+      "flipY": false,
       "textureMode": "stretch",
       "tileScaleX": 1,
       "tileScaleY": 1,
-      "texturePerspective": true,
+      "perspective": true,
+      "perspectiveAmount": 1,
       "color": "#ff007b",
       "sortMode": "ignore",
       "opacity": 1,
@@ -523,8 +552,6 @@
       "gridLinesY": 5,
       "lineWidth": 1,
       "gridColor": "#ffffff",
-      "gridPerspective": true,
-      "gridPerspectiveAmount": 1,
       "filled": true,
       "checkerboard": false,
       "secondColor": "#000000",
@@ -533,6 +560,7 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": -43,
+      "receive3DParallax": false,
       "colliderWidth": 0,
       "colliderHeight": 0
     },
@@ -552,7 +580,8 @@
       "parallax": 1,
       "x": -1359.1857676091972,
       "y": -530.9597165247759,
-      "ignoreScaling": false,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
       "vertices": [
         {
           "x": -1387,
@@ -565,15 +594,9 @@
           }
         },
         {
-          "x": 1552.7774316379623,
-          "y": -487.6082030864282,
-          "p": 0.2,
-          "binding": {
-            "targetName": "Quad_1",
-            "type": "grid",
-            "gridU": 0.9666666666666667,
-            "gridV": 0
-          }
+          "x": 4823.752648081092,
+          "y": -1523.3065093798634,
+          "p": 0.6248521673239118
         },
         {
           "x": 1528,
@@ -597,10 +620,13 @@
         }
       ],
       "spriteName": null,
+      "flipX": false,
+      "flipY": false,
       "textureMode": "stretch",
       "tileScaleX": 1,
       "tileScaleY": 1,
-      "texturePerspective": true,
+      "perspective": true,
+      "perspectiveAmount": 1,
       "color": "#020440",
       "sortMode": "ignore",
       "opacity": 0.55,
@@ -610,8 +636,6 @@
       "gridLinesY": 5,
       "lineWidth": 1,
       "gridColor": "#ffffff",
-      "gridPerspective": true,
-      "gridPerspectiveAmount": 1,
       "filled": true,
       "checkerboard": true,
       "secondColor": "#8e92c7",
@@ -620,6 +644,7 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
+      "receive3DParallax": false,
       "colliderWidth": 0,
       "colliderHeight": 0
     }
@@ -634,6 +659,8 @@
   "cameraSpeed": 5,
   "camDeadzoneX": 50,
   "camDeadzoneY": 30,
+  "box3dPerspective": 1,
+  "box3dOcclusionMode": "exact",
   "camMinY": 170,
   "camMaxY": -162,
   "soundEnv": {

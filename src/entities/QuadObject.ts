@@ -1774,6 +1774,53 @@ export class QuadObject extends Entity {
     return legacy + (1 - legacy) * blend;
   }
 
+  getSurfaceZoomScale(v: number): number {
+    const camera = this.scene?.camera;
+    if (!camera || camera.zoom === 1 || this.box3dCameraProjected) return 1;
+
+    const vertices = this.getEffectiveVertices();
+    const spanAt = (zoom: number) => {
+      // Measure at a fixed camera origin so panning cannot resize the sprite.
+      const projection = projectPerspectiveQuad(vertices, { x: 0, y: 0 }, zoom, this.parallax);
+      if (!projection) return 0;
+      const [a, b, c, d] = projection.points;
+      const transform = createQuadHomography(a, b, c, d);
+      const amount = this.perspective ? this.perspectiveAmount : 0;
+      const left = projectQuadGridPoint(
+        a,
+        b,
+        c,
+        d,
+        transform,
+        0,
+        v,
+        amount,
+        true,
+        true,
+        undefined,
+        1
+      );
+      const right = projectQuadGridPoint(
+        a,
+        b,
+        c,
+        d,
+        transform,
+        1,
+        v,
+        amount,
+        true,
+        true,
+        undefined,
+        1
+      );
+      return Math.hypot(right.x - left.x, right.y - left.y);
+    };
+    const reference = spanAt(1);
+    const current = spanAt(camera.zoom);
+    return reference > HOMOGRAPHY_EPSILON && current > HOMOGRAPHY_EPSILON ? current / reference : 1;
+  }
+
   private getPerspectiveProjection(vertices = this.getEffectiveVertices()) {
     if (this.box3dCameraProjected) return null;
     return projectPerspectiveQuad(
