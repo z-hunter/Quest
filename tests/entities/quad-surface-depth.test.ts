@@ -372,6 +372,41 @@ describe('Quad surface depth', () => {
     expect(npc.x).toBeCloseTo(16, 6);
   });
 
+  it('uses the controller depth for equal horizontal, vertical and routed steps', () => {
+    const step = (y: number, input?: string) => {
+      const fixture = createSceneFixture();
+      const actor = fixture.addPlayer('Miles', 50, y);
+      actor.speed = 2;
+      const floor = new QuadObject(fixture.game, 'floor');
+      floor.vertices = [
+        { x: 49, y: 0, p: 1 },
+        { x: 51, y: 0, p: 1 },
+        { x: 100, y: 100, p: 1 },
+        { x: 0, y: 100, p: 1 },
+      ];
+      floor.components = [
+        { type: 'WalkBox', mode: 'Invert', perspectiveWalk3D: true },
+        { type: '3d-parallax' },
+        { type: 'Depth scaling controller', min: 0.2, max: 1 },
+      ];
+      fixture.scene.addEntity(floor);
+      actor.spatial = { parentNodeId: floor.name, relation: 'on' };
+      if (input) {
+        fixture.game.input.isDown = (key: string) => key === input;
+        actor.handlePlayerInput(1);
+      } else {
+        actor.moveTo(50, 90);
+        actor.update(1);
+      }
+      return Math.hypot(actor.x - 50, actor.y - y);
+    };
+
+    expect(step(50, 'ArrowUp')).toBeCloseTo(1.2, 4);
+    expect(step(50, 'ArrowRight')).toBeCloseTo(1.2, 4);
+    expect(step(50)).toBeCloseTo(1.2, 4);
+    expect(step(25, 'ArrowUp')).toBeCloseTo(0.8, 4);
+  });
+
   it('applies the perspective derivative to routed movement on a 3d-parallax Quad', () => {
     const createRoutedActor = (y: number) => {
       const fixture = createSceneFixture();

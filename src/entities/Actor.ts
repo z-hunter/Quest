@@ -676,7 +676,7 @@ export class Actor extends Entity {
       const perspectiveWalk =
         walkBox.perspectiveWalk3D === true || walkBox.threeDPerspectiveWalk === true;
       const isParallaxSurface = quad.components?.some((c: any) => c?.type === '3d-parallax');
-      if (isParallaxSurface) {
+      if (isParallaxSurface && !this.hasDepthScaledMovement()) {
         const localPosition = this.getLocalSurfaceStepPosition(
           quad,
           metrics,
@@ -764,7 +764,7 @@ export class Actor extends Entity {
     target: { x: number; y: number },
     distance: number
   ): { position: { x: number; y: number }; reached: boolean } | null {
-    if (!this.scene?.entities) return null;
+    if (!this.scene?.entities || this.hasDepthScaledMovement()) return null;
 
     const camera = this.scene.camera || { x: 0, y: 0 };
     const actorP = this.parallax !== undefined ? this.parallax : 1.0;
@@ -817,8 +817,15 @@ export class Actor extends Entity {
   }
 
   private getMovementStep(deltaTime: number): number {
+    if (this.hasDepthScaledMovement()) {
+      return this.speed * this.scene!.getDepthScaleFor(this) * deltaTime;
+    }
     const parallax = this.parallax !== undefined ? this.parallax : 1;
     return this.speed * (0.2 + 0.8 * parallax) * deltaTime;
+  }
+
+  private hasDepthScaledMovement(): boolean {
+    return !!this.scene?.getNearestSpatialQuadWithComponent(this, 'Depth scaling controller');
   }
 
   updateSpriteForState() {
