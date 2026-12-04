@@ -1658,17 +1658,17 @@
           "p": 1.0284991047125034
         },
         {
-          "x": 120.4955585086049,
+          "x": 121.21842000186813,
           "y": 235.1359230177497,
           "p": 1.0277014172129904
         },
         {
-          "x": 625.6884924147006,
+          "x": 607.5519931592693,
           "y": 260.62947422199056,
           "p": 1.0485129785677496
         },
         {
-          "x": 531.8791775735016,
+          "x": 515.207692829471,
           "y": 258.65397014530026,
           "p": 1.0468963151083723
         }
@@ -3159,12 +3159,17 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
-      "components": [],
+      "components": [
+        {
+          "type": "Item",
+          "ignoreDistance": true
+        }
+      ],
       "layer": 0,
       "visible": true,
       "hidden": false,
       "spatial": {
-        "parentNodeId": "shoe_cabinet",
+        "parentNodeId": "sofa_pillow2",
         "relation": "under"
       },
       "parallax": 1,
