@@ -1583,7 +1583,25 @@ export class Scene {
   toJSON(): SceneData {
     // We include Player in the entities list so state is saved (pos, etc)
     // Loader must handle 'Player' type specially to assign to scene.player
-    const savedEntities = this.entities.map((e) => e.toJSON());
+    const box3dNames = new Set(
+      this.entities.filter((entity) => entity instanceof Box3DObject).map((box) => box.name)
+    );
+    const savedEntities = this.entities.map((entity) => {
+      const data = entity.toJSON();
+      if (
+        entity instanceof QuadObject &&
+        box3dNames.has(entity.spatial?.parentNodeId || '') &&
+        Number.isInteger(entity.box3dFaceIndex) &&
+        entity.box3dFaceIndex! >= 0 &&
+        entity.box3dFaceIndex! < 6
+      ) {
+        // Box3D face geometry is projected from its parent and the load-time camera.
+        delete data.x;
+        delete data.y;
+        delete data.vertices;
+      }
+      return data;
+    });
     const savedFolders = this.folders.map((f) => f.toJSON());
 
     return {
