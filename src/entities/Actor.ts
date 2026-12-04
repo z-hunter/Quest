@@ -818,7 +818,12 @@ export class Actor extends Entity {
 
   private getMovementStep(deltaTime: number): number {
     if (this.hasDepthScaledMovement()) {
-      return this.speed * this.scene!.getDepthScaleFor(this) * deltaTime;
+      return (
+        this.speed *
+        this.scene!.getDepthScaleFor(this) *
+        this.getBoundSurfaceZoomScale() *
+        deltaTime
+      );
     }
     const parallax = this.parallax !== undefined ? this.parallax : 1;
     return this.speed * (0.2 + 0.8 * parallax) * deltaTime;

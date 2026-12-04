@@ -447,7 +447,7 @@ describe('Quad surface depth', () => {
   });
 
   it('uses the controller depth for equal horizontal, vertical and routed steps', () => {
-    const step = (y: number, input?: string) => {
+    const step = (y: number, input?: string, zoom = 1) => {
       const fixture = createSceneFixture();
       const actor = fixture.addPlayer('Miles', 50, y);
       actor.speed = 2;
@@ -465,20 +465,33 @@ describe('Quad surface depth', () => {
       ];
       fixture.scene.addEntity(floor);
       actor.spatial = { parentNodeId: floor.name, relation: 'on' };
+      if (zoom !== 1) {
+        floor.vertices.forEach((vertex) => {
+          vertex.p = 0.5;
+        });
+        const { u, v } = floor.getSurfaceMetricsAt(50, y)!;
+        Object.assign(actor, { __surfaceParallaxBinding: { quadName: floor.name, u, v } });
+        fixture.scene.camera.zoom = zoom;
+        Object.assign(actor, floor.getGridPointAt(u, v, true));
+      }
+      const start = { x: actor.x, y: actor.y };
       if (input) {
         fixture.game.input.isDown = (key: string) => key === input;
         actor.handlePlayerInput(1);
       } else {
-        actor.moveTo(50, 90);
+        actor.moveTo(start.x, start.y + 10);
         actor.update(1);
       }
-      return Math.hypot(actor.x - 50, actor.y - y);
+      return Math.hypot(actor.x - start.x, actor.y - start.y);
     };
 
     expect(step(50, 'ArrowUp')).toBeCloseTo(1.2, 4);
     expect(step(50, 'ArrowRight')).toBeCloseTo(1.2, 4);
     expect(step(50)).toBeCloseTo(1.2, 4);
     expect(step(25, 'ArrowUp')).toBeCloseTo(0.8, 4);
+    expect(step(50, 'ArrowUp', 2)).toBeCloseTo(0.8, 4);
+    expect(step(50, 'ArrowRight', 2)).toBeCloseTo(0.8, 4);
+    expect(step(50, undefined, 2)).toBeCloseTo(0.8, 4);
   });
 
   it('applies the perspective derivative to routed movement on a 3d-parallax Quad', () => {

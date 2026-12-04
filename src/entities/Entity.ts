@@ -100,7 +100,7 @@ export class Entity extends SceneObject {
     this.baseHeight = value / s;
   }
 
-  private getBoundSurfaceZoomScale(): number {
+  protected getBoundSurfaceZoomScale(): number {
     if (!this.scene?.camera || this.scene.camera.zoom === 1) return 1;
     const binding = (this as any).__surfaceParallaxBinding as
       | { quadName: string; v: number }
