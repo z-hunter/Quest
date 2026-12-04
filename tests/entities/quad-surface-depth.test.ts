@@ -1,10 +1,106 @@
 import { describe, expect, it } from 'vitest';
-import { QuadObject } from '../../src/entities/QuadObject';
+import {
+  QuadObject,
+  createQuadHomography,
+  projectQuadGridPoint,
+} from '../../src/entities/QuadObject';
 import { Actor } from '../../src/entities/Actor';
 import { SceneEditor } from '../../src/tools/SceneEditor';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 
 describe('Quad surface depth', () => {
+  it('returns to legacy grid spacing on the same projected corners near collapse', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'flattening-grid');
+    quad.vertices = [
+      { x: 40, y: 0, p: 0.5 },
+      { x: 60, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    fixture.scene.addEntity(quad);
+    fixture.scene.camera.y = 192;
+    const [a, b, c, d] = quad.getVisualVertices();
+    const authoredCompactness = 6000 / 11600;
+    const legacy = projectQuadGridPoint(
+      a,
+      b,
+      c,
+      d,
+      createQuadHomography(a, b, c, d),
+      0.25,
+      0.5,
+      1,
+      true,
+      true,
+      authoredCompactness
+    );
+    expect(quad.getGridPointAt(0.25, 0.5, true)).toEqual(legacy);
+  });
+
+  it('projects for the current zoom and falls back for invalid depth', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'experimental-floor');
+    quad.vertices = [
+      { x: 20, y: 0, p: 0.5 },
+      { x: 60, y: 0, p: 0.5 },
+      { x: 60, y: 40, p: 0.5 },
+      { x: 20, y: 40, p: 0.5 },
+    ];
+    fixture.scene.camera.x = 10;
+    fixture.scene.addEntity(quad);
+
+    fixture.scene.camera.zoom = 1;
+    expect(quad.getVisualVertices()[0].x).toBeCloseTo(25);
+    fixture.scene.camera.zoom = 2;
+    expect(quad.getVisualVertices()[0].x).toBeCloseTo(20);
+
+    quad.vertices = quad.vertices.map((vertex) => ({ ...vertex, p: -1 }));
+    const legacyFallback = quad.getVisualVertices();
+    expect(
+      legacyFallback.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))
+    ).toBe(true);
+  });
+
+  it('keeps projected corners continuous through the old near-plane cutoff', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'experimental-floor');
+    quad.vertices = [
+      { x: 20, y: 0, p: 0.7 },
+      { x: 60, y: 0, p: 0.7 },
+      { x: 80, y: 40, p: 1.65 },
+      { x: 0, y: 40, p: 1.65 },
+    ];
+    fixture.scene.addEntity(quad);
+    const pole = 1 / (1 - 1 / 1.65);
+    fixture.scene.camera.zoom = pole - 0.001;
+    const before = quad.getVisualVertices();
+    fixture.scene.camera.zoom = pole + 0.001;
+    expect(quad.getVisualVertices()).toEqual(before);
+    expect(before[2].y).toBeGreaterThan(40);
+  });
+
+  it('uses the full homography for the experimental Quad grid and surface metrics', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'experimental-grid');
+    quad.vertices = [
+      { x: 0, y: 0, p: 0.7 },
+      { x: 100, y: 0, p: 0.7 },
+      { x: 80, y: 100, p: 1.65 },
+      { x: 20, y: 100, p: 1.65 },
+    ];
+    fixture.scene.camera.zoom = 2;
+    fixture.scene.addEntity(quad);
+
+    const points = quad.getVisualVertices();
+    const center = quad.getGridPointAt(0.5, 0.5, true);
+    const metrics = quad.getSurfaceMetricsAt(center.x, center.y, true);
+    expect(metrics?.u).toBeCloseTo(0.5, 3);
+    expect(metrics?.v).toBeCloseTo(0.5, 3);
+    expect(quad.getParallaxAtGrid(0.5, 0.5)).toBeGreaterThan(0);
+    expect(points).toHaveLength(4);
+  });
+
   it('interpolates parallax through the same perspective-corrected coordinate as the grid', () => {
     const fixture = createSceneFixture();
     const quad = new QuadObject(fixture.game, 'floor');
@@ -20,7 +116,7 @@ describe('Quad surface depth', () => {
 
     const correctedMidpoint = quad.getGridPointAt(0.5, 0.5, true);
     expect(quad.getParallaxAt(correctedMidpoint.x, correctedMidpoint.y, true)).toBeCloseTo(0.75, 4);
-    expect(quad.getParallaxAtGrid(0.5, 0.5)).toBeLessThan(0.75);
+    expect(quad.getParallaxAtGrid(0.5, 0.5)).toBeCloseTo(0.75, 6);
 
     quad.perspective = false;
     const flatMidpoint = quad.getGridPointAt(0.5, 0.5, true);
@@ -104,6 +200,55 @@ describe('Quad surface depth', () => {
     expect(prop.scale).toBeCloseTo(1, 6);
   });
 
+  it('uses the bound surface depth for scaling independently of camera position', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.scaling.enabled = false;
+    const controller = new QuadObject(fixture.game, 'controller');
+    controller.vertices = [
+      { x: 0, y: 0, p: 0.5 },
+      { x: 100, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    controller.components = [{ type: 'Depth scaling controller', min: 0.2, max: 1 }];
+    fixture.scene.addEntity(controller);
+
+    const prop = fixture.addEntity('prop');
+    prop.x = 50;
+    prop.y = 50;
+    prop.spatial = { parentNodeId: controller.name, relation: 'on' };
+    (prop as any).__surfaceParallaxBinding = { quadName: controller.name, u: 0.5, v: 0.25 };
+
+    prop.update(0);
+    expect(prop.scale).toBeCloseTo(0.4, 6);
+
+    fixture.scene.camera.x = 250;
+    fixture.scene.camera.y = 400;
+    prop.update(0);
+    expect(prop.scale).toBeCloseTo(0.4, 6);
+  });
+
+  it('scales with the visible depth of a strongly narrowing floor', () => {
+    const fixture = createSceneFixture();
+    const floor = new QuadObject(fixture.game, 'floor');
+    floor.vertices = [
+      { x: 49, y: 0, p: 0.5 },
+      { x: 51, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    floor.components = [{ type: 'Depth scaling controller', min: 0.2, max: 1 }];
+    fixture.scene.addEntity(floor);
+    const prop = fixture.addEntity('prop');
+    prop.x = 50;
+    prop.y = 50;
+    prop.spatial = { parentNodeId: floor.name, relation: 'on' };
+    const depth = floor.getSurfaceMetricsAt(50, 50, false, false)!.v;
+    (prop as any).__surfaceParallaxBinding = { quadName: floor.name, u: 0.5, v: depth };
+    prop.update(0);
+    expect(prop.scale).toBeCloseTo(0.6, 3);
+  });
+
   it('does not bake scene scaling into a controller-managed object when toggled', () => {
     const fixture = createSceneFixture();
     fixture.scene.scaling = { enabled: true, min: 0.2, max: 0.4, horizon: 0, front: 100 };
@@ -159,7 +304,7 @@ describe('Quad surface depth', () => {
 
     expect(prop.scale).toBe(1);
 
-    prop.y = 75;
+    prop.y = 70;
     prop.update(0);
     expect(prop.scale).toBe(1);
 

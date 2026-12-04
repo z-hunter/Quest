@@ -136,7 +136,7 @@ describe('Editor quad snapping', () => {
 
     expect(snap.binding).toBeNull();
     expect(snap.p).toBeCloseTo(target.getParallaxAtGrid(gridU, gridV), 10);
-    expect(snap.p).toBeLessThan(0.75);
+    expect(snap.p).toBeCloseTo(0.75, 6);
     expect(snap.p).toBeLessThan(1);
 
     const effectiveP = snap.p!;
@@ -162,15 +162,9 @@ describe('Editor quad snapping', () => {
     fixture.scene.camera.x = 170;
     fixture.scene.camera.y = -25;
     source.update(0);
-    const correctedDistance = getGridDistance();
-    const gridPoint = target.getGridPointAt(gridU, gridV, true, false);
-    const flatParallax = 0.75;
-    const flatPoint = {
-      x: initialGridPoint.x - (170 - 80) * (flatParallax - 1),
-      y: initialGridPoint.y - (-25 - 40) * (flatParallax - 1),
-    };
-    const flatDistance = Math.hypot(flatPoint.x - gridPoint.x, flatPoint.y - gridPoint.y);
-    expect(correctedDistance).toBeLessThan(flatDistance);
+    const movedPoint = source.getVisualVertices(false)[0];
+    expect(movedPoint.x).toBeCloseTo(initialGridPoint.x - (170 - 80) * (effectiveP - 1));
+    expect(movedPoint.y).toBeCloseTo(initialGridPoint.y - (-25 - 40) * (effectiveP - 1));
 
     target.vertices[0].x += 100;
     target.vertices[0].y += 100;

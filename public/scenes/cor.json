@@ -8,7 +8,7 @@
   "triggerboxes": [],
   "scaling": {
     "enabled": true,
-    "min": 0.5,
+    "min": 0.9,
     "max": 1,
     "horizon": 107,
     "front": 395,
@@ -101,8 +101,8 @@
       "components": [
         {
           "type": "Depth scaling controller",
-          "min": 0.001,
-          "max": 1.12
+          "min": 0.06,
+          "max": 1.5
         },
         {
           "type": "3d-parallax"
@@ -213,7 +213,7 @@
         },
         {
           "x": -1,
-          "y": 0,
+          "y": 6,
           "p": 0.5527
         },
         {
@@ -438,7 +438,7 @@
       "vertices": [
         {
           "x": -1,
-          "y": 0,
+          "y": 6,
           "p": 0.5527,
           "binding": {
             "targetName": "Quad_56",
@@ -484,11 +484,11 @@
       "sortMode": "ignore",
       "opacity": 1,
       "blendMode": "source-over",
-      "isGrid": false,
+      "isGrid": true,
       "gridLinesX": 5,
       "gridLinesY": 5,
       "lineWidth": 1,
-      "gridColor": "#ffffff",
+      "gridColor": "#4f4f4f",
       "filled": true,
       "checkerboard": false,
       "secondColor": "#000000",
@@ -563,11 +563,11 @@
       "sortMode": "ignore",
       "opacity": 1,
       "blendMode": "source-over",
-      "isGrid": false,
+      "isGrid": true,
       "gridLinesX": 5,
       "gridLinesY": 5,
       "lineWidth": 1,
-      "gridColor": "#ffffff",
+      "gridColor": "#4f4f4f",
       "filled": true,
       "checkerboard": false,
       "secondColor": "#000000",
@@ -842,8 +842,8 @@
           "p": 1
         },
         {
-          "x": -176,
-          "y": -54,
+          "x": -177,
+          "y": -29,
           "p": 0.61
         },
         {
@@ -922,7 +922,7 @@
         },
         {
           "x": 20,
-          "y": -43,
+          "y": -17,
           "p": 0.61
         },
         {
@@ -1018,16 +1018,16 @@
         "parentNodeId": "Quad_138",
         "relation": "on"
       },
-      "parallax": 0.8815725021459994,
-      "x": -162.2767229328283,
-      "y": 313.49395665653907,
-      "width": 149.64968142612284,
-      "height": 357.94585962734794,
+      "parallax": 0.9994326151941516,
+      "x": -330.7033901264742,
+      "y": 566.2942034937219,
+      "width": 203.8563072728057,
+      "height": 487.60224847684606,
       "baseWidth": 148,
-      "baseHeight": 354.00000000000006,
+      "baseHeight": 354,
       "spriteName": "miles2_ds-idle-down.json",
       "color": "#00ffff",
-      "scale": 1.0111464961224517,
+      "scale": 1.3774074815730115,
       "refScale": 0.924,
       "modelScale": 0.924,
       "depthSortMode": "parallax",
@@ -1064,15 +1064,84 @@
       },
       "colliderWidth": 88,
       "colliderHeight": 4
+    },
+    {
+      "name": "Quad_508",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -437.5913664068873,
+      "y": 566.2228718676287,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -475.36709164130076,
+          "y": 513.8782405260473,
+          "p": 1
+        },
+        {
+          "x": -357.36709164130076,
+          "y": 541.8782405260473,
+          "p": 1
+        },
+        {
+          "x": -379,
+          "y": 566,
+          "p": 1
+        },
+        {
+          "x": -598.3670916413009,
+          "y": 569.8782405260473,
+          "p": 1
+        }
+      ],
+      "spriteName": "miles2_ds-idle-left",
+      "flipX": true,
+      "flipY": true,
+      "textureMode": "stretch",
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "parallax",
+      "opacity": 0.7,
+      "blendMode": "multiply",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 2,
+      "brightness": 1,
+      "saturation": 0,
+      "contrast": 0.45,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
     }
   ],
   "folders": [],
   "camera": {
-    "x": 0,
-    "y": 0,
-    "zoom": 1
+    "x": -321.14118306294057,
+    "y": 401.60774852523224,
+    "zoom": 0.4953377405570392
   },
-  "autoCenter": true,
+  "autoCenter": false,
   "cameraSpeed": 5,
   "camDeadzoneX": 50,
   "camDeadzoneY": 30,

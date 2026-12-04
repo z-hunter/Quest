@@ -861,10 +861,10 @@ export class Scene {
   getDepthScaleFor(entity: Entity): number {
     if (entity.ignoreScaling) return 1;
 
-    const visualAnchor =
+    const surfaceAnchor =
       entity.type === 'Quad'
         ? (() => {
-            const vertices = (entity as QuadObject).getVisualVertices(false);
+            const vertices = (entity as QuadObject).vertices;
             return vertices.reduce(
               (sum, vertex) => ({
                 x: sum.x + vertex.x / vertices.length,
@@ -873,11 +873,7 @@ export class Scene {
               { x: 0, y: 0 }
             );
           })()
-        : toVisualPosition(
-            { x: entity.x, y: entity.y },
-            this.camera,
-            entity.parallax !== undefined ? entity.parallax : 1
-          );
+        : { x: entity.x, y: entity.y };
 
     const getScale = (controller: { min?: number; max?: number }, v: number) => {
       const min = Number.isFinite(controller.min) ? controller.min! : 0.5;
@@ -888,7 +884,17 @@ export class Scene {
     const controller = owner?.components?.find(
       (component: any) => component?.type === 'Depth scaling controller'
     ) as { min?: number; max?: number } | undefined;
-    const metrics = owner?.getSurfaceMetricsAt(visualAnchor.x, visualAnchor.y, true, false);
+    const surfaceBinding = (entity as any).__surfaceParallaxBinding as
+      | { quadName?: string; u?: number; v?: number }
+      | undefined;
+    const point =
+      owner &&
+      surfaceBinding?.quadName === owner.name &&
+      Number.isFinite(surfaceBinding.u) &&
+      Number.isFinite(surfaceBinding.v)
+        ? owner.getGridPointAt(surfaceBinding.u!, surfaceBinding.v!, false, false)
+        : surfaceAnchor;
+    const metrics = owner?.getSurfaceMetricsAt(point.x, point.y, false, false, false);
     if (controller && metrics) return getScale(controller, metrics.v);
 
     // Scene Depth Scaling is world-space fallback behavior. Unlike a Quad

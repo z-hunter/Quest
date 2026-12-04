@@ -243,6 +243,38 @@ function getQuadCompactness(p0: QuadPoint, p1: QuadPoint, p2: QuadPoint, p3: Qua
   return longestEdgeSquared > HOMOGRAPHY_EPSILON ? area / longestEdgeSquared : 0;
 }
 
+function projectPerspectiveQuad(
+  vertices: QuadVertex[],
+  camera: QuadPoint,
+  zoom: number,
+  globalP: number
+): { points: QuadPoint[]; parallaxes: number[] } | null {
+  if (vertices.length < 4 || !Number.isFinite(zoom) || zoom <= 0) return null;
+  const referenceParallaxes = vertices.map((vertex) => (vertex.p ?? 1) * globalP);
+  if (referenceParallaxes.some((p) => !Number.isFinite(p) || p <= 0)) return null;
+  const depths = referenceParallaxes.map((p) => 1 / p - 1);
+  const nearestDepth = Math.min(...depths);
+  // Limit perspective for the whole Quad before a corner reaches the projection pole.
+  const perspectiveZoom = nearestDepth < 0 ? Math.min(zoom, 0.9 / -nearestDepth) : zoom;
+  const parallaxes = depths.map((depth) => 1 / (1 + perspectiveZoom * depth));
+  const points = vertices.map((vertex, index) => {
+    const p0 = referenceParallaxes[index];
+    const p = parallaxes[index];
+    if (perspectiveZoom === 1) {
+      return {
+        x: vertex.x - camera.x * (p0 - globalP),
+        y: vertex.y - camera.y * (p0 - globalP),
+      };
+    }
+    return {
+      x: camera.x + (vertex.x / p0 - camera.x) * p + camera.x * (globalP - 1),
+      y: camera.y + (vertex.y / p0 - camera.y) * p + camera.y * (globalP - 1),
+    };
+  });
+  // Grid mapping handles a degenerate homography without replacing the corners.
+  return { points, parallaxes };
+}
+
 /**
  * Fade perspective relative to the authored surface as camera parallax
  * compresses it. This keeps the existing lateral-shift correction active
@@ -329,7 +361,8 @@ function getQuadSurfaceCoordinates(
   point: QuadPoint,
   amount: number,
   usePerspective: boolean,
-  authoredCompactness?: number
+  authoredCompactness?: number,
+  stabilityOverride?: number
 ): { u: number; v: number } | null {
   const transform = createQuadHomography(p0, p1, p2, p3);
   const map = (u: number, v: number) =>
@@ -344,7 +377,8 @@ function getQuadSurfaceCoordinates(
       amount,
       usePerspective,
       usePerspective,
-      authoredCompactness
+      authoredCompactness,
+      stabilityOverride
     );
 
   let best = { u: 0.5, v: 0.5, distance: Number.POSITIVE_INFINITY };
@@ -613,12 +647,15 @@ export function buildQuadTextureMesh(
   tileScaleY: number,
   perspectiveAmount: number = 1,
   maxError: number = DEFAULT_TEXTURE_MESH_ERROR,
-  authoredCompactness?: number
+  authoredCompactness?: number,
+  stabilityOverride?: number
 ): QuadTextureMeshCell[] {
   const repeatsX = mode === 'tile' ? 1 / clampTextureTileScale(tileScaleX) : 1;
   const repeatsY = mode === 'tile' ? 1 / clampTextureTileScale(tileScaleY) : 1;
   const homography = perspectiveAmount !== 0 ? createQuadHomography(p0, p1, p2, p3) : null;
-  const stability = homography ? getProjectiveStability(p0, p1, p2, p3, authoredCompactness) : 0;
+  const stability = homography
+    ? (stabilityOverride ?? getProjectiveStability(p0, p1, p2, p3, authoredCompactness))
+    : 0;
   const pointCache = new Map<number, Map<number, QuadPoint>>();
   const mapPoint: QuadTexturePointMapper = (u: number, v: number) => {
     let row = pointCache.get(u);
@@ -1077,6 +1114,7 @@ export class QuadObject extends Entity {
     const perspectiveAmount = this.perspective === false ? 0 : this.perspectiveAmount;
     const maxError = 0.75 / screenScale;
     const compactness = this.getAuthoredProjectiveCompactness();
+    const stability = this.getPerspectiveStabilityOverride(screenVerts);
     const meshKey = [
       screenScale,
       mode,
@@ -1085,6 +1123,7 @@ export class QuadObject extends Entity {
       perspectiveAmount,
       maxError,
       compactness,
+      stability,
       ...screenVerts.flatMap((point) => [point.x, point.y]),
     ].join('|');
     const frameId = options?.textureMeshFrameId;
@@ -1109,7 +1148,8 @@ export class QuadObject extends Entity {
         this.tileScaleY,
         perspectiveAmount,
         maxError,
-        compactness
+        compactness,
+        stability
       );
       if (frameId !== undefined) this.textureMeshCache = { frameId, key: meshKey, mesh };
       if (profile) {
@@ -1303,6 +1343,7 @@ export class QuadObject extends Entity {
         const basePerspective = this.perspective !== false;
         const amount = this.perspectiveAmount ?? 1.0;
         const usePerspective = basePerspective;
+        const stability = this.getPerspectiveStabilityOverride(screenVerts);
         const authoredCompactness = this.getAuthoredProjectiveCompactness();
         const gridTransform = createQuadHomography(v0, v1, v2, v3);
         const gridPoint = (u: number, v: number) =>
@@ -1317,7 +1358,8 @@ export class QuadObject extends Entity {
             amount,
             usePerspective,
             usePerspective,
-            authoredCompactness
+            authoredCompactness,
+            stability
           );
 
         const cols = (this.gridLinesX ?? 5) + 1;
@@ -1393,6 +1435,7 @@ export class QuadObject extends Entity {
       const basePerspective = this.perspective !== false;
       const amount = this.perspectiveAmount ?? 1.0;
       const usePerspective = basePerspective;
+      const stability = this.getPerspectiveStabilityOverride(screenVerts);
       const authoredCompactness = this.getAuthoredProjectiveCompactness();
       const preparationStarted = profile ? performance.now() : 0;
       if (profile) profile.gridHomographyCalls++;
@@ -1409,7 +1452,8 @@ export class QuadObject extends Entity {
           amount,
           usePerspective,
           usePerspective,
-          authoredCompactness
+          authoredCompactness,
+          stability
         );
 
       ctx.beginPath();
@@ -1477,6 +1521,7 @@ export class QuadObject extends Entity {
 
     const [p0, p1, p2, p3] = points;
     const perspective = this.perspective !== false;
+    const stability = this.getPerspectiveStabilityOverride(points, useEffectiveVertices);
     return projectQuadGridPoint(
       p0,
       p1,
@@ -1488,7 +1533,8 @@ export class QuadObject extends Entity {
       this.perspectiveAmount ?? 1,
       perspective,
       perspective,
-      this.getAuthoredProjectiveCompactness(useEffectiveVertices)
+      this.getAuthoredProjectiveCompactness(useEffectiveVertices),
+      stability
     );
   }
 
@@ -1529,6 +1575,16 @@ export class QuadObject extends Entity {
     const safeU = Number.isFinite(u) ? Math.max(0, Math.min(1, u)) : 0;
     const safeV = Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 0;
     const globalP = this.parallax !== undefined ? this.parallax : 1.0;
+    const projection = this.getPerspectiveProjection(vertices);
+    if (projection) {
+      const [p0, p1, p2, p3] = projection.parallaxes;
+      return (
+        (1 - safeU) * (1 - safeV) * p0 +
+        safeU * (1 - safeV) * p1 +
+        safeU * safeV * p2 +
+        (1 - safeU) * safeV * p3
+      );
+    }
     const p0 = (vertices[0].p ?? 1) * globalP;
     const p1 = (vertices[1].p ?? 1) * globalP;
     const p2 = (vertices[2].p ?? 1) * globalP;
@@ -1688,6 +1744,8 @@ export class QuadObject extends Entity {
     const globalP = this.parallax !== undefined ? this.parallax : 1.0;
     const vertices = useEffectiveVertices ? this.getEffectiveVertices() : this.vertices;
     if (this.box3dCameraProjected) return vertices.map(({ x, y }) => ({ x, y }));
+    const projection = this.getPerspectiveProjection(vertices);
+    if (projection) return projection.points;
     return vertices.map((vertex) => {
       const effectiveP = (vertex.p !== undefined ? vertex.p : 1.0) * globalP;
       return {
@@ -1695,6 +1753,35 @@ export class QuadObject extends Entity {
         y: vertex.y - camY * (effectiveP - globalP),
       };
     });
+  }
+
+  private getPerspectiveStabilityOverride(points: QuadPoint[], useEffectiveVertices = true) {
+    const [p0, p1, p2, p3] = points;
+    if (
+      !p3 ||
+      !this.getPerspectiveProjection(
+        useEffectiveVertices ? this.getEffectiveVertices() : this.vertices
+      )
+    )
+      return undefined;
+    const authored = this.getAuthoredProjectiveCompactness(useEffectiveVertices);
+    if (authored <= HOMOGRAPHY_EPSILON) return undefined;
+    const ratio = getQuadCompactness(p0, p1, p2, p3) / authored;
+    // Fade into legacy spacing only as the surface approaches collapse.
+    const t = Math.max(0, Math.min(1, (ratio - 0.08) / 0.17));
+    const blend = t * t * (3 - 2 * t);
+    const legacy = getProjectiveStability(p0, p1, p2, p3, authored);
+    return legacy + (1 - legacy) * blend;
+  }
+
+  private getPerspectiveProjection(vertices = this.getEffectiveVertices()) {
+    if (this.box3dCameraProjected) return null;
+    return projectPerspectiveQuad(
+      vertices,
+      { x: this.scene?.camera.x ?? 0, y: this.scene?.camera.y ?? 0 },
+      this.scene?.camera.zoom ?? 1,
+      this.parallax !== undefined ? this.parallax : 1
+    );
   }
 
   isVisualSurfaceUnstable(useEffectiveVertices: boolean = true): boolean {
@@ -1715,7 +1802,8 @@ export class QuadObject extends Entity {
     x: number,
     y: number,
     isVisual: boolean = false,
-    useEffectiveVertices: boolean = true
+    useEffectiveVertices: boolean = true,
+    perspectiveOverride?: boolean
   ): QuadSurfaceMetrics | null {
     const points = isVisual
       ? this.getVisualVertices(useEffectiveVertices)
@@ -1726,9 +1814,10 @@ export class QuadObject extends Entity {
     if (points.length < 4 || !Geometry.isPointInPolygon({ x, y }, points)) return null;
 
     const [p0, p1, p2, p3] = points;
-    const usePerspective = this.perspective !== false;
+    const usePerspective = perspectiveOverride ?? this.perspective !== false;
     const amount = this.perspectiveAmount ?? 1;
     const authoredCompactness = this.getAuthoredProjectiveCompactness(useEffectiveVertices);
+    const stability = this.getPerspectiveStabilityOverride(points, useEffectiveVertices);
     const coordinates = getQuadSurfaceCoordinates(
       p0,
       p1,
@@ -1737,17 +1826,19 @@ export class QuadObject extends Entity {
       { x, y },
       amount,
       usePerspective,
-      authoredCompactness
+      authoredCompactness,
+      stability
     );
     if (!coordinates) return null;
 
     const { u, v } = coordinates;
     const vertices = useEffectiveVertices ? this.getEffectiveVertices() : this.vertices;
     const globalP = this.parallax !== undefined ? this.parallax : 1.0;
-    const p0Value = (vertices[0].p ?? 1) * globalP;
-    const p1Value = (vertices[1].p ?? 1) * globalP;
-    const p2Value = (vertices[2].p ?? 1) * globalP;
-    const p3Value = (vertices[3].p ?? 1) * globalP;
+    const projection = this.getPerspectiveProjection(vertices);
+    const p0Value = projection?.parallaxes[0] ?? (vertices[0].p ?? 1) * globalP;
+    const p1Value = projection?.parallaxes[1] ?? (vertices[1].p ?? 1) * globalP;
+    const p2Value = projection?.parallaxes[2] ?? (vertices[2].p ?? 1) * globalP;
+    const p3Value = projection?.parallaxes[3] ?? (vertices[3].p ?? 1) * globalP;
     const parallax =
       (1 - u) * (1 - v) * p0Value + u * (1 - v) * p1Value + u * v * p2Value + (1 - u) * v * p3Value;
 
@@ -1763,7 +1854,8 @@ export class QuadObject extends Entity {
         amount,
         usePerspective,
         usePerspective,
-        authoredCompactness
+        authoredCompactness,
+        stability
       );
     const step = 0.0001;
     const uStep = u <= 1 - step ? step : -step;
