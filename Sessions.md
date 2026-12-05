@@ -5014,3 +5014,39 @@ The user authorized the bounded optimization. `cullFullyOccludedBox3DFragments` 
 ## User-Owned Worktree Changes
 
 At the start of this wrap-up, the current `main` checkout was clean. The session had earlier observed untracked `.agent/mcp_config.json`, `.agents/`, and `.mcp.json` during the optimization commit. They were intentionally not included in `cadac3c`; they are absent from the current `main` checkout/status and were not edited or removed during wrap-up.
+
+## Session Entry - 2026-12-05 02:00 Europe/Bucharest
+
+### Session Goals
+- Close out the current Quest work session with a durable handoff.
+- Record the recent command/state/script system changes and the committed result.
+
+### What Was Implemented
+- Added custom command actions for scene-state checks and mutations, including state event dispatch for editor state changes.
+- Migrated the test-room light flow to the scene Light state and use a script to synchronize the scene VisualMod.
+- Updated parser/gameplay documentation and focused tests.
+
+### Architecture and Runtime Decisions
+- Both gameplay and editor scene-state changes go through StateEventSystem, allowing registered state:<name> scripts to react consistently.
+- The light command changes scene state; the scene event script handles presentation synchronization.
+
+### Parser, Mechanics, Scene, and Inventory
+- Parser command DSL/executor, editor state controls, test-room commands/scene binding, and 	est_room_light_changed script were affected.
+- No inventory, subscene, or autotest harness contract was changed in the commit.
+
+### Tests and Validation
+- Focused Vitest suites and TypeScript typecheck had passed before this wrap-up/commit step.
+- Commit hook successfully ran Prettier and ESLint on staged changes.
+- git diff HEAD^ HEAD --check passed.
+- NotebookLM CLI list/auth check succeeded; sync dry-run reports 7 changed sources and 19 unchanged.
+
+### Commits
+- 42facc8a14847c5ab8e56c7a91df9e1bc48adac1 — eat: support scene state commands and editor events.
+
+### Remaining Work and Risks
+- NotebookLM upload synchronization has not yet been executed for the 7 changed sources.
+- The working tree has user-owned changes in public/scenes/cor.json and untracked cor2 scene/text files; they were intentionally left untouched.
+- Existing unrelated scene changes also remain outside the command/state/script commit.
+
+### User-Owned Worktree Changes
+- Preserved the current modifications in public/scenes/cor.json, public/scenes/cor2.json, and public/text/scenes/cor2.json without staging or editing them.
