@@ -5050,3 +5050,69 @@ At the start of this wrap-up, the current `main` checkout was clean. The session
 
 ### User-Owned Worktree Changes
 - Preserved the current modifications in public/scenes/cor.json, public/scenes/cor2.json, and public/text/scenes/cor2.json without staging or editing them.
+## Session Entry - 2026-12-05 02:03 Europe/Bucharest
+
+### Session Goals
+- Investigate and repair the `corridor3d` scene whose Box3D objects and composite folder appeared corrupted.
+- Identify how camera-dependent data could be persisted incorrectly and protect future scene saves.
+
+### What Was Implemented
+- Repaired `public/scenes/corridor3d.json` in the preceding work by restoring the Box3D depth values and correcting the saved default camera to the values matching the persisted face projections.
+- Updated `src/scene/Scene.ts` so `Scene.toJSON()` omits `x`, `y`, and `vertices` for valid Quad faces whose spatial parent is a Box3D. These are derived projections, not authored face data; color, fill/grid, and other visual properties remain serialized.
+- Existing loader calls `Box3DObject.syncFaces()` after loading the scene camera and entities, rebuilding face geometry from the Box3D and current camera.
+- Left the composite folder center/pivot untouched because it is editor group-axis state and does not drive runtime rendering; changing it would affect subsequent group transforms without fixing visibility.
+
+### Architecture and Runtime Decisions
+- Box3D parent geometry is the authored source of truth. Face Quad screen positions and vertices depend on camera projection and must be regenerated after load.
+- `Scene.toJSON()` is shared by scene persistence, undo snapshots, and authored-scene snapshots; omitting derived face geometry is compatible with the existing load-time resynchronization path.
+- The observed black screen was consistent with deep Box3D geometry being projected using a mismatched default camera, leaving faces beyond the near plane.
+
+### Parser, Mechanics, Scene, and Inventory
+- Scene serialization and Box3D face reconstruction are affected. No parser, inventory, subscene, or game design behavior changed.
+
+### Tests and Validation
+- `npm run typecheck` passed after the serialization change.
+- `git diff --check` passed.
+- A browser save/reload visual check was not run.
+
+### Commits
+- No commit was created during this work. Latest repository commit at wrap-up: `ccdb596` (`upd`).
+
+### Remaining Work and Risks
+- Consider a focused serialization regression test asserting managed Box3D face projections are omitted and regenerated on load; tests were not added or run in this work.
+- External consumers that expect saved Box3D face `x`, `y`, or `vertices` fields may need to derive them after loading, as the engine already does.
+
+### User-Owned Worktree Changes
+- The worktree was clean at wrap-up; no uncommitted changes were found.
+
+## Session Entry - 2026-12-05 02:07 Europe/Bucharest
+
+### Session goals
+
+- Use the `err` scene to compare the perspective grid on `Quad_681` to the top face of `Box3D_577`, then make the accepted Quad projection the engine default.
+- In `cor`, keep object scale, the collision footprint, and actor movement consistent with surface depth and Zoom. Miles and `Static_589` were reproduction objects for shared engine behavior.
+
+### Projection and surface depth
+
+- Ordinary Quad corners now use per-vertex depth with camera position and Zoom. At the reference camera and unit Zoom, each authored corner supplies an effective `P`; reconstruct planar position and relative depth as `X = C0 + (Q0 - C0) / P` and `d = 1/P - 1`. Reproject with `P' = 1/(1 + r*d)` and `Q' = C + (X - C)*P'`, with the renderer's global parallax translation applied in its normal coordinate space.
+- Build the Grid from a homography on those projected corners. At extreme Zoom the perspective contribution is capped before the projection pole, keeping corner positions continuous. As a face flattens, grid, texture and surface-coordinate lookup blend toward legacy spacing on the same projected contour. The temporary per-Quad experiment and `#QUAD-PROJECTION` switch were removed after acceptance. Box3D managed faces retain the Box3D projection path.
+- Offline `err` experiment compared 560 interior points across 28 camera poses. Zoom-aware corners with full homography achieved about 3.47 px RMS versus 4.80 px for bilinear interpolation of inferred 3D corners. The approximate authored overlay leaves residual error; an exact planar Box3D control agreed with homography to numerical precision.
+- `Scene.getDepthScaleFor` evaluates the local position between the authored surface edges. If an Entity is bound to the owning Quad, the stored surface coordinates select the authored point. This avoids changing depth scale when panning and avoids treating the projective grid coordinate itself as a linear scale factor.
+
+### Movement, rendering and collision
+
+- On controller surfaces, keyboard movement normalizes the visual direction and route movement uses the same step budget toward its target. This removes the large vertical gain from applying the projective derivative on a tapered floor. The budget combines the controller's depth scale with the bound surface's Zoom multiplier so apparent movement remains proportional to sprite size. Actors on surfaces without a Depth scaling controller retain their existing movement path.
+- Ordinary surface-bound Entity sprites, including Static objects and Actors, use a render multiplier from the projected cross-section of their owning `3d-parallax` Quad at their stored depth, relative to unit Zoom. Keep the sprite's bottom-center anchor fixed. Both collider dimensions use that same multiplier and are shared by editor display and collision checks. Serialization keeps the base collider dimensions.
+- The editor draws the collider outline at up to one canvas pixel and a separate four-pixel anchor marker for sprite-less Entities. The previous anchor marker was a filled rectangle in scene units and could obscure `Static_589` under magnification.
+
+### Validation and commits
+
+- `c6249f5` adopted perspective projection, authored surface scaling and the calibration scene changes. Its full run passed 1043 of 1044 tests. The unrelated car-key pickup failure in `test-room-key.test.ts` also reproduced on `8f3c473` and is tracked as `OI000144`.
+- Related repository history includes `0886f25` for Retro Grid width, `c932f02` for normalizing actor steps on controller surfaces, `9e54e7c` for object and collider Zoom behavior, and `88f7644` for the shared movement and sprite Zoom factor.
+- The latest movement checks passed 53 focused tests and `npm run typecheck`. The `cor` Debug API probes verified equal directional steps on `Quad_138` and a constant step-to-sprite ratio at fixed local depth across Zoom 1, 2, 4 and 8. Separate regression checks covered Actor and ordinary Entity collider proportions, outline thickness and the anchor marker.
+- GDD and focused Quad, snapping, and navigation tests record the updated behavior. No parser, inventory, or subscene contract was changed by these fixes.
+
+### Handoff
+
+- The probes exercised fixed positions and render geometry. Continuous traversal with camera follow and the exact screenshots at the `cor` intersection were not replayed end-to-end.
+- At wrap-up start, `main` was at `ccdb596` and the only working-tree change was an existing `Sessions.md` entry for the separate Box3D persistence investigation. That entry was preserved. No new commit was requested for this wrap-up.

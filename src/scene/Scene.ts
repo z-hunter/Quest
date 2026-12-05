@@ -99,6 +99,7 @@ export interface SceneData {
   camDeadzoneX?: number;
   camDeadzoneY?: number;
   box3dPerspective?: number;
+  opticalZoom?: boolean;
   box3dOcclusionMode?: Box3DOcclusionMode;
   camMinX?: number;
   camMaxX?: number;
@@ -137,6 +138,7 @@ export class Scene {
   camDeadzoneX: number = 50;
   camDeadzoneY: number = 30;
   box3dPerspective: number = 1;
+  opticalZoom = false;
   box3dOcclusionMode: Box3DOcclusionMode = 'exact';
   editorCameraSuspended: boolean = false;
   editorCameraAnchorPlayerPos: { x: number; y: number } | null = null;
@@ -1625,6 +1627,7 @@ export class Scene {
       camDeadzoneX: this.camDeadzoneX,
       camDeadzoneY: this.camDeadzoneY,
       box3dPerspective: this.box3dPerspective,
+      ...(this.opticalZoom ? { opticalZoom: true } : {}),
       box3dOcclusionMode: this.box3dOcclusionMode,
       camMinX: this.camMinX,
       camMaxX: this.camMaxX,

@@ -1,0 +1,579 @@
+{
+  "schema": {
+    "fields": [
+      {
+        "name": "owner",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "org_id",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "visibility",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "managed",
+        "field_type": "boolean",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "name",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "section",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "group",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "version",
+        "field_type": "long",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "etag",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "created_at",
+        "field_type": "date",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "date_precision": "millis",
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "updated_at",
+        "field_type": "date",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "date_precision": "millis",
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "deleted_at",
+        "field_type": "date",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "date_precision": "millis",
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "id",
+        "field_type": "text",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        },
+        "fields": [
+          {
+            "name": "keyword",
+            "field_type": "keyword",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "ignore_above": 256,
+              "multi_value": true,
+              "boost": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "name": "cloned_from",
+        "field_type": "text",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        },
+        "fields": [
+          {
+            "name": "keyword",
+            "field_type": "keyword",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "ignore_above": 256,
+              "multi_value": true,
+              "boost": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "name": "panels",
+        "field_type": "object",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        },
+        "fields": [
+          {
+            "name": "id",
+            "field_type": "text",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "multi_value": true,
+              "boost": 1.0
+            },
+            "fields": [
+              {
+                "name": "keyword",
+                "field_type": "keyword",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "ignore_above": 256,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              }
+            ]
+          },
+          {
+            "name": "type",
+            "field_type": "text",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "multi_value": true,
+              "boost": 1.0
+            },
+            "fields": [
+              {
+                "name": "keyword",
+                "field_type": "keyword",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "ignore_above": 256,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              }
+            ]
+          },
+          {
+            "name": "title",
+            "field_type": "text",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "multi_value": true,
+              "boost": 1.0
+            },
+            "fields": [
+              {
+                "name": "keyword",
+                "field_type": "keyword",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "ignore_above": 256,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              }
+            ]
+          },
+          {
+            "name": "layout",
+            "field_type": "object",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "multi_value": true,
+              "boost": 1.0
+            },
+            "fields": [
+              {
+                "name": "x",
+                "field_type": "long",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              },
+              {
+                "name": "y",
+                "field_type": "long",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              },
+              {
+                "name": "w",
+                "field_type": "long",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              },
+              {
+                "name": "h",
+                "field_type": "long",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              }
+            ]
+          },
+          {
+            "name": "query",
+            "field_type": "text",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "multi_value": true,
+              "boost": 1.0
+            },
+            "fields": [
+              {
+                "name": "keyword",
+                "field_type": "keyword",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "ignore_above": 256,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              }
+            ]
+          },
+          {
+            "name": "viz",
+            "field_type": "object",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "multi_value": true,
+              "boost": 1.0
+            }
+          },
+          {
+            "name": "drilldown",
+            "field_type": "text",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "multi_value": true,
+              "boost": 1.0
+            },
+            "fields": [
+              {
+                "name": "keyword",
+                "field_type": "keyword",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "ignore_above": 256,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              }
+            ]
+          },
+          {
+            "name": "builtin",
+            "field_type": "text",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "multi_value": true,
+              "boost": 1.0
+            },
+            "fields": [
+              {
+                "name": "keyword",
+                "field_type": "keyword",
+                "options": {
+                  "analyzed": true,
+                  "stored": true,
+                  "indexed": true,
+                  "doc_values": true,
+                  "term_positions": true,
+                  "ignore_above": 256,
+                  "multi_value": true,
+                  "boost": 1.0
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "name": "filters_default",
+        "field_type": "object",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "time_default",
+        "field_type": "text",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        },
+        "fields": [
+          {
+            "name": "keyword",
+            "field_type": "keyword",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "ignore_above": 256,
+              "multi_value": true,
+              "boost": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "name": "kind",
+        "field_type": "text",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        },
+        "fields": [
+          {
+            "name": "keyword",
+            "field_type": "keyword",
+            "options": {
+              "analyzed": true,
+              "stored": true,
+              "indexed": true,
+              "doc_values": true,
+              "term_positions": true,
+              "ignore_above": 256,
+              "multi_value": true,
+              "boost": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "name": "seed_revision",
+        "field_type": "long",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      }
+    ],
+    "version": 19,
+    "updated_at": "2026-12-05T00:12:37.134334800Z"
+  },
+  "dynamic": "dynamic"
+}

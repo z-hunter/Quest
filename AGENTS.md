@@ -19,6 +19,7 @@ At the start of a new session, before resuming nontrivial work, or before archit
 ## Xerj Usage
 
 - For code in this project, use `xerj_search` with a plain-string query first; it returns definition-first code passages from the local project index. Keep results focused and verify relevant files in the checkout before editing.
+- If Xerj search fails because it cannot connect to `http://127.0.0.1:9200`, run `codex-doctor -Fast` from the Quest project, then retry the search. For this project, doctor checks Xerj and starts the local server with the existing data directory when it is unavailable.
 - Use `xerj_code_search` for reference coding against its named peer-project corpus, not as a substitute for searching this project's local index. Use it when an unfamiliar implementation pattern would benefit from examples in other repositories; heed its licence warnings.
 - Keep queries and returned passages narrow to limit context use. Refresh the project index after substantial code or documentation changes when current search results matter; `autoindex` is incremental.
 - Do not use Xerj's memory tools for durable agent memory. `agent_memory` remains the project's memory system.

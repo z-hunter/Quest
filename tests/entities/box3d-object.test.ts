@@ -6,6 +6,7 @@ import {
   createBox3DSurfaceAnchor,
   getBox3DAttachedEntityFaces,
   getBox3DFrontAxisSegment,
+  getBox3DProjectionFocal,
   getVisibleBox3DFaces,
   intersectBox3DFaceAtScreen,
   projectBox3DPoint,
@@ -16,6 +17,11 @@ import { expandPolygonForCoverage, QuadObject } from '../../src/entities/QuadObj
 import { Scene } from '../../src/scene/Scene';
 
 describe('Box3DObject', () => {
+  it('keeps the focal length fixed when optical zoom is enabled', () => {
+    expect(getBox3DProjectionFocal({ zoom: 2 }, true)).toBe(getBox3DProjectionFocal({ zoom: 1 }));
+    expect(getBox3DProjectionFocal({ zoom: 2 })).toBe(getBox3DProjectionFocal({ zoom: 1 }) / 2);
+  });
+
   it('skips a fully covered fragment only behind a guaranteed opaque face', () => {
     const game: any = { editor: null };
     const hiddenQuad = new QuadObject(game, 'hidden');

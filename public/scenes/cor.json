@@ -40,7 +40,7 @@
           "p": 0.55
         },
         {
-          "x": -35,
+          "x": -36,
           "y": 24,
           "p": 0.5
         },
@@ -101,8 +101,8 @@
       "components": [
         {
           "type": "Depth scaling controller",
-          "min": 0.06,
-          "max": 1.5
+          "min": 0.045,
+          "max": 1.64
         },
         {
           "type": "3d-parallax"
@@ -134,7 +134,7 @@
         },
         {
           "x": -21,
-          "y": 45,
+          "y": 44,
           "p": 0.5
         },
         {
@@ -198,7 +198,7 @@
       "vertices": [
         {
           "x": -21,
-          "y": 45,
+          "y": 44,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_138",
@@ -1018,16 +1018,16 @@
         "parentNodeId": "Quad_138",
         "relation": "on"
       },
-      "parallax": 0.9996830143304283,
-      "x": -389.63098166710694,
-      "y": 552.7290841433714,
-      "width": 195.2508131769827,
-      "height": 468.3380991745193,
+      "parallax": 0.9989328649750391,
+      "x": -386.00828257277027,
+      "y": 524.9524409922244,
+      "width": 201.14036632730813,
+      "height": 482.4650678796918,
       "baseWidth": 148,
       "baseHeight": 355,
-      "spriteName": "miles2_ds-idle-left.json",
+      "spriteName": "miles2_ds-idle-up.json",
       "color": "#00ffff",
-      "scale": 1.319262251195829,
+      "scale": 1.3590565292385683,
       "refScale": 0.924,
       "modelScale": 0.924,
       "depthSortMode": "parallax",
@@ -1040,12 +1040,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": true,
+      "flipX": false,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "right",
+      "direction": "up",
       "animSets": {
         "idle": {
           "id": "idle",
@@ -1329,16 +1329,16 @@
         "parentNodeId": "Quad_138",
         "relation": "in"
       },
-      "parallax": 0.9275536678985837,
-      "x": -62.928675741709085,
-      "y": 179.88771954266284,
-      "width": 4.57071482407143,
-      "height": 4.57071482407143,
+      "parallax": 0.8536112196496696,
+      "x": -79.67595247543657,
+      "y": 145.88213001486292,
+      "width": 3.326008942149206,
+      "height": 3.326008942149206,
       "baseWidth": 30.000000000000014,
       "baseHeight": 30.000000000000014,
       "spriteName": null,
       "color": "#AAAAAA",
-      "scale": 0.15235716080238093,
+      "scale": 0.11086696473830682,
       "refScale": 1,
       "modelScale": 1,
       "depthSortMode": "y",
@@ -1368,6 +1368,7 @@
   "camDeadzoneX": 50,
   "camDeadzoneY": 30,
   "box3dPerspective": 1,
+  "opticalZoom": true,
   "box3dOcclusionMode": "exact",
   "soundEnv": {
     "audioMaxDistance": 10000,

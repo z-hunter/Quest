@@ -1,0 +1,88 @@
+{
+  "schema": {
+    "fields": [
+      {
+        "name": "rule_id",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "level",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "fired_at",
+        "field_type": "date",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "date_precision": "millis",
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "doc_id",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "p",
+        "field_type": "double",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      },
+      {
+        "name": "tier",
+        "field_type": "keyword",
+        "options": {
+          "analyzed": true,
+          "stored": true,
+          "indexed": true,
+          "doc_values": true,
+          "term_positions": true,
+          "multi_value": true,
+          "boost": 1.0
+        }
+      }
+    ],
+    "version": 6,
+    "updated_at": "2026-12-05T00:12:34.884332100Z"
+  },
+  "dynamic": "dynamic"
+}

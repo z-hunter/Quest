@@ -246,21 +246,21 @@ function getQuadCompactness(p0: QuadPoint, p1: QuadPoint, p2: QuadPoint, p3: Qua
 function projectPerspectiveQuad(
   vertices: QuadVertex[],
   camera: QuadPoint,
-  zoom: number,
+  strength: number,
   globalP: number
 ): { points: QuadPoint[]; parallaxes: number[] } | null {
-  if (vertices.length < 4 || !Number.isFinite(zoom) || zoom <= 0) return null;
+  if (vertices.length < 4 || !Number.isFinite(strength) || strength < 0) return null;
   const referenceParallaxes = vertices.map((vertex) => (vertex.p ?? 1) * globalP);
   if (referenceParallaxes.some((p) => !Number.isFinite(p) || p <= 0)) return null;
   const depths = referenceParallaxes.map((p) => 1 / p - 1);
   const nearestDepth = Math.min(...depths);
   // Limit perspective for the whole Quad before a corner reaches the projection pole.
-  const perspectiveZoom = nearestDepth < 0 ? Math.min(zoom, 0.9 / -nearestDepth) : zoom;
-  const parallaxes = depths.map((depth) => 1 / (1 + perspectiveZoom * depth));
+  const perspectiveStrength = nearestDepth < 0 ? Math.min(strength, 0.9 / -nearestDepth) : strength;
+  const parallaxes = depths.map((depth) => 1 / (1 + perspectiveStrength * depth));
   const points = vertices.map((vertex, index) => {
     const p0 = referenceParallaxes[index];
     const p = parallaxes[index];
-    if (perspectiveZoom === 1) {
+    if (perspectiveStrength === 1) {
       return {
         x: vertex.x - camera.x * (p0 - globalP),
         y: vertex.y - camera.y * (p0 - globalP),
@@ -1776,7 +1776,14 @@ export class QuadObject extends Entity {
 
   getSurfaceZoomScale(v: number): number {
     const camera = this.scene?.camera;
-    if (!camera || camera.zoom === 1 || this.box3dCameraProjected) return 1;
+    if (
+      !camera ||
+      camera.zoom <= 0 ||
+      camera.zoom === 1 ||
+      this.scene?.opticalZoom ||
+      this.box3dCameraProjected
+    )
+      return 1;
 
     const vertices = this.getEffectiveVertices();
     const spanAt = (zoom: number) => {
@@ -1823,10 +1830,20 @@ export class QuadObject extends Entity {
 
   private getPerspectiveProjection(vertices = this.getEffectiveVertices()) {
     if (this.box3dCameraProjected) return null;
+    const scene = this.scene;
+    const opticalStrength = scene?.box3dPerspective;
+    const projectionStrength = scene?.opticalZoom
+      ? typeof opticalStrength === 'number' &&
+        Number.isFinite(opticalStrength) &&
+        opticalStrength >= 0
+        ? opticalStrength
+        : 1
+      : (scene?.camera.zoom ?? 1);
+    if (!scene?.opticalZoom && projectionStrength <= 0) return null;
     return projectPerspectiveQuad(
       vertices,
-      { x: this.scene?.camera.x ?? 0, y: this.scene?.camera.y ?? 0 },
-      this.scene?.camera.zoom ?? 1,
+      { x: scene?.camera.x ?? 0, y: scene?.camera.y ?? 0 },
+      projectionStrength,
       this.parallax !== undefined ? this.parallax : 1
     );
   }

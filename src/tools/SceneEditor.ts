@@ -1580,7 +1580,7 @@ export class SceneEditor {
       Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
         ? scene.box3dPerspective
         : 1;
-    const focal = getBox3DProjectionFocal(camera);
+    const focal = getBox3DProjectionFocal(camera, scene.opticalZoom);
     const toScreen = (point: { x: number; y: number; z: number }) => {
       const projected = projectBox3DPoint(point, camera, perspective, focal);
       return {
@@ -1658,7 +1658,7 @@ export class SceneEditor {
         Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
           ? scene.box3dPerspective
           : 1;
-      const focal = getBox3DProjectionFocal(camera);
+      const focal = getBox3DProjectionFocal(camera, scene.opticalZoom);
       const toScreen = (point: Box3DPoint) => {
         const projected = projectBox3DPoint(point, camera, perspective, focal);
         return {
@@ -1699,7 +1699,7 @@ export class SceneEditor {
       Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
         ? scene.box3dPerspective
         : 1;
-    const focal = getBox3DProjectionFocal(camera);
+    const focal = getBox3DProjectionFocal(camera, scene.opticalZoom);
     const toScreen = (point: Box3DPoint) => {
       const projected = projectBox3DPoint(point, camera, perspective, focal);
       return {

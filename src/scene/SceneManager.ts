@@ -1069,6 +1069,7 @@ export class SceneManager {
   private instantiateScene(sceneId: string, data: any, pathValue?: string): Scene {
     assertSceneData(data);
     const newScene = new Scene(this.game, sceneId, data.name || 'Untitled');
+    newScene.opticalZoom = data.opticalZoom === true;
 
     if (pathValue) {
       newScene.filename = pathValue.replace('.json', '');

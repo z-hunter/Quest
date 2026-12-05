@@ -37,6 +37,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
       // uiCanvasRef -> 2D (UI/Input)
       const game = new Game(canvasRef.current, uiCanvasRef.current, editorOverlayCanvasRef.current);
       gameRef.current = game;
+      // Fast Refresh can recreate the engine while the editor store stays mounted.
+      if (useEditorStore.getState().enabled) game.editor.toggle();
 
       // Start Game Loop
       game.start();

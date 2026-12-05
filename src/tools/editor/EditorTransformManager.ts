@@ -1604,8 +1604,8 @@ export class EditorTransformManager {
       if (e.deltaY < 0) {
         // Zoom In
         scene.camera.zoom *= 1.1;
-        // Clamp max zoom? Optional but good practice.
-        if (scene.camera.zoom > 10) scene.camera.zoom = 10;
+        const maxZoom = scene.opticalZoom ? 100 : 10;
+        if (scene.camera.zoom > maxZoom) scene.camera.zoom = maxZoom;
         useEditorStore.getState().incrementObjectVersion();
       } else if (e.deltaY > 0) {
         // Zoom Out

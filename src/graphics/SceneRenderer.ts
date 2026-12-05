@@ -806,6 +806,7 @@ export class SceneRenderer {
       camera.y,
       camera.zoom,
       scene.box3dPerspective,
+      scene.opticalZoom,
       scene.box3dOcclusionMode,
       surfaceTopology,
       ...fragments.map((fragment) => {

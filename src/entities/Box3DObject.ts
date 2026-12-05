@@ -170,7 +170,7 @@ export class Box3DObject extends SceneObject {
         ? scene.box3dPerspective
         : 1;
     const camera = scene.camera || { x: 0, y: 0 };
-    const focal = getBox3DProjectionFocal(camera);
+    const focal = getBox3DProjectionFocal(camera, scene.opticalZoom);
     for (const quad of faces) {
       const indices = BOX3D_FACE_VERTICES[quad.box3dFaceIndex!];
       const uvIndices = BOX3D_FACE_UV_VERTICES[quad.box3dFaceIndex!];
@@ -346,7 +346,7 @@ export function sampleBox3DFaceAtGrid(
     Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
       ? scene.box3dPerspective
       : 1;
-  const focal = getBox3DProjectionFocal(camera);
+  const focal = getBox3DProjectionFocal(camera, scene.opticalZoom);
   const projected = quad.getGridPointAt(u, v, true);
   const origin =
     perspective === 0
@@ -451,7 +451,7 @@ export function isBox3DFaceInFrontOfPoint(scene: any, face: Box3DFace, point: Bo
     Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
       ? scene.box3dPerspective
       : 1;
-  const focal = getBox3DProjectionFocal(camera);
+  const focal = getBox3DProjectionFocal(camera, scene.opticalZoom);
   const viewpoint =
     perspective === 0
       ? orthographicRayOrigin(camera.x, camera.y, face.vertices)
@@ -614,7 +614,7 @@ export function getVisibleBox3DFaces(scene: any, candidates?: any[]): Box3DFace[
     Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
       ? scene.box3dPerspective
       : 1;
-  const focal = getBox3DProjectionFocal(camera);
+  const focal = getBox3DProjectionFocal(camera, scene.opticalZoom);
   const faces = source.flatMap((value: any) => {
     if (
       !(value instanceof QuadObject) ||
@@ -745,7 +745,7 @@ export function buildBox3DRenderFragments(scene: any, faces: Box3DFace[]): Box3D
     Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
       ? scene.box3dPerspective
       : 1;
-  const focal = getBox3DProjectionFocal(camera);
+  const focal = getBox3DProjectionFocal(camera, scene.opticalZoom);
   faces = faces.flatMap((face) => {
     const vertices = normalizeFaceVertices(face.vertices);
     if (!vertices) return [];
@@ -1015,7 +1015,7 @@ export function raycastBox3DFace(
     Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
       ? scene.box3dPerspective
       : 1;
-  const focal = getBox3DProjectionFocal(scene.camera);
+  const focal = getBox3DProjectionFocal(scene.camera, scene.opticalZoom);
   const layers = new Map<number, Box3DFace[]>();
   for (const face of getVisibleBox3DFaces(scene, candidates)) {
     const layer = face.quad.layer || 0;
@@ -1077,7 +1077,7 @@ export function intersectBox3DFaceAtScreen(
     Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
       ? scene.box3dPerspective
       : 1;
-  const focal = getBox3DProjectionFocal(scene.camera);
+  const focal = getBox3DProjectionFocal(scene.camera, scene.opticalZoom);
   const origin =
     perspective === 0
       ? orthographicRayOrigin(projectedX, projectedY, vertices)
@@ -1192,8 +1192,8 @@ function normalizeFaceVertices(vertices: Box3DPoint[]): Box3DPoint[] | null {
 function signedDistance(plane: Plane, point: Box3DPoint): number {
   return dot(plane.normal, point) + plane.d;
 }
-export function getBox3DProjectionFocal(camera: { zoom?: number }): number {
-  return getGameDesignWidth() / Math.max(Number(camera.zoom) || 1, EPSILON);
+export function getBox3DProjectionFocal(camera: { zoom?: number }, opticalZoom = false): number {
+  return getGameDesignWidth() / (opticalZoom ? 1 : Math.max(Number(camera.zoom) || 1, EPSILON));
 }
 function cameraPoint(
   camera: { x: number; y: number },

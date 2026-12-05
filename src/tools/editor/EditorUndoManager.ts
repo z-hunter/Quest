@@ -85,6 +85,7 @@ export class EditorUndoManager {
       camDeadzoneX: data.camDeadzoneX ?? 50,
       camDeadzoneY: data.camDeadzoneY ?? 30,
       box3dPerspective: data.box3dPerspective ?? 1,
+      opticalZoom: data.opticalZoom === true,
       box3dOcclusionMode: data.box3dOcclusionMode ?? 'exact',
       camMinX: data.camMinX,
       camMaxX: data.camMaxX,

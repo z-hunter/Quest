@@ -1,0 +1,39 @@
+{
+  "segments": [
+    {
+      "id": "04b62f36-193e-4437-81e1-2bc58a927867",
+      "doc_count": 4,
+      "size_bytes": 2417,
+      "min_seq_no": 3,
+      "max_seq_no": 16,
+      "created_at_ms": 1796429557308,
+      "has_tombstones": false,
+      "seg_path": "04b62f36-193e-4437-81e1-2bc58a927867.seg",
+      "sidx_path": "04b62f36-193e-4437-81e1-2bc58a927867.sidx"
+    },
+    {
+      "id": "69db9d09-4e6f-4b52-9249-790c4974d151",
+      "doc_count": 1,
+      "size_bytes": 1138,
+      "min_seq_no": 9,
+      "max_seq_no": 9,
+      "created_at_ms": 1796429557308,
+      "has_tombstones": false,
+      "seg_path": "69db9d09-4e6f-4b52-9249-790c4974d151.seg",
+      "sidx_path": "69db9d09-4e6f-4b52-9249-790c4974d151.sidx"
+    },
+    {
+      "id": "c009534a-356e-4a49-8898-56f6552b7927",
+      "doc_count": 2,
+      "size_bytes": 1470,
+      "min_seq_no": 6,
+      "max_seq_no": 10,
+      "created_at_ms": 1796429582436,
+      "has_tombstones": false,
+      "seg_path": "c009534a-356e-4a49-8898-56f6552b7927.seg",
+      "sidx_path": "c009534a-356e-4a49-8898-56f6552b7927.sidx"
+    }
+  ],
+  "generation": 3,
+  "max_seq_no": 16
+}

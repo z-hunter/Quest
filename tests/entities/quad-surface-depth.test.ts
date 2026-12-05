@@ -8,6 +8,8 @@ import { Actor } from '../../src/entities/Actor';
 import { SceneEditor } from '../../src/tools/SceneEditor';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 import { Theme } from '../../src/utils/Theme';
+import { getGameDesignWidth } from '../../src/core/Resolution';
+import { projectBox3DPoint } from '../../src/entities/Box3DObject';
 
 describe('Quad surface depth', () => {
   it.each(['Actor', 'Entity'] as const)(
@@ -136,6 +138,98 @@ describe('Quad surface depth', () => {
     ).toBe(true);
   });
 
+  it('uses unit camera zoom for optical Quad projection and bound surface scale', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'optical-floor');
+    quad.vertices = [
+      { x: 20, y: 0, p: 0.5 },
+      { x: 60, y: 0, p: 0.5 },
+      { x: 60, y: 40, p: 1 },
+      { x: 20, y: 40, p: 1 },
+    ];
+    fixture.scene.camera.x = 10;
+    fixture.scene.camera.y = 5;
+    fixture.scene.camera.zoom = 2;
+    fixture.scene.addEntity(quad);
+
+    fixture.scene.camera.zoom = 1;
+    const unitZoomPoints = quad.getVisualVertices();
+    const unitZoomParallax = quad.getParallaxAtGrid(0.5, 0.5);
+    fixture.scene.camera.zoom = 2;
+    fixture.scene.opticalZoom = true;
+
+    expect(quad.getVisualVertices()).toEqual(unitZoomPoints);
+    expect(quad.getSurfaceZoomScale(0.5)).toBe(1);
+    expect(quad.getParallaxAtGrid(0.5, 0.5)).toBeCloseTo(unitZoomParallax, 6);
+    const center = quad.getGridPointAt(0.5, 0.5, true);
+    expect(quad.getSurfaceMetricsAt(center.x, center.y, true)?.u).toBeCloseTo(0.5, 5);
+    expect(quad.getSurfaceMetricsAt(center.x, center.y, true)?.v).toBeCloseTo(0.5, 5);
+
+    const source = new QuadObject(fixture.game, 'optical-bound-quad');
+    source.parallax = 0.75;
+    source.vertices[3].binding = {
+      targetName: quad.name,
+      type: 'grid',
+      gridU: 0.5,
+      gridV: 0.5,
+    };
+    fixture.scene.addEntity(source);
+    const boundPoint = quad.getGridPointAt(0.5, 0.5, true, false);
+    const boundParallax = quad.getParallaxAtGrid(0.5, 0.5, false);
+    source.update(0);
+    expect(source.vertices[3].x).toBeCloseTo(
+      boundPoint.x + fixture.scene.camera.x * (boundParallax - (quad.parallax ?? 1)),
+      6
+    );
+    expect(source.vertices[3].y).toBeCloseTo(
+      boundPoint.y + fixture.scene.camera.y * (boundParallax - (quad.parallax ?? 1)),
+      6
+    );
+    expect(source.vertices[3].p).toBeCloseTo(boundParallax / source.parallax, 6);
+    expect(source.vertices[3].binding).toBeUndefined();
+  });
+
+  it.each([0, 0.5, 1, 2])(
+    'matches Box3D projection at optical strength %s independently of camera zoom',
+    (strength) => {
+      const fixture = createSceneFixture();
+      const camera = { x: 27, y: -14 };
+      const worldPoints = [
+        { x: 35, y: 12, z: 30 },
+        { x: 105, y: 18, z: 90 },
+        { x: 110, y: 90, z: 170 },
+        { x: 25, y: 85, z: 220 },
+      ];
+      const quad = new QuadObject(fixture.game, 'optical-box3d-equivalence');
+      quad.vertices = worldPoints.map(({ x, y, z }) => {
+        const p = 1 / (1 + z / getGameDesignWidth());
+        return { x: x * p, y: y * p, p };
+      });
+      fixture.scene.camera.x = camera.x;
+      fixture.scene.camera.y = camera.y;
+      fixture.scene.camera.zoom = 2.5;
+      fixture.scene.opticalZoom = true;
+      fixture.scene.box3dPerspective = strength;
+      fixture.scene.addEntity(quad);
+
+      const expected = worldPoints.map((point) =>
+        projectBox3DPoint(point, camera, strength, getGameDesignWidth())
+      );
+      const projected = quad.getVisualVertices();
+      projected.forEach((point, index) => {
+        expect(point.x).toBeCloseTo(expected[index].x, 6);
+        expect(point.y).toBeCloseTo(expected[index].y, 6);
+      });
+
+      fixture.scene.camera.zoom = 1;
+      expect(quad.getVisualVertices()).toEqual(projected);
+      if (strength === 1) {
+        fixture.scene.opticalZoom = false;
+        expect(quad.getVisualVertices()).toEqual(projected);
+      }
+    }
+  );
+
   it('keeps projected corners continuous through the old near-plane cutoff', () => {
     const fixture = createSceneFixture();
     const quad = new QuadObject(fixture.game, 'experimental-floor');
@@ -152,6 +246,27 @@ describe('Quad surface depth', () => {
     fixture.scene.camera.zoom = pole + 0.001;
     expect(quad.getVisualVertices()).toEqual(before);
     expect(before[2].y).toBeGreaterThan(40);
+  });
+
+  it('keeps optical projection finite across the near-pole strength limit', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'optical-near-pole');
+    quad.vertices = [
+      { x: 10, y: 0, p: 1.65 },
+      { x: 30, y: 0, p: 1.65 },
+      { x: 30, y: 20, p: 1.65 },
+      { x: 10, y: 20, p: 1.65 },
+    ];
+    fixture.scene.opticalZoom = true;
+    fixture.scene.addEntity(quad);
+    const pole = 1 / (1 - 1 / 1.65);
+    fixture.scene.box3dPerspective = pole - 0.001;
+    const before = quad.getVisualVertices();
+    fixture.scene.box3dPerspective = pole + 0.001;
+    const after = quad.getVisualVertices();
+
+    expect(after).toEqual(before);
+    expect(after.every((point) => Number.isFinite(point.x) && Number.isFinite(point.y))).toBe(true);
   });
 
   it('uses the full homography for the experimental Quad grid and surface metrics', () => {

@@ -132,6 +132,15 @@ export const SceneProperties: React.FC = () => {
             </div>
           </div>
 
+          <label className="e-label">
+            <input
+              type="checkbox"
+              checked={scene.opticalZoom === true}
+              onChange={(e) => handleChange('opticalZoom', e.target.checked)}
+            />{' '}
+            Optical Zoom (experimental)
+          </label>
+
           <div className="e-row" style={{ marginTop: '5px' }}>
             <label className="e-label" style={{ display: 'flex', alignItems: 'center' }}>
               <input
@@ -192,6 +201,11 @@ export const SceneProperties: React.FC = () => {
               3D Perspective
               <input
                 aria-label="3D Perspective"
+                title={
+                  scene.opticalZoom
+                    ? 'Perspective strength for Quad and Box3D'
+                    : 'Perspective strength for Box3D'
+                }
                 type="number"
                 min="0"
                 step="0.1"
