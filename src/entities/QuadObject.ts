@@ -1420,69 +1420,62 @@ export class QuadObject extends Entity {
       ctx.closePath();
       ctx.stroke();
 
-      // The projective fallback is deliberately clipped by the actual Quad
-      // boundary. This is also the containment strategy used by textured
-      // Quads, and guarantees malformed editor geometry cannot emit rays.
-      ctx.save();
-      clipToQuad(ctx, screenVerts);
+      if (this.gridLinesX > 0 || this.gridLinesY > 0) {
+        // The projective fallback is deliberately clipped to the Quad so malformed geometry cannot emit rays.
+        ctx.save();
+        clipToQuad(ctx, screenVerts);
 
-      // Draw Internal Lines
-      const v0 = screenVerts[0]; // TL
-      const v1 = screenVerts[1]; // TR
-      const v2 = screenVerts[2]; // BR
-      const v3 = screenVerts[3]; // BL
+        const v0 = screenVerts[0]; // TL
+        const v1 = screenVerts[1]; // TR
+        const v2 = screenVerts[2]; // BR
+        const v3 = screenVerts[3]; // BL
 
-      const basePerspective = this.perspective !== false;
-      const amount = this.perspectiveAmount ?? 1.0;
-      const usePerspective = basePerspective;
-      const stability = this.getPerspectiveStabilityOverride(screenVerts);
-      const authoredCompactness = this.getAuthoredProjectiveCompactness();
-      const preparationStarted = profile ? performance.now() : 0;
-      if (profile) profile.gridHomographyCalls++;
-      const gridTransform = createQuadHomography(v0, v1, v2, v3);
-      const gridPoint = (u: number, v: number) =>
-        projectQuadGridPoint(
-          v0,
-          v1,
-          v2,
-          v3,
-          gridTransform,
-          u,
-          v,
-          amount,
-          usePerspective,
-          usePerspective,
-          authoredCompactness,
-          stability
-        );
+        const usePerspective = this.perspective !== false;
+        const amount = this.perspectiveAmount ?? 1.0;
+        const stability = this.getPerspectiveStabilityOverride(screenVerts);
+        const authoredCompactness = this.getAuthoredProjectiveCompactness();
+        const preparationStarted = profile ? performance.now() : 0;
+        if (profile) profile.gridHomographyCalls++;
+        const gridTransform = createQuadHomography(v0, v1, v2, v3);
+        const gridPoint = (u: number, v: number) =>
+          projectQuadGridPoint(
+            v0,
+            v1,
+            v2,
+            v3,
+            gridTransform,
+            u,
+            v,
+            amount,
+            usePerspective,
+            usePerspective,
+            authoredCompactness,
+            stability
+          );
 
-      ctx.beginPath();
+        ctx.beginPath();
+        for (let i = 1; i <= this.gridLinesY; i++) {
+          const rawT = i / (this.gridLinesY + 1);
+          const left = gridPoint(0, rawT);
+          const right = gridPoint(1, rawT);
+          ctx.moveTo(left.x, left.y);
+          ctx.lineTo(right.x, right.y);
+        }
+        for (let i = 1; i <= this.gridLinesX; i++) {
+          const rawT = i / (this.gridLinesX + 1);
+          const top = gridPoint(rawT, 0);
+          const bottom = gridPoint(rawT, 1);
+          ctx.moveTo(top.x, top.y);
+          ctx.lineTo(bottom.x, bottom.y);
+        }
 
-      // Horizontal Cuts (Down the shape using Y count)
-      for (let i = 1; i <= this.gridLinesY; i++) {
-        const rawT = i / (this.gridLinesY + 1);
-        const left = gridPoint(0, rawT);
-        const right = gridPoint(1, rawT);
-        ctx.moveTo(left.x, left.y);
-        ctx.lineTo(right.x, right.y);
+        if (profile) {
+          profile.gridPreparationMs += performance.now() - preparationStarted;
+          profile.gridLineSegments += this.gridLinesX + this.gridLinesY;
+        }
+        ctx.stroke();
+        ctx.restore();
       }
-
-      // Vertical Cuts (Across the shape using X count)
-      for (let i = 1; i <= this.gridLinesX; i++) {
-        const rawT = i / (this.gridLinesX + 1);
-        const top = gridPoint(rawT, 0);
-        const bottom = gridPoint(rawT, 1);
-        ctx.moveTo(top.x, top.y);
-        ctx.lineTo(bottom.x, bottom.y);
-      }
-
-      if (profile) {
-        profile.gridPreparationMs += performance.now() - preparationStarted;
-        profile.gridLineSegments += this.gridLinesX + this.gridLinesY;
-      }
-
-      ctx.stroke();
-      ctx.restore();
     }
 
     ctx.restore(); // Restore context state
