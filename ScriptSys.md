@@ -176,3 +176,29 @@ Use `firstEnter` for one-time setup such as choosing a random hiding place. Use 
 
 - **Hot Reload**: Edits to scripts in `src/scripts/` are applied immediately without reloading the page.
 - **Granular Undo**: Use `api.saveCheckpoint()` before making changes to allow users to `Undo` script actions step-by-step in the Editor.
+
+## Chapter 5: Terrain Rendering Demo
+
+The procedural terrain demo lives in `src/scripts/demos/terrain_demo.ts`. It creates a heightmap, projects it into 2D, and draws each terrain cell as a filled `QuadObject` with an outlined edge. The scripts register separately, but share the heightmap and terrain settings in module memory.
+
+Run these commands in the in-game developer console:
+
+| Command | Behavior |
+| :-- | :-- |
+| `#RUN terrain_demo` | Generate a random terrain with the default resolution of 24 vertices per side. |
+| `#RUN terrain_demo 32` | Generate terrain with the requested number of vertices per side. The current range is 4–64. |
+| `#RUN terrain_rotate 15` | Rotate the existing terrain by 15 degrees around its vertical axis. The angle is optional and defaults to 15 degrees. |
+| `#RUN terrain_light` | Choose a random light position above the terrain and shade each Quad according to its surface normal. |
+| `#RUN terrain_breathe` | Start a background animation that expands and contracts the existing heightmap. |
+| `#HALT terrain_breathe` | Stop the background animation. |
+| `#RUN terrain_clear` | Remove the generated Quads, stop the breathing animation, and discard the in-memory terrain state. |
+
+Resolution is measured in **vertices**, not cells: `N` vertices per side create `(N - 1)²` Quads. For example, the default 24 × 24 heightmap produces 529 Quads; the current maximum of 64 × 64 produces 3,969. A request above 64 is clamped to 64. The state is runtime-only: it is lost on page reload, and rotation, lighting, or breathing require terrain generated in the same scene.
+
+The breathing script scales the saved heightmap by ±30% over an eight-second cycle and redraws about eight times per second. It uses the engine's scene-bound timer, so it pauses with an inactive scene; `#HALT terrain_breathe` clears its timer. Applying a random light stores the light position in the same terrain state, so later rotations and breathing redraws keep the lighting.
+
+### Rendering performance notes
+
+This example deliberately creates one scene object per terrain cell. The renderer sorts and visits each Quad, and Canvas2D performs its fill and outline as separate per-object drawing work. Cost therefore grows with the number of cells; a 100 × 100 grid of cells means 10,000 Quads and can reduce the frame rate sharply. In one local browser profile, 529 demo Quads took about 124 ms per render; browser, machine, and scene content affect the measurement.
+
+For performance experiments, compare the default terrain with larger vertex counts and watch render time separately from update time. The zero-internal-grid path skips projective homography and clipping work, but still draws each Quad's outer contour. This optimization reduces per-Quad setup; it does not batch the fills or strokes. Large terrains are best rendered as a batched mesh or a single raster surface rather than thousands of independent Quads.
