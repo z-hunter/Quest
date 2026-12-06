@@ -17,7 +17,12 @@ export const SectionScriptEvents: React.FC<{ stateOnly?: boolean }> = ({ stateOn
     usePropertiesContext();
   const o = obj as any;
   const stateIds = ComponentSystem.getStateComponents(o).map((state) => state.id);
-  const addOptions = buildScriptEventAddOptions(stateIds, stateOnly);
+  const canAddActorMove = ['Actor', 'Entity', 'Static', 'Quad'].includes(
+    String(selectedObjectType)
+  );
+  const addOptions = buildScriptEventAddOptions(stateIds, stateOnly).filter(
+    (option) => option.value !== 'onactormove' || canAddActorMove
+  );
   const interactionKeys = Object.keys(o.interactions || {}).filter((key) =>
     stateOnly ? parseStateEventKey(key).isState : true
   );

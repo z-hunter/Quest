@@ -172,6 +172,10 @@ Preloading, opening a scene in the editor, NPC visits, and save restoration do n
 
 Use `firstEnter` for one-time setup such as choosing a random hiding place. Use the existing State `scene-load` events for effects that must be synchronized on every activation.
 
+### 3.5 On Actor Move object event
+
+Add **On Actor Move** in an object's **Script Events** section and enter a registered script ID. The event fires for each visible object with that binding when any Actor in the active scene begins moving. It fires once per continuous movement, not once per frame. The script context's `entity` is the object holding the event; `args.actor`, `args.previousPosition`, and `args.position` identify the moving Actor and its first moved position. Hidden, disabled, or fully transparent objects do not receive the event.
+
 ## Chapter 4: Debugging & Undo
 
 - **Hot Reload**: Edits to scripts in `src/scripts/` are applied immediately without reloading the page.

@@ -10,6 +10,7 @@ The first iteration is intentionally narrow:
 - parser core contracts;
 - direct `Game` semantic API behavior;
 - scene runtime behavior around spatial hierarchy and subscenes;
+- object script events dispatched when Actors begin moving;
 - one thin parser + game integration layer.
 
 This setup is meant to protect the most fragile gameplay contracts without introducing heavy browser or UI end-to-end coverage.
@@ -69,6 +70,7 @@ tests/
     preprocessor.test.ts
     resolution.test.ts
   scene/
+    actor-move-events.test.ts
     spatial-index.test.ts
     subscene-activation.test.ts
     subscene-cleanup.test.ts

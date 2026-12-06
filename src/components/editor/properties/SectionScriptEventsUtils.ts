@@ -32,6 +32,7 @@ export const formatInteractionLabel = (key: string): string => {
     return stateEvent.isValueSpecific ? `STATE ${stateEvent.stateId}=${stateEvent.value}` : 'STATE';
   }
   const normalized = String(key || '').trim();
+  if (normalized.toLowerCase() === 'onactormove') return 'ON ACTOR MOVE';
   return normalized.toUpperCase();
 };
 
@@ -47,6 +48,7 @@ export const buildScriptEventAddOptions = (
     { value: 'use', label: 'Use' },
     { value: 'talk', label: 'Talk' },
     { value: 'pickup', label: 'Pickup' },
+    { value: 'onactormove', label: 'On Actor Move' },
   ];
 
   if (stateIds.length > 0) {

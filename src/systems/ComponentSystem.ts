@@ -214,7 +214,9 @@ export class ComponentSystem {
   static hasClickInteractionKeys(entity: SceneObject | null | undefined): boolean {
     const interactions = (entity as any)?.interactions;
     if (!interactions || typeof interactions !== 'object') return false;
-    return Object.keys(interactions).some((key) => !this.isStateInteractionKey(key));
+    return Object.keys(interactions).some(
+      (key) => !this.isStateInteractionKey(key) && key.trim().toLowerCase() !== 'onactormove'
+    );
   }
 
   static normalizeStateComponent(component: any): StateComponent | null {

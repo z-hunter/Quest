@@ -35,6 +35,7 @@ import type { AnyComponent, SubsceneComponent } from '../systems/ComponentSystem
 import type { ParserSceneTurnContext } from '../mechanics/parserTypes';
 import type { SceneSoundEnv } from '../systems/SoundManager';
 import { SceneLog } from './SceneLog';
+import { ScriptEventSystem } from '../systems/ScriptEventSystem';
 
 interface PickupAnimation {
   entity: Entity;
@@ -196,6 +197,7 @@ export class Scene {
   private _walkboxEntitiesCache: Entity[] | null = null;
   private _physicalExitsCache: Triggerbox[] | null = null;
   private surfaceRelationsInitialized = false;
+  private actorsMoving = new Set<Actor>();
 
   getWalkboxEntities(): Entity[] {
     if (!this._walkboxEntitiesCache) {
@@ -1504,15 +1506,27 @@ export class Scene {
     }
     this.updateSurfaceParallax();
 
+    const actorsMovingThisUpdate = new Set<Actor>();
     this.entities.forEach((entity) => {
       if (entity.disabled) return;
       if (entity instanceof Box3DObject) return;
       if (entity instanceof Actor) {
+        const previousPosition = { x: entity.x, y: entity.y };
         entity.update(deltaTime, (x: number, y: number) => this.isWalkable(x, y, entity));
+        if (entity.x !== previousPosition.x || entity.y !== previousPosition.y) {
+          actorsMovingThisUpdate.add(entity);
+          if (!this.actorsMoving.has(entity)) {
+            ScriptEventSystem.dispatchOnActorMove(this.game, this, entity, previousPosition, {
+              x: entity.x,
+              y: entity.y,
+            });
+          }
+        }
       } else {
         entity.update(deltaTime);
       }
     });
+    this.actorsMoving = actorsMovingThisUpdate;
     this.syncActorSurfaceRelations();
     this.updateSurfaceParallax();
 
