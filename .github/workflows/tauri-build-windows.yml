@@ -53,16 +53,18 @@ jobs:
           Compress-Archive -Path "$stage/*" -DestinationPath "Scanline-windows-x64.zip" -Force
 
       - name: Publish GitHub Pre-release
-        uses: softprops/action-gh-release@v2
+        shell: pwsh
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tag_name: v0.1.0-pre
-          name: 'Scanline v0.1.0 (Pre-release)'
-          body: 'Scanline Desktop Pre-release for Windows (includes Scanline.exe, public/, and src/scripts/).'
-          draft: false
-          prerelease: true
-          files: Scanline-windows-x64.zip
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if (gh release view v0.1.0-pre 2>$null) {
+            gh release upload v0.1.0-pre Scanline-windows-x64.zip --clobber
+          } else {
+            gh release create v0.1.0-pre Scanline-windows-x64.zip `
+              --prerelease `
+              --title "Scanline v0.1.0 (Pre-release)" `
+              --notes "Scanline Desktop Pre-release for Windows (includes Scanline.exe, public/, and src/scripts/)."
+          }
 
       - name: Upload Windows artifacts
         uses: actions/upload-artifact@v4
