@@ -1737,6 +1737,20 @@ export class QuadObject extends Entity {
     const globalP = this.parallax !== undefined ? this.parallax : 1.0;
     const vertices = useEffectiveVertices ? this.getEffectiveVertices() : this.vertices;
     if (this.box3dCameraProjected) return vertices.map(({ x, y }) => ({ x, y }));
+
+    if (this.getPerspectiveProjectionStrength(scene) === 1) {
+      const points: QuadPoint[] = [];
+      for (const vertex of vertices) {
+        const effectiveP = (vertex.p !== undefined ? vertex.p : 1.0) * globalP;
+        if (!(effectiveP > 0 && effectiveP <= 1)) break;
+        points.push({
+          x: vertex.x - camX * (effectiveP - globalP),
+          y: vertex.y - camY * (effectiveP - globalP),
+        });
+      }
+      if (points.length === vertices.length) return points;
+    }
+
     const projection = this.getPerspectiveProjection(vertices);
     if (projection) return projection.points;
     return vertices.map((vertex) => {
@@ -1824,14 +1838,7 @@ export class QuadObject extends Entity {
   private getPerspectiveProjection(vertices = this.getEffectiveVertices()) {
     if (this.box3dCameraProjected) return null;
     const scene = this.scene;
-    const opticalStrength = scene?.box3dPerspective;
-    const projectionStrength = scene?.opticalZoom
-      ? typeof opticalStrength === 'number' &&
-        Number.isFinite(opticalStrength) &&
-        opticalStrength >= 0
-        ? opticalStrength
-        : 1
-      : (scene?.camera.zoom ?? 1);
+    const projectionStrength = this.getPerspectiveProjectionStrength(scene);
     if (!scene?.opticalZoom && projectionStrength <= 0) return null;
     return projectPerspectiveQuad(
       vertices,
@@ -1839,6 +1846,17 @@ export class QuadObject extends Entity {
       projectionStrength,
       this.parallax !== undefined ? this.parallax : 1
     );
+  }
+
+  private getPerspectiveProjectionStrength(scene = this.scene): number {
+    const opticalStrength = scene?.box3dPerspective;
+    return scene?.opticalZoom
+      ? typeof opticalStrength === 'number' &&
+        Number.isFinite(opticalStrength) &&
+        opticalStrength >= 0
+        ? opticalStrength
+        : 1
+      : (scene?.camera.zoom ?? 1);
   }
 
   isVisualSurfaceUnstable(useEffectiveVertices: boolean = true): boolean {

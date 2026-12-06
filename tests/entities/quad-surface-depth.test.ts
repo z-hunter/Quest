@@ -189,6 +189,51 @@ describe('Quad surface depth', () => {
     expect(source.vertices[3].binding).toBeUndefined();
   });
 
+  it('matches the ordinary offset at unit strength and retains projection above effective P one', () => {
+    const fixture = createSceneFixture();
+    const camera = { x: 27, y: -14 };
+    const width = getGameDesignWidth();
+    const worldPoints = [
+      { x: 35, y: 12, z: 30 },
+      { x: 105, y: 18, z: 90 },
+      { x: 110, y: 90, z: 170 },
+      { x: 25, y: 85, z: 220 },
+    ];
+    const quad = new QuadObject(fixture.game, 'unit-strength-quad');
+    quad.vertices = worldPoints.map(({ x, y, z }) => {
+      const p = 1 / (1 + z / width);
+      return { x: x * p, y: y * p, p };
+    });
+    fixture.scene.camera.x = camera.x;
+    fixture.scene.camera.y = camera.y;
+    fixture.scene.camera.zoom = 2.5;
+    fixture.scene.opticalZoom = true;
+    fixture.scene.box3dPerspective = 1;
+    fixture.scene.addEntity(quad);
+
+    const projected = quad.getVisualVertices();
+    const expected = worldPoints.map((point) => projectBox3DPoint(point, camera, 1, width));
+    projected.forEach((point, index) => {
+      expect(point.x).toBeCloseTo(expected[index].x, 6);
+      expect(point.y).toBeCloseTo(expected[index].y, 6);
+    });
+
+    worldPoints[0] = { ...worldPoints[0], z: -width * 0.95 };
+    quad.vertices = worldPoints.map(({ x, y, z }) => {
+      const p = 1 / (1 + z / width);
+      return { x: x * p, y: y * p, p };
+    });
+    expect(quad.vertices[0].p).toBeGreaterThan(1);
+    const beyondUnitP = quad.getVisualVertices();
+    const perspectiveExpected = worldPoints.map((point) =>
+      projectBox3DPoint(point, camera, 0.9 / 0.95, width)
+    );
+    beyondUnitP.forEach((point, index) => {
+      expect(point.x).toBeCloseTo(perspectiveExpected[index].x, 6);
+      expect(point.y).toBeCloseTo(perspectiveExpected[index].y, 6);
+    });
+  });
+
   it.each([0, 0.5, 1, 2])(
     'matches Box3D projection at optical strength %s independently of camera zoom',
     (strength) => {

@@ -61,6 +61,15 @@ export interface Box3DRenderProfile {
 
 const MAX_RETAINED_BITMAP_COMMANDS_PER_LAYER = 8;
 const MAX_RETAINED_BITMAP_VARIANTS_PER_LAYER = 4;
+const MIN_RETAINED_FLAT_QUADS = 32;
+const MAX_RETAINED_FLAT_QUAD_BITMAPS = 4;
+
+type RetainedFlatQuadBitmap = {
+  scene: Scene;
+  quads: QuadObject[];
+  key: string;
+  canvas: HTMLCanvasElement;
+};
 
 type Box3DBitmapCacheEntry = {
   key: string;
@@ -79,6 +88,7 @@ export class SceneRenderer {
     number,
     { key: string; sources: Map<string, HTMLCanvasElement> }
   >();
+  private retainedFlatQuadBitmaps: RetainedFlatQuadBitmap[] = [];
   private box3dCanvasPool: HTMLCanvasElement[] = [];
   private box3dHits = 0;
   private box3dMisses = 0;
@@ -519,6 +529,23 @@ export class SceneRenderer {
       );
       for (let index = 0; index < flatEntities.length; ) {
         const entity = flatEntities[index];
+        if (this.canRetainFlatQuadBitmap(entity, scene)) {
+          const batch = [entity];
+          index++;
+          while (
+            index < flatEntities.length &&
+            this.canRetainFlatQuadBitmap(flatEntities[index], scene)
+          ) {
+            batch.push(flatEntities[index] as QuadObject);
+            index++;
+          }
+          if (batch.length >= MIN_RETAINED_FLAT_QUADS) {
+            this.renderRetainedFlatQuadBitmap(ctx, batch as QuadObject[], scene, halfW, halfH);
+          } else {
+            for (const quad of batch) this.renderEntity(ctx, quad, scene, halfW, halfH);
+          }
+          continue;
+        }
         const batchKey = this.getQuadBlurBatchKey(entity);
         if (!batchKey) {
           this.renderEntity(ctx, entity, scene, halfW, halfH);
@@ -922,6 +949,179 @@ export class SceneRenderer {
       return null;
     }
     return `${blur}:${opacity}`;
+  }
+
+  private canRetainFlatQuadBitmap(entity: Entity, scene: Scene): entity is QuadObject {
+    if (
+      !(entity instanceof QuadObject) ||
+      typeof document === 'undefined' ||
+      entity.disabled ||
+      entity.visible === false ||
+      entity.box3dHidden ||
+      entity.box3dWorldVertices ||
+      entity.box3dFaceIndex !== undefined ||
+      entity.box3dCameraProjected ||
+      entity.receive3DParallax ||
+      entity.filled !== true ||
+      entity.isGrid !== true ||
+      entity.gridLinesX !== 0 ||
+      entity.gridLinesY !== 0 ||
+      entity.checkerboard ||
+      entity.spriteName ||
+      entity.image ||
+      entity.animator ||
+      entity.opacity !== 1 ||
+      entity.blendMode !== 'source-over' ||
+      entity.blur !== 0 ||
+      entity.brightness !== 1 ||
+      entity.saturation !== 1 ||
+      entity.contrast !== 1 ||
+      entity.hueShift !== 0 ||
+      ![
+        entity.scale,
+        entity.modelScale,
+        entity.subsceneItemScale,
+        entity.parallax,
+        entity.lineWidth,
+      ].every(Number.isFinite) ||
+      entity.lineWidth <= 0 ||
+      !/^#[\da-f]{6}$/i.test(entity.color) ||
+      !/^#[\da-f]{6}$/i.test(entity.gridColor) ||
+      entity.vertices.length !== 4 ||
+      entity.vertices.some(
+        ({ x, y, p }) =>
+          !Number.isFinite(x) || !Number.isFinite(y) || (p !== undefined && !Number.isFinite(p))
+      ) ||
+      entity.components?.some((component) => component?.type === 'VisualMod') ||
+      scene.components?.some((component: any) => component?.type === 'VisualMod') ||
+      this.visualMods.has(entity)
+    ) {
+      return false;
+    }
+    return true;
+  }
+
+  private getRetainedFlatQuadBitmapKey(
+    ctx: CanvasRenderingContext2D,
+    scene: Scene,
+    quads: QuadObject[]
+  ): string | null {
+    const transform = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+    if (
+      !transform ||
+      ![scene.camera.x, scene.camera.y, scene.camera.zoom].every(Number.isFinite) ||
+      transform.a !== 1 ||
+      transform.b !== 0 ||
+      transform.c !== 0 ||
+      transform.d !== 1 ||
+      (transform.e ?? 0) !== 0 ||
+      (transform.f ?? 0) !== 0 ||
+      ctx.filter !== 'none' ||
+      ctx.shadowBlur !== 0 ||
+      ctx.shadowColor !== 'rgba(0, 0, 0, 0)' ||
+      ctx.shadowOffsetX !== 0 ||
+      ctx.shadowOffsetY !== 0
+    ) {
+      return null;
+    }
+    return JSON.stringify([
+      ctx.canvas.width,
+      ctx.canvas.height,
+      [transform.a, transform.b, transform.c, transform.d, transform.e ?? 0, transform.f ?? 0],
+      ctx.lineCap,
+      ctx.lineJoin,
+      ctx.miterLimit,
+      ctx.lineDashOffset,
+      typeof ctx.getLineDash === 'function' ? ctx.getLineDash() : [],
+      scene.camera.x,
+      scene.camera.y,
+      scene.camera.zoom,
+      scene.opticalZoom,
+      scene.box3dPerspective,
+      quads.map((quad) => [
+        quad.name,
+        quad.x,
+        quad.y,
+        quad.layer,
+        quad.sortMode,
+        quad.scale,
+        quad.modelScale,
+        quad.subsceneItemScale,
+        quad.parallax,
+        quad.color,
+        quad.gridColor,
+        quad.lineWidth,
+        quad.perspective,
+        quad.perspectiveAmount,
+        quad.filled,
+        quad.isGrid,
+        quad.gridLinesX,
+        quad.gridLinesY,
+        quad.checkerboard,
+        quad.visible,
+        quad.disabled,
+        quad.vertices.map(({ x, y, p }) => [x, y, p ?? 1]),
+      ]),
+    ]);
+  }
+
+  private renderRetainedFlatQuadBitmap(
+    ctx: CanvasRenderingContext2D,
+    quads: QuadObject[],
+    scene: Scene,
+    halfW: number,
+    halfH: number
+  ): void {
+    const key = this.getRetainedFlatQuadBitmapKey(ctx, scene, quads);
+    if (key === null) {
+      for (const quad of quads) this.renderEntity(ctx, quad, scene, halfW, halfH);
+      return;
+    }
+
+    let cached = this.retainedFlatQuadBitmaps.find(
+      (entry) =>
+        entry.scene === scene &&
+        entry.quads.length === quads.length &&
+        entry.quads.every((quad, index) => quad === quads[index])
+    );
+    if (!cached) {
+      cached = { scene, quads: [...quads], key: '', canvas: document.createElement('canvas') };
+      this.retainedFlatQuadBitmaps.push(cached);
+      if (this.retainedFlatQuadBitmaps.length > MAX_RETAINED_FLAT_QUAD_BITMAPS)
+        this.retainedFlatQuadBitmaps.shift();
+    }
+
+    if (
+      cached.key !== key ||
+      cached.canvas.width !== ctx.canvas.width ||
+      cached.canvas.height !== ctx.canvas.height
+    ) {
+      cached.canvas.width = ctx.canvas.width;
+      cached.canvas.height = ctx.canvas.height;
+      const bitmapCtx = cached.canvas.getContext('2d');
+      if (!bitmapCtx) {
+        for (const quad of quads) this.renderEntity(ctx, quad, scene, halfW, halfH);
+        return;
+      }
+      bitmapCtx.setTransform(1, 0, 0, 1, 0, 0);
+      bitmapCtx.clearRect(0, 0, cached.canvas.width, cached.canvas.height);
+      bitmapCtx.lineCap = ctx.lineCap;
+      bitmapCtx.lineJoin = ctx.lineJoin;
+      bitmapCtx.miterLimit = ctx.miterLimit;
+      bitmapCtx.lineDashOffset = ctx.lineDashOffset;
+      bitmapCtx.setLineDash(typeof ctx.getLineDash === 'function' ? ctx.getLineDash() : []);
+      // shortcut: SceneManager renders scenes to unclipped canvases; track clip state if clipped callers are added.
+      for (const quad of quads) this.renderEntity(bitmapCtx, quad, scene, halfW, halfH);
+      cached.key = key;
+    }
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.filter = 'none';
+    ctx.drawImage(cached.canvas, 0, 0);
+    ctx.restore();
   }
 
   private renderEntity(

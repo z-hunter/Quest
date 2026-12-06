@@ -41,6 +41,7 @@ let terrain: {
   heightScale: number;
   offsetX: number;
   offsetY: number;
+  quads: QuadObject[];
   light?: LightSource;
 } | null = null;
 
@@ -173,23 +174,39 @@ function drawTerrain(
   offsetX: number,
   offsetY: number
 ) {
-  clearTerrain(scene);
-  for (const [index, face] of generateFaces(heights, yaw).entries()) {
-    const quad = new QuadObject(game, `${CONFIG.prefix}${index}`);
-    quad.vertices = face.vertices.map(({ x, y, p }) => ({ x: x + offsetX, y: y + offsetY, p }));
-    quad.parallax = 1;
-    quad.perspective = false;
-    quad.perspectiveAmount = 0;
-    quad.filled = true;
-    quad.color = litColor(face, terrain?.scene === scene ? terrain.light : undefined);
-    quad.isGrid = true;
-    quad.gridLinesX = 0;
-    quad.gridLinesY = 0;
-    quad.gridColor = CONFIG.lineColor;
-    quad.lineWidth = 1;
-    quad.layer = CONFIG.layer;
-    quad.sortMode = 'ignore';
-    scene.addEntity(quad);
+  if (!terrain || terrain.scene !== scene) return;
+
+  const faces = generateFaces(heights, yaw);
+  if (terrain.quads.length !== faces.length) {
+    clearTerrain(scene);
+    terrain.quads = faces.map((_, index) => {
+      const quad = new QuadObject(game, `${CONFIG.prefix}${index}`);
+      quad.parallax = 1;
+      quad.perspective = false;
+      quad.perspectiveAmount = 0;
+      quad.filled = true;
+      quad.isGrid = true;
+      quad.gridLinesX = 0;
+      quad.gridLinesY = 0;
+      quad.gridColor = CONFIG.lineColor;
+      quad.lineWidth = 1;
+      quad.layer = CONFIG.layer;
+      quad.sortMode = 'ignore';
+      scene.addEntity(quad);
+      return quad;
+    });
+  }
+
+  for (const [index, face] of faces.entries()) {
+    const quad = terrain.quads[index];
+    for (let vertexIndex = 0; vertexIndex < face.vertices.length; vertexIndex++) {
+      const source = face.vertices[vertexIndex];
+      const target = quad.vertices[vertexIndex];
+      target.x = source.x + offsetX;
+      target.y = source.y + offsetY;
+      target.p = source.p;
+    }
+    quad.color = litColor(face, terrain.light);
   }
 }
 
@@ -208,6 +225,7 @@ ScriptRegistry.register('terrain_demo', ({ game, api, args }) => {
     heightScale: 1,
     offsetX: scene.camera.x,
     offsetY: scene.camera.y,
+    quads: [],
   };
   drawTerrain(game, scene, terrain.heightmap, terrain.yaw, terrain.offsetX, terrain.offsetY);
   api.log(`Terrain generated: ${size * size} vertices, ${(size - 1) ** 2} quads.`);

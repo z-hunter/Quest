@@ -13,10 +13,18 @@ import { createSceneFixture } from '../fixtures/sceneFactory';
 function createMockContext(canvas = { width: 800, height: 600 }) {
   return {
     canvas,
-    filter: '',
+    filter: 'none',
     fillStyle: '',
     strokeStyle: '',
     lineWidth: 1,
+    lineCap: 'butt',
+    lineJoin: 'miter',
+    miterLimit: 10,
+    lineDashOffset: 0,
+    shadowBlur: 0,
+    shadowColor: 'rgba(0, 0, 0, 0)',
+    shadowOffsetX: 0,
+    shadowOffsetY: 0,
     globalAlpha: 1,
     globalCompositeOperation: 'source-over',
     save: vi.fn(),
@@ -29,6 +37,8 @@ function createMockContext(canvas = { width: 800, height: 600 }) {
     translate: vi.fn(),
     scale: vi.fn(),
     setTransform: vi.fn(),
+    setLineDash: vi.fn(),
+    getLineDash: vi.fn(() => []),
     transform: vi.fn(),
     clearRect: vi.fn(),
     drawImage: vi.fn(),
@@ -149,6 +159,106 @@ describe('SceneRenderer Quad depth sorting', () => {
       expect(layer.fill).toHaveBeenCalledTimes(2);
       expect(target.drawImage).toHaveBeenCalledTimes(1);
       expect(target.filter).toBe('blur(2px)');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('retains a bitmap for an unchanged run of 32 simple flat Quads', () => {
+    const fixture = createSceneFixture();
+    for (let index = 0; index < 32; index++) {
+      const quad = new QuadObject(fixture.game, `simple_${index}`);
+      quad.isGrid = true;
+      quad.gridLinesX = 0;
+      quad.gridLinesY = 0;
+      quad.sortMode = 'ignore';
+      fixture.scene.addEntity(quad);
+    }
+
+    const target = createMockContext();
+    const bitmapCanvas = { width: 0, height: 0 } as HTMLCanvasElement;
+    const bitmap = createMockContext(bitmapCanvas);
+    (bitmapCanvas as any).getContext = vi.fn(() => bitmap);
+    vi.stubGlobal('document', { createElement: vi.fn(() => bitmapCanvas) });
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      renderer.render(target, fixture.scene);
+
+      expect(bitmap.fill).toHaveBeenCalledTimes(32);
+      expect(bitmap.stroke).toHaveBeenCalledTimes(32);
+      expect(target.drawImage).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('invalidates a retained Quad bitmap when camera, vertex, or color changes', () => {
+    const fixture = createSceneFixture();
+    const quads = Array.from({ length: 32 }, (_, index) => {
+      const quad = new QuadObject(fixture.game, `simple_${index}`);
+      quad.isGrid = true;
+      quad.gridLinesX = 0;
+      quad.gridLinesY = 0;
+      quad.sortMode = 'ignore';
+      fixture.scene.addEntity(quad);
+      return quad;
+    });
+
+    const target = createMockContext();
+    const bitmapCanvas = { width: 0, height: 0 } as HTMLCanvasElement;
+    const bitmap = createMockContext(bitmapCanvas);
+    (bitmapCanvas as any).getContext = vi.fn(() => bitmap);
+    vi.stubGlobal('document', { createElement: vi.fn(() => bitmapCanvas) });
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      fixture.scene.camera.x++;
+      renderer.render(target, fixture.scene);
+      quads[0].vertices[0].x++;
+      renderer.render(target, fixture.scene);
+      quads[1].color = '#123456';
+      renderer.render(target, fixture.scene);
+
+      expect(bitmap.fill).toHaveBeenCalledTimes(32 * 4);
+      expect(target.drawImage).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('does not cache simple Quad runs interrupted by a non-Quad object', () => {
+    const fixture = createSceneFixture();
+    for (let index = 0; index < 16; index++) {
+      const quad = new QuadObject(fixture.game, `before_${index}`);
+      quad.isGrid = true;
+      quad.gridLinesX = 0;
+      quad.gridLinesY = 0;
+      quad.sortMode = 'ignore';
+      fixture.scene.addEntity(quad);
+    }
+    const separator = new Entity(fixture.game, 0, 0, 10, 10, 'separator');
+    separator.depthSortMode = 'manual';
+    fixture.scene.addEntity(separator);
+    for (let index = 0; index < 16; index++) {
+      const quad = new QuadObject(fixture.game, `after_${index}`);
+      quad.isGrid = true;
+      quad.gridLinesX = 0;
+      quad.gridLinesY = 0;
+      quad.sortMode = 'ignore';
+      fixture.scene.addEntity(quad);
+    }
+
+    const target = createMockContext();
+    const createElement = vi.fn();
+    vi.stubGlobal('document', { createElement });
+    try {
+      new SceneRenderer(fixture.game).render(target, fixture.scene);
+
+      expect(createElement).not.toHaveBeenCalled();
+      expect(target.fill).toHaveBeenCalledTimes(32);
+      expect(target.stroke).toHaveBeenCalledTimes(32);
+      expect(target.drawImage).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
     }
