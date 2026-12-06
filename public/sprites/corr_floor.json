@@ -1,0 +1,9 @@
+{
+  "id": "corr_floor",
+  "imageFile": "public/assets/corr_floor.png",
+  "x": 0,
+  "y": 0,
+  "width": 427,
+  "height": 567,
+  "frames": 1
+}
