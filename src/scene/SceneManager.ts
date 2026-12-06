@@ -1070,6 +1070,46 @@ export class SceneManager {
     assertSceneData(data);
     const newScene = new Scene(this.game, sceneId, data.name || 'Untitled');
     newScene.opticalZoom = data.opticalZoom === true;
+    newScene.autoZoom = data.autoZoom === true;
+    const minHeight =
+      typeof data.autoZoomMinHeight === 'number' &&
+      Number.isFinite(data.autoZoomMinHeight) &&
+      data.autoZoomMinHeight > 0
+        ? data.autoZoomMinHeight
+        : 32;
+    const maxHeight =
+      typeof data.autoZoomMaxHeight === 'number' &&
+      Number.isFinite(data.autoZoomMaxHeight) &&
+      data.autoZoomMaxHeight > 0
+        ? data.autoZoomMaxHeight
+        : 96;
+    const minZoom =
+      typeof data.autoZoomMin === 'number' &&
+      Number.isFinite(data.autoZoomMin) &&
+      data.autoZoomMin > 0
+        ? data.autoZoomMin
+        : 0.75;
+    const maxZoom =
+      typeof data.autoZoomMax === 'number' &&
+      Number.isFinite(data.autoZoomMax) &&
+      data.autoZoomMax > 0
+        ? data.autoZoomMax
+        : 1.5;
+    if (minHeight < maxHeight) {
+      newScene.autoZoomMinHeight = minHeight;
+      newScene.autoZoomMaxHeight = maxHeight;
+    }
+    if (minZoom < maxZoom) {
+      newScene.autoZoomMin = minZoom;
+      newScene.autoZoomMax = maxZoom;
+    }
+    if (
+      typeof data.autoZoomThreshold === 'number' &&
+      Number.isFinite(data.autoZoomThreshold) &&
+      data.autoZoomThreshold >= 0
+    ) {
+      newScene.autoZoomThreshold = data.autoZoomThreshold;
+    }
 
     if (pathValue) {
       newScene.filename = pathValue.replace('.json', '');

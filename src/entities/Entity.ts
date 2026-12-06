@@ -110,6 +110,10 @@ export class Entity extends SceneObject {
     return surface?.name === binding.quadName ? surface.getSurfaceZoomScale(binding.v) : 1;
   }
 
+  getRenderedHeight(): number {
+    return this.height * this.getBoundSurfaceZoomScale();
+  }
+
   get colliderWidth(): number {
     return this._baseColliderWidth * this.scale * this.getBoundSurfaceZoomScale();
   }

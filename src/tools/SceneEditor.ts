@@ -110,7 +110,7 @@ export class SceneEditor {
     this.ui.destroy();
   }
 
-  lastCameraPos: { x: number; y: number } = { x: 0, y: 0 };
+  lastCameraPos: { x: number; y: number; zoom: number } = { x: 0, y: 0, zoom: 1 };
 
   update(_deltaTime?: number): void {
     this.persistenceManager.ensureCurrentSceneBaseline();
@@ -119,9 +119,14 @@ export class SceneEditor {
     if (this.game.sceneManager.currentScene) {
       const cam = this.game.sceneManager.currentScene.camera;
       if (cam) {
-        if (cam.x !== this.lastCameraPos.x || cam.y !== this.lastCameraPos.y) {
+        if (
+          cam.x !== this.lastCameraPos.x ||
+          cam.y !== this.lastCameraPos.y ||
+          cam.zoom !== this.lastCameraPos.zoom
+        ) {
           this.lastCameraPos.x = cam.x;
           this.lastCameraPos.y = cam.y;
+          this.lastCameraPos.zoom = cam.zoom;
 
           // Only update UI if Scene is selected (showing Camera Props)
           // Or if we decide to show camera Pos elsewhere

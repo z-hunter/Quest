@@ -158,6 +158,74 @@ export const SceneProperties: React.FC = () => {
             </label>
           </div>
 
+          <div className="e-row" style={{ marginTop: '5px' }}>
+            <label
+              className="e-label"
+              title="Adjust camera zoom to keep the player within the configured pixel-height range."
+            >
+              <input
+                type="checkbox"
+                checked={scene.autoZoom}
+                onChange={(e) => handleChange('autoZoom', e.target.checked)}
+              />{' '}
+              Auto Zoom on player
+            </label>
+          </div>
+          {scene.autoZoom && (
+            <div
+              className="e-row"
+              style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}
+            >
+              {(
+                [
+                  ['autoZoomMinHeight', 'Min Height (px)', '0.01'],
+                  ['autoZoomMaxHeight', 'Max Height (px)', '0.01'],
+                  ['autoZoomMin', 'Min Zoom', '0.01'],
+                  ['autoZoomMax', 'Max Zoom', '0.01'],
+                  ['autoZoomThreshold', 'Threshold (px)', '1'],
+                ] as const
+              ).map(([key, label, step]) => (
+                <label
+                  className="e-label"
+                  key={key}
+                  title={
+                    key === 'autoZoomThreshold'
+                      ? 'Pixels beyond the configured height boundaries before zoom starts.'
+                      : undefined
+                  }
+                >
+                  {label}
+                  <NumberDraftInput
+                    step={step}
+                    min={key === 'autoZoomThreshold' ? '0' : '0.01'}
+                    className="e-input"
+                    value={scene[key]}
+                    formatPanelNumber={formatPanelNumber}
+                    onCommit={(value) => {
+                      if (key === 'autoZoomMinHeight')
+                        handleChange(
+                          key,
+                          Math.max(0.01, Math.min(value, scene.autoZoomMaxHeight - 0.01)),
+                          true
+                        );
+                      else if (key === 'autoZoomMaxHeight')
+                        handleChange(key, Math.max(value, scene.autoZoomMinHeight + 0.01), true);
+                      else if (key === 'autoZoomMin')
+                        handleChange(
+                          key,
+                          Math.max(0.01, Math.min(value, scene.autoZoomMax - 0.01)),
+                          true
+                        );
+                      else if (key === 'autoZoomMax')
+                        handleChange(key, Math.max(value, scene.autoZoomMin + 0.01), true);
+                      else handleChange(key, Math.max(0, value), true);
+                    }}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+
           <div
             className="e-row"
             style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '5px' }}

@@ -5155,3 +5155,42 @@ At the start of this wrap-up, the current `main` checkout was clean. The session
 - Check throttling, context loss, and representative browser/device behavior before shipping. The isolated PBO result does not establish end-to-end performance.
 - Preserve the user-owned uncommitted `src/core/color-profiles.ts` change in the separate `C:\Dev.dir\projects.dat\Scanline-Virtual-Screen` checkout; it was not part of this investigation and must not be reset or overwritten.
 - The root cause and asynchronous-readback caveats are already recorded in durable agent memory. This entry summarizes them for the session log without creating duplicate memory records.
+
+## Session Entry - 2026-12-06 05:10 Europe/Bucharest
+
+### Goals
+
+- Extend the engine's retained bitmap cache for static Quad runs beyond the simplest opaque flat faces.
+- Measure whether the expanded cache improves real render cost, and record where it helps or fails to help.
+
+### Implemented
+
+- Commit `3037290` expands `SceneRenderer` retained bitmap caching for eligible source-over Quad groups: fill-only/grid-only faces, internal grid lines, checkerboard, opacity, filters/blur, VisualMods, and static textures when their image source can be verified as immutable. Per-Quad face order is preserved in the offscreen render. Blend modes that depend on the existing backdrop keep the previous direct path.
+- Added static image verification/cache invalidation support and renderer tests for supported variants, texture/frame invalidation, smoothing settings, and fallback cases. Worktree is clean at wrap-up; no uncommitted changes or new commits were created by this wrap-up.
+- A short synthetic Chrome A/B benchmark was run on 48 contiguous Quads, 420×300 game buffer, with cached/direct blocks in A/B/B/A order. Measurements below are from this fixture only.
+
+### Measurements
+
+- Plain internal grid, no checker/alpha/filters: both modes stayed at the 58.5 FPS cap. `Game.render` CPU average was about 0.82–0.85 ms cached versus 1.15–1.19 ms direct. This is a modest CPU reduction with no measured FPS gain in this capped fixture.
+- Complex static grid + checkerboard + 0.72 opacity + blur + brightness/saturation/contrast/hue: cached render stayed around 55–59 FPS versus 17–20 FPS direct. `Game.render` CPU average was about 0.83–0.85 ms cached versus 3.81–3.91 ms direct. Frame p95 was about 16.9 ms cached versus 58–83 ms direct. The combined result does not isolate the effect of any individual feature.
+- 48 textured Quads using a verified static PNG data URL: `Game.render` CPU was about 0.87–0.95 ms cached versus 2.23–2.75 ms direct; both remained at the FPS cap. A blob URL showed a similar reduction.
+- Moving camera invalidated/rebuilt the cache frequently (diagnostic hits 1/10); cached performance was about 17–18 FPS with 4.01–4.08 ms CPU versus direct about 16 FPS with 3.72–3.84 ms CPU. The short noisy run does not show a reliable benefit under frequent camera changes.
+
+### Decisions and limits
+
+- Retained bitmap caching is useful when a qualifying group remains visually stable long enough to amortize rasterization. Static complex and verified data/blob texture examples benefited in CPU render cost; plain scenes already capped by vsync did not show an FPS increase.
+- The benchmark's `Game.render` values are CPU measurements; browser frame time also includes deferred raster/compositor work. Do not equate render-call time with GPU time.
+- Fixture used 48 synthetic contiguous Quads and short measurement windows. Results do not establish performance for the 3,969-face terrain scene, larger batches, Tauri, or a full device/browser matrix. Cold-cache build time was not isolated; the moving-camera result is inconclusive.
+- External HTTP sprite URLs were not included in static-texture caching because verification cannot guarantee that fetched bytes match the displayed decoded image or remain immutable. Kairo follow-up `OI000149` tracks safer support and further pixel/performance verification.
+- No parser, mechanics, gameplay, scene, or inventory contracts changed. `Sessions.md` had pre-existing user content and was preserved; this wrap-up only appended this entry.
+
+### Validation and commits
+
+- Before the benchmark, the cache implementation passed the full test suite (1,078/1,078), `npm run typecheck`, formatting, and diff checks. These were implementation validations, not rerun as part of this benchmark wrap-up.
+- Synthetic browser pixel checks covered grid/checkerboard/overlap/opacity/filters; blur differed by at most 2/255 in the recorded comparison. Readback-sensitive and non-default target contexts use the fallback path.
+- Commit: `3037290` — expand Quad bitmap cache for additional source-over faces and effects. Benchmark run created no commit.
+
+### Follow-up
+
+- Extend the benchmark to representative larger/static and moving-camera scenes, separate cold-build from warm-hit cost, and report repeated distributions rather than short blocks.
+- Investigate safe caching for ordinary external sprite URLs, then verify exact output and invalidation behavior before broadening that path.

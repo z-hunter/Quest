@@ -12,6 +12,12 @@ describe('EditorUndoManager', () => {
       camMinX: 0,
       autoCenter: true,
       cameraSpeed: 5,
+      autoZoom: false,
+      autoZoomMinHeight: 32,
+      autoZoomMaxHeight: 96,
+      autoZoomMin: 0.75,
+      autoZoomMax: 1.5,
+      autoZoomThreshold: 8,
       camDeadzoneX: 50,
       camDeadzoneY: 30,
       box3dPerspective: 1,
@@ -38,6 +44,12 @@ describe('EditorUndoManager', () => {
         camera: { ...scene.defaultCamera },
         soundEnv: { ...scene.soundEnv },
         cameraSpeed: scene.cameraSpeed,
+        autoZoom: scene.autoZoom,
+        autoZoomMinHeight: scene.autoZoomMinHeight,
+        autoZoomMaxHeight: scene.autoZoomMaxHeight,
+        autoZoomMin: scene.autoZoomMin,
+        autoZoomMax: scene.autoZoomMax,
+        autoZoomThreshold: scene.autoZoomThreshold,
         box3dOcclusionMode: scene.box3dOcclusionMode,
         camMinX: scene.camMinX,
         textRedirects: { ...scene.textRedirects },
@@ -58,6 +70,12 @@ describe('EditorUndoManager', () => {
     undo.markSaved();
     undo.saveUndoState();
     scene.cameraSpeed = 12;
+    scene.autoZoom = true;
+    scene.autoZoomMinHeight = 24;
+    scene.autoZoomMaxHeight = 120;
+    scene.autoZoomMin = 0.5;
+    scene.autoZoomMax = 2;
+    scene.autoZoomThreshold = 4;
     scene.box3dOcclusionMode = 'fast';
     scene.defaultCamera = { x: 70, y: 80, zoom: 1.5 };
     scene.scaling = { ...scene.scaling, max: 3, correctionalScale: 4 };
@@ -72,6 +90,12 @@ describe('EditorUndoManager', () => {
     undo.undo();
 
     expect(scene.cameraSpeed).toBe(5);
+    expect(scene.autoZoom).toBe(false);
+    expect(scene.autoZoomMinHeight).toBe(32);
+    expect(scene.autoZoomMaxHeight).toBe(96);
+    expect(scene.autoZoomMin).toBe(0.75);
+    expect(scene.autoZoomMax).toBe(1.5);
+    expect(scene.autoZoomThreshold).toBe(8);
     expect(scene.box3dOcclusionMode).toBe('exact');
     expect(scene.defaultCamera).toEqual(initial.camera);
     expect(scene.scaling.max).toBe(1.5);
@@ -94,6 +118,12 @@ describe('EditorUndoManager', () => {
     undo.redo();
 
     expect(scene.cameraSpeed).toBe(12);
+    expect(scene.autoZoom).toBe(true);
+    expect(scene.autoZoomMinHeight).toBe(24);
+    expect(scene.autoZoomMaxHeight).toBe(120);
+    expect(scene.autoZoomMin).toBe(0.5);
+    expect(scene.autoZoomMax).toBe(2);
+    expect(scene.autoZoomThreshold).toBe(4);
     expect(scene.box3dOcclusionMode).toBe('fast');
     expect(scene.defaultCamera).toEqual({ x: 70, y: 80, zoom: 1.5 });
     expect(scene.scaling.max).toBe(3);

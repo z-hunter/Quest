@@ -6,6 +6,7 @@ export interface CameraCenteringState {
 }
 
 const playerCameraOffsets = new WeakMap<object, number>();
+const zoomDirections = new WeakMap<Scene, { player: object; direction: number }>();
 // Prevent depth/parallax updates from reversing follow at the deadzone edge.
 const cameraDeadzoneHysteresis = 2;
 
@@ -28,7 +29,8 @@ export function updateSceneCamera(
   deltaTime: number,
   state: CameraCenteringState
 ): CameraCenteringState {
-  if (!scene.player || !scene.autoCenter) {
+  if (!scene.player || (!scene.autoCenter && !scene.autoZoom)) {
+    zoomDirections.delete(scene);
     scene.collisionCamera = { x: scene.camera.x, y: scene.camera.y };
     return state;
   }
@@ -51,6 +53,38 @@ export function updateSceneCamera(
     }
   } else if (!isEditorOpen && scene.editorCameraSuspended) {
     scene.resumeEditorCameraFollow();
+  }
+
+  if (scene.autoZoom) {
+    const height = scene.player.getRenderedHeight() * scene.camera.zoom;
+    const minHeight = scene.autoZoomMinHeight;
+    const maxHeight = scene.autoZoomMaxHeight;
+    const previous = zoomDirections.get(scene);
+    let direction = previous?.player === scene.player ? previous.direction : 0;
+    if (height < minHeight - scene.autoZoomThreshold) direction = 1;
+    else if (height > maxHeight + scene.autoZoomThreshold) direction = -1;
+    else if ((direction === 1 && height >= minHeight) || (direction === -1 && height <= maxHeight))
+      direction = 0;
+
+    if (Number.isFinite(height) && height > 0) {
+      const current = scene.camera.zoom;
+      const targetHeight = direction === 1 ? minHeight : maxHeight;
+      const target = direction === 0 ? current : (current * targetHeight) / height;
+      const bounded = Math.max(scene.autoZoomMin, Math.min(scene.autoZoomMax, target));
+      const factor = Math.min(1, Math.max(0, ((scene.cameraSpeed || 5) * deltaTime) / 1000));
+      scene.camera.zoom = Math.max(
+        scene.autoZoomMin,
+        Math.min(scene.autoZoomMax, current + (bounded - current) * factor)
+      );
+    }
+    zoomDirections.set(scene, { player: scene.player, direction });
+  } else {
+    zoomDirections.delete(scene);
+  }
+
+  if (!scene.autoCenter) {
+    scene.collisionCamera = { x: scene.camera.x, y: scene.camera.y };
+    return { centeringDirX: 0, centeringDirY: 0 };
   }
 
   const playerParallax =
