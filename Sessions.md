@@ -5116,3 +5116,42 @@ At the start of this wrap-up, the current `main` checkout was clean. The session
 
 - The probes exercised fixed positions and render geometry. Continuous traversal with camera follow and the exact screenshots at the `cor` intersection were not replayed end-to-end.
 - At wrap-up start, `main` was at `ccdb596` and the only working-tree change was an existing `Sessions.md` entry for the separate Box3D persistence investigation. That entry was preserved. No new commit was requested for this wrap-up.
+
+## Session Entry - 2026-12-06 02:18 Europe/Bucharest
+
+### Session goals
+
+- Investigate the near-2x FPS drop seen in Chrome when CRT and HV Breathing are enabled, and preserve the root cause, measurements, and migration options for a future fix.
+- Capture the findings in the `tech-spec.md` backlog and complete the session handoff to shared memory and NotebookLM.
+
+### Work completed
+
+- Confirmed the user-observed symptom: Chrome falls from about 60 FPS to 35 FPS with CRT and HV Breathing enabled, and returns to about 60 FPS when HV Breathing is disabled.
+- Added the CRT/HV Breathing readback investigation and proposed follow-up to the existing `tech-spec.md` backlog. This entry was already in the checkout at wrap-up start; no new implementation or commit was made during this wrap-up.
+- Tested potential alternatives during the investigation. The CPU Canvas downsample plus `getImageData()` path cost about 15.95 ms per call over 574 calls and only raised the automated result from about 53.5 to 56–57 FPS, so it was reverted. A separate WebGL2 PBO/fence proof completed 240/240 reads with one-frame latency and no skipped reads; that isolated test is not an integrated CRT performance result.
+- Restored the Quest dependency to the pinned Scanline Virtual Screen v2.1.9 revision and removed temporary experiment work. No runtime source change from those experiments remains in Quest.
+
+### Root cause and runtime decisions
+
+- Quest `Game.ts` reports `sourceChanged=true` every game frame for the 420×300 CRT input buffer. In the pinned SVS `CRTFilter`, that causes a 1×1 median-luma framebuffer calculation and schedules a luma readback. The next render calls synchronous `gl.readPixels()`, which may wait for queued GPU work and stall the render loop.
+- The measured automated Chromium result on `box3d.json` and the pinned dependency was 60 FPS with breathing off versus about 53.5 FPS with it on. Treat this as directional evidence: it does not reproduce the user's exact Chrome result of 35 FPS.
+- The luma-derived `rasterScale` affects both CRT appearance and Quest input hit-testing. Reusing the previous frame's completed value can avoid blocking the current shader, but simply caching it without changing where the synchronous readback occurs does not remove the stall. The pinned source maps luma directly to `rasterScale`; no 80 ms temporal smoothing was found, so do not assume such smoothing is part of the current contract.
+- Preferred next prototype: move luma analysis/readback to a small separate WebGL2 context using asynchronous PBO/fence readback, then use the same last-ready `rasterScale` for both rendering and hit-testing. Measure integrated CRT FPS and upload/context overhead before choosing a broader migration.
+- A separate WebGL2 context likely needs a second upload of the 420×300 RGBA source, roughly 30 MB/s at 60 FPS, plus another GPU context; rough implementation estimate is 1–3 engineer-days. Migrating the whole CRT filter to WebGL2 includes shader/GLSL and framebuffer compatibility work; rough estimate is 4–8 engineer-days. Both estimates are ±50% and exclude broad device-matrix testing. WebGL2 is not a guaranteed general performance win; the expected benefit here is asynchronous readback, which needs measurement in the integrated path.
+
+### Parser, mechanics, scene, inventory, and design impact
+
+- No parser, mechanics, scene, subscene, inventory, or game-design runtime contract changed. The investigation concerns CRT rendering and pointer coordinate calibration only.
+
+### Validation and commits
+
+- The earlier investigation's temporary SVS experiment passed its 89-test suite, build, and lint; focused tests passed 14 cases; the pinned v2.1.9 worktree passed 62 tests, build, and lint. These checks were run on temporary experiment trees; all experiment changes were reverted afterward. Lint emitted its existing empty-config warning.
+- Debug API measurements were performed in headed Chromium. This wrap-up itself did not rerun tests or the browser benchmark.
+- No commit was created for this investigation or wrap-up. The checkout was clean at wrap-up start on branch `main`, HEAD `8887909`; the already-present `tech-spec.md` backlog entry is part of that baseline.
+
+### Remaining work and caveats
+
+- Implement and benchmark the isolated asynchronous WebGL2 luma-readback prototype in the integrated CRT path. Verify that rendering and pointer hit-testing consume the same completed luma result, and compare Chrome FPS with the user's CRT/HV Breathing scenario.
+- Check throttling, context loss, and representative browser/device behavior before shipping. The isolated PBO result does not establish end-to-end performance.
+- Preserve the user-owned uncommitted `src/core/color-profiles.ts` change in the separate `C:\Dev.dir\projects.dat\Scanline-Virtual-Screen` checkout; it was not part of this investigation and must not be reset or overwritten.
+- The root cause and asynchronous-readback caveats are already recorded in durable agent memory. This entry summarizes them for the session log without creating duplicate memory records.

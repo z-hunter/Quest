@@ -13,6 +13,7 @@ import {
 import { expandPolygonForCoverage, QuadObject } from '../entities/QuadObject';
 import { resolveVisualMods } from '../systems/VisualModSystem';
 import type { VisualValues } from '../systems/VisualModTypes';
+import { getStaticImageCacheToken } from './staticImageCache';
 
 export interface Box3DLayerDiagnostics {
   layer: number;
@@ -529,17 +530,23 @@ export class SceneRenderer {
       );
       for (let index = 0; index < flatEntities.length; ) {
         const entity = flatEntities[index];
-        if (this.canRetainFlatQuadBitmap(entity, scene)) {
+        if (this.canRetainFlatQuadBitmap(entity)) {
           const batch = [entity];
           index++;
-          while (
-            index < flatEntities.length &&
-            this.canRetainFlatQuadBitmap(flatEntities[index], scene)
-          ) {
+          while (index < flatEntities.length && this.canRetainFlatQuadBitmap(flatEntities[index])) {
             batch.push(flatEntities[index] as QuadObject);
             index++;
           }
-          if (batch.length >= MIN_RETAINED_FLAT_QUADS) {
+          if (
+            batch.length >= MIN_RETAINED_FLAT_QUADS ||
+            batch.some(
+              (quad) =>
+                quad.image ||
+                (quad.isGrid &&
+                  (quad.gridLinesX > 0 || quad.gridLinesY > 0 || quad.checkerboard)) ||
+                quad.blur > 0
+            )
+          ) {
             this.renderRetainedFlatQuadBitmap(ctx, batch as QuadObject[], scene, halfW, halfH);
           } else {
             for (const quad of batch) this.renderEntity(ctx, quad, scene, halfW, halfH);
@@ -951,7 +958,8 @@ export class SceneRenderer {
     return `${blur}:${opacity}`;
   }
 
-  private canRetainFlatQuadBitmap(entity: Entity, scene: Scene): entity is QuadObject {
+  private canRetainFlatQuadBitmap(entity: Entity): entity is QuadObject {
+    const frame = entity instanceof QuadObject ? entity.animator?.getCurrentFrame() : null;
     if (
       !(entity instanceof QuadObject) ||
       typeof document === 'undefined' ||
@@ -962,39 +970,48 @@ export class SceneRenderer {
       entity.box3dFaceIndex !== undefined ||
       entity.box3dCameraProjected ||
       entity.receive3DParallax ||
-      entity.filled !== true ||
-      entity.isGrid !== true ||
-      entity.gridLinesX !== 0 ||
-      entity.gridLinesY !== 0 ||
-      entity.checkerboard ||
-      entity.spriteName ||
-      entity.image ||
-      entity.animator ||
-      entity.opacity !== 1 ||
+      (!entity.filled && !entity.isGrid && !entity.spriteName) ||
       entity.blendMode !== 'source-over' ||
-      entity.blur !== 0 ||
-      entity.brightness !== 1 ||
-      entity.saturation !== 1 ||
-      entity.contrast !== 1 ||
-      entity.hueShift !== 0 ||
+      ((entity.spriteName || entity.image || entity.animator) &&
+        (!entity.spriteName ||
+          !entity.image ||
+          !frame ||
+          ![frame.x, frame.y, frame.w, frame.h, entity.tileScaleX, entity.tileScaleY].every(
+            Number.isFinite
+          ) ||
+          frame.w <= 0 ||
+          frame.h <= 0 ||
+          getStaticImageCacheToken(entity.image) === null)) ||
+      entity.opacity < 0 ||
+      entity.opacity > 1 ||
+      (entity.filled && !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(entity.color)) ||
+      (entity.isGrid && !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(entity.gridColor)) ||
+      (entity.filled &&
+        entity.isGrid &&
+        entity.checkerboard &&
+        !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(entity.secondColor)) ||
       ![
         entity.scale,
         entity.modelScale,
         entity.subsceneItemScale,
         entity.parallax,
         entity.lineWidth,
+        entity.opacity,
+        entity.blur,
+        entity.brightness,
+        entity.saturation,
+        entity.contrast,
+        entity.hueShift,
+        entity.perspectiveAmount,
+        entity.gridLinesX,
+        entity.gridLinesY,
       ].every(Number.isFinite) ||
-      entity.lineWidth <= 0 ||
-      !/^#[\da-f]{6}$/i.test(entity.color) ||
-      !/^#[\da-f]{6}$/i.test(entity.gridColor) ||
+      (entity.isGrid && entity.lineWidth <= 0) ||
       entity.vertices.length !== 4 ||
       entity.vertices.some(
         ({ x, y, p }) =>
           !Number.isFinite(x) || !Number.isFinite(y) || (p !== undefined && !Number.isFinite(p))
-      ) ||
-      entity.components?.some((component) => component?.type === 'VisualMod') ||
-      scene.components?.some((component: any) => component?.type === 'VisualMod') ||
-      this.visualMods.has(entity)
+      )
     ) {
       return false;
     }
@@ -1007,6 +1024,7 @@ export class SceneRenderer {
     quads: QuadObject[]
   ): string | null {
     const transform = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+    const attributes = ctx.getContextAttributes?.();
     if (
       !transform ||
       ![scene.camera.x, scene.camera.y, scene.camera.zoom].every(Number.isFinite) ||
@@ -1016,7 +1034,11 @@ export class SceneRenderer {
       transform.d !== 1 ||
       (transform.e ?? 0) !== 0 ||
       (transform.f ?? 0) !== 0 ||
+      attributes?.willReadFrequently === true ||
+      (attributes?.colorSpace && attributes.colorSpace !== 'srgb') ||
       ctx.filter !== 'none' ||
+      ctx.globalAlpha !== 1 ||
+      ctx.globalCompositeOperation !== 'source-over' ||
       ctx.shadowBlur !== 0 ||
       ctx.shadowColor !== 'rgba(0, 0, 0, 0)' ||
       ctx.shadowOffsetX !== 0 ||
@@ -1033,6 +1055,8 @@ export class SceneRenderer {
       ctx.miterLimit,
       ctx.lineDashOffset,
       typeof ctx.getLineDash === 'function' ? ctx.getLineDash() : [],
+      ctx.imageSmoothingEnabled,
+      ctx.imageSmoothingQuality,
       scene.camera.x,
       scene.camera.y,
       scene.camera.zoom,
@@ -1049,10 +1073,27 @@ export class SceneRenderer {
         quad.subsceneItemScale,
         quad.parallax,
         quad.color,
+        quad.secondColor,
         quad.gridColor,
         quad.lineWidth,
         quad.perspective,
         quad.perspectiveAmount,
+        quad.spriteName,
+        quad.image ? getStaticImageCacheToken(quad.image) : null,
+        quad.animator?.getCurrentFrame(),
+        quad.textureMode,
+        quad.tileScaleX,
+        quad.tileScaleY,
+        quad.flipX,
+        quad.flipY,
+        quad.opacity,
+        quad.blur,
+        quad.brightness,
+        quad.saturation,
+        quad.contrast,
+        quad.hueShift,
+        quad.blendMode,
+        this.visualMods.get(quad),
         quad.filled,
         quad.isGrid,
         quad.gridLinesX,
@@ -1110,6 +1151,8 @@ export class SceneRenderer {
       bitmapCtx.miterLimit = ctx.miterLimit;
       bitmapCtx.lineDashOffset = ctx.lineDashOffset;
       bitmapCtx.setLineDash(typeof ctx.getLineDash === 'function' ? ctx.getLineDash() : []);
+      bitmapCtx.imageSmoothingEnabled = ctx.imageSmoothingEnabled;
+      bitmapCtx.imageSmoothingQuality = ctx.imageSmoothingQuality;
       // shortcut: SceneManager renders scenes to unclipped canvases; track clip state if clipped callers are added.
       for (const quad of quads) this.renderEntity(bitmapCtx, quad, scene, halfW, halfH);
       cached.key = key;

@@ -9,6 +9,7 @@ import {
   SceneRenderer,
 } from '../../src/graphics/SceneRenderer';
 import { createSceneFixture } from '../fixtures/sceneFactory';
+import * as staticImages from '../../src/graphics/staticImageCache';
 
 function createMockContext(canvas = { width: 800, height: 600 }) {
   return {
@@ -21,6 +22,8 @@ function createMockContext(canvas = { width: 800, height: 600 }) {
     lineJoin: 'miter',
     miterLimit: 10,
     lineDashOffset: 0,
+    imageSmoothingEnabled: false,
+    imageSmoothingQuality: 'low',
     shadowBlur: 0,
     shadowColor: 'rgba(0, 0, 0, 0)',
     shadowOffsetX: 0,
@@ -49,7 +52,108 @@ function createMockContext(canvas = { width: 800, height: 600 }) {
   } as unknown as CanvasRenderingContext2D;
 }
 
+function addSimpleFlatQuads(
+  fixture: ReturnType<typeof createSceneFixture>,
+  count: number,
+  prefix = 'simple'
+) {
+  return Array.from({ length: count }, (_, index) => {
+    const quad = new QuadObject(fixture.game, `${prefix}_${index}`);
+    quad.sortMode = 'ignore';
+    fixture.scene.addEntity(quad);
+    return quad;
+  });
+}
+
+function createRetainedBitmap() {
+  const canvas = { width: 0, height: 0 } as HTMLCanvasElement;
+  const context = createMockContext(canvas);
+  (canvas as any).getContext = vi.fn(() => context);
+  vi.stubGlobal('document', { createElement: vi.fn(() => canvas) });
+  return context;
+}
+
 describe('SceneRenderer Quad depth sorting', () => {
+  it.each([
+    ['readback-optimized', { willReadFrequently: true }],
+    ['wide-gamut', { colorSpace: 'display-p3' }],
+  ])('draws directly with a %s target context', (_label, attributes) => {
+    const fixture = createSceneFixture();
+    addSimpleFlatQuads(fixture, 32);
+    const target = createMockContext();
+    (target as any).getContextAttributes = () => attributes;
+    createRetainedBitmap();
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      renderer.render(target, fixture.scene);
+      expect(target.fill).toHaveBeenCalledTimes(64);
+      expect(target.drawImage).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('retains a verified textured Quad and invalidates when its frame or image changes', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'textured');
+    const first = {} as HTMLImageElement;
+    const second = {} as HTMLImageElement;
+    const frame = { x: 0, y: 0, w: 16, h: 16 };
+    quad.spriteName = 'sprite';
+    quad.image = first;
+    quad.animator = { getCurrentFrame: () => frame } as any;
+    fixture.scene.addEntity(quad);
+    const draw = vi.spyOn(quad, 'render').mockImplementation(() => {});
+    const token = vi
+      .spyOn(staticImages, 'getStaticImageCacheToken')
+      .mockImplementation((image) => (image === first ? 1 : 2));
+    const target = createMockContext();
+    const bitmap = createRetainedBitmap();
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      renderer.render(target, fixture.scene);
+      expect(draw).toHaveBeenCalledTimes(1);
+      expect(bitmap.imageSmoothingEnabled).toBe(false);
+      frame.x = 16;
+      renderer.render(target, fixture.scene);
+      quad.image = second;
+      renderer.render(target, fixture.scene);
+      quad.flipX = !quad.flipX;
+      renderer.render(target, fixture.scene);
+      target.imageSmoothingEnabled = true;
+      renderer.render(target, fixture.scene);
+      expect(bitmap.imageSmoothingEnabled).toBe(true);
+      expect(draw).toHaveBeenCalledTimes(5);
+      expect(target.drawImage).toHaveBeenCalledTimes(6);
+    } finally {
+      token.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('draws an unverified texture normally on every frame', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'unverified');
+    quad.spriteName = 'sprite';
+    quad.image = {} as HTMLImageElement;
+    quad.animator = { getCurrentFrame: () => ({ x: 0, y: 0, w: 1, h: 1 }) } as any;
+    fixture.scene.addEntity(quad);
+    const draw = vi.spyOn(quad, 'render').mockImplementation(() => {});
+    const token = vi.spyOn(staticImages, 'getStaticImageCacheToken').mockReturnValue(null);
+    const target = createMockContext();
+    createRetainedBitmap();
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      renderer.render(target, fixture.scene);
+      expect(draw).toHaveBeenCalledTimes(2);
+      expect(target.drawImage).not.toHaveBeenCalled();
+    } finally {
+      token.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
   it('reuses a bitmap for unchanged Box3D fragments', () => {
     const fixture = createSceneFixture();
     const box = new Box3DObject(fixture.game, 'box');
@@ -222,6 +326,151 @@ describe('SceneRenderer Quad depth sorting', () => {
 
       expect(bitmap.fill).toHaveBeenCalledTimes(32 * 4);
       expect(target.drawImage).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([
+    ['non-grid fills', (quad: QuadObject) => (quad.isGrid = false)],
+    [
+      'Retro Grids with lines',
+      (quad: QuadObject) => {
+        quad.isGrid = true;
+        quad.gridLinesX = 2;
+        quad.gridLinesY = 2;
+      },
+    ],
+  ])('retains a bitmap for unchanged flat Quad %s', (_label, configure) => {
+    const fixture = createSceneFixture();
+    const quads = addSimpleFlatQuads(fixture, 32);
+    quads.forEach(configure);
+
+    const target = createMockContext();
+    const bitmap = createRetainedBitmap();
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      const cachedDraws = (bitmap.fill as any).mock.calls.length;
+      renderer.render(target, fixture.scene);
+
+      expect(cachedDraws).toBeGreaterThan(0);
+      expect((bitmap.fill as any).mock.calls.length).toBe(cachedDraws);
+      expect(target.drawImage).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('invalidates a checkerboard bitmap when its second color changes', () => {
+    const fixture = createSceneFixture();
+    const quads = addSimpleFlatQuads(fixture, 32);
+    quads.forEach((quad) => {
+      quad.isGrid = true;
+      quad.checkerboard = true;
+      quad.gridLinesX = 2;
+      quad.gridLinesY = 2;
+    });
+
+    const target = createMockContext();
+    const bitmap = createRetainedBitmap();
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      const initialRenders = (bitmap.fill as any).mock.calls.length;
+      renderer.render(target, fixture.scene);
+      expect((bitmap.fill as any).mock.calls.length).toBe(initialRenders);
+
+      quads[0].secondColor = '#123456';
+      renderer.render(target, fixture.scene);
+
+      expect((bitmap.fill as any).mock.calls.length).toBeGreaterThan(initialRenders);
+      expect(target.drawImage).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('invalidates retained bitmaps when opacity or effective Visual Mods change', () => {
+    const fixture = createSceneFixture();
+    const quads = addSimpleFlatQuads(fixture, 32);
+    quads.forEach((quad) => (quad.opacity = 0.8));
+    fixture.scene.components.push({ type: 'VisualMod', modifiers: { brightness: 20 } } as any);
+
+    const target = createMockContext();
+    const bitmap = createRetainedBitmap();
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      let renderedFills = (bitmap.fill as any).mock.calls.length;
+      renderer.render(target, fixture.scene);
+      expect((bitmap.fill as any).mock.calls.length).toBe(renderedFills);
+
+      quads[0].opacity = 0.5;
+      renderer.render(target, fixture.scene);
+      expect((bitmap.fill as any).mock.calls.length).toBeGreaterThan(renderedFills);
+      renderedFills = (bitmap.fill as any).mock.calls.length;
+
+      (fixture.scene.components[0] as any).modifiers.brightness = 35;
+      renderer.render(target, fixture.scene);
+      expect((bitmap.fill as any).mock.calls.length).toBeGreaterThan(renderedFills);
+      expect(target.drawImage).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('falls back to direct drawing for backdrop-dependent Quad composites', () => {
+    const fixture = createSceneFixture();
+    const quads = addSimpleFlatQuads(fixture, 32);
+    quads.forEach((quad) => (quad.blendMode = 'multiply'));
+
+    const target = createMockContext();
+    const createElement = vi.fn();
+    vi.stubGlobal('document', { createElement });
+    try {
+      new SceneRenderer(fixture.game).render(target, fixture.scene);
+
+      expect(createElement).not.toHaveBeenCalled();
+      expect(target.fill).toHaveBeenCalledTimes(32);
+      expect(target.drawImage).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('preserves interleaved object order around separately retained Quad runs', () => {
+    const fixture = createSceneFixture();
+    const before = addSimpleFlatQuads(fixture, 32);
+    before.forEach((quad) => {
+      quad.isGrid = true;
+      quad.gridLinesX = 0;
+      quad.gridLinesY = 0;
+    });
+    const separator = new Entity(fixture.game, 0, 0, 10, 10, 'separator');
+    separator.depthSortMode = 'manual';
+    fixture.scene.addEntity(separator);
+    const after = addSimpleFlatQuads(fixture, 32, 'after');
+    after.forEach((quad) => {
+      quad.isGrid = true;
+      quad.gridLinesX = 0;
+      quad.gridLinesY = 0;
+    });
+
+    const target = createMockContext();
+    const bitmap = createRetainedBitmap();
+    try {
+      new SceneRenderer(fixture.game).render(target, fixture.scene);
+
+      expect((bitmap.fill as any).mock.calls.length).toBe(before.length * 2);
+      expect(target.drawImage).toHaveBeenCalledTimes(2);
+      expect(target.fillRect).toHaveBeenCalledTimes(1);
+      expect(target.drawImage.mock.invocationCallOrder[0]).toBeLessThan(
+        target.fillRect.mock.invocationCallOrder[0]
+      );
+      expect(target.fillRect.mock.invocationCallOrder[0]).toBeLessThan(
+        target.drawImage.mock.invocationCallOrder[1]
+      );
     } finally {
       vi.unstubAllGlobals();
     }
