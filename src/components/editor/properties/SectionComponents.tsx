@@ -69,6 +69,50 @@ function getIconUrl(type: string): string | undefined {
   return mod?.default;
 }
 
+type ContainerRelation = 'in' | 'on' | 'under' | 'behind';
+
+const CONTAINER_RELATION_OPTIONS = [
+  { value: 'in', label: 'IN' },
+  { value: 'on', label: 'ON' },
+  { value: 'under', label: 'UNDER' },
+  { value: 'behind', label: 'BEHIND' },
+];
+
+const normalizeContainerRelation = (comp: any): ContainerRelation => {
+  if (comp?.type === 'Inventory') {
+    return comp?.relation === 'on' ||
+      comp?.relation === 'under' ||
+      comp?.relation === 'behind' ||
+      comp?.relation === 'in'
+      ? comp.relation
+      : 'in';
+  }
+  return comp?.relation === 'in' ||
+    comp?.relation === 'on' ||
+    comp?.relation === 'under' ||
+    comp?.relation === 'behind'
+    ? comp.relation
+    : 'on';
+};
+
+const SpatialRelationSelect: React.FC<{
+  comp: any;
+  idx: number;
+  onRelationChange: (comp: any, idx: number, relation: ContainerRelation) => void;
+}> = ({ comp, idx, onRelationChange }) => (
+  <div className="e-row">
+    <label className="e-label" style={{ fontSize: '10px' }}>
+      Spatial Relation
+    </label>
+    <Select
+      value={normalizeContainerRelation(comp)}
+      onChange={(value) => onRelationChange(comp, idx, value as ContainerRelation)}
+      options={CONTAINER_RELATION_OPTIONS}
+      style={{ width: '100%' }}
+    />
+  </div>
+);
+
 export const SectionComponents: React.FC = () => {
   const { game, obj, selectedObjectType, setSectionRef, incrementObjectVersion } =
     usePropertiesContext<SceneObject>();
@@ -97,12 +141,6 @@ export const SectionComponents: React.FC = () => {
       : o.components || [];
   const hasRenderedComponents = renderedComponents.length > 0;
   const sectionRef = React.useRef<HTMLDivElement | null>(null);
-  const relationOptions = [
-    { value: 'in', label: 'IN' },
-    { value: 'on', label: 'ON' },
-    { value: 'under', label: 'UNDER' },
-    { value: 'behind', label: 'BEHIND' },
-  ];
   const blockedRelationOptions = [
     { value: 'in', label: 'IN' },
     { value: 'on', label: 'ON' },
@@ -194,22 +232,6 @@ export const SectionComponents: React.FC = () => {
     const rows = getStateParserNoteRows(comp, idx).filter((row) => row.id !== rowId);
     commitStateParserNoteRows(comp, idx, rows);
   };
-  const normalizeContainerRelation = (comp: any): 'in' | 'on' | 'under' | 'behind' => {
-    if (comp?.type === 'Inventory') {
-      return comp?.relation === 'on' ||
-        comp?.relation === 'under' ||
-        comp?.relation === 'behind' ||
-        comp?.relation === 'in'
-        ? comp.relation
-        : 'in';
-    }
-    return comp?.relation === 'in' ||
-      comp?.relation === 'on' ||
-      comp?.relation === 'under' ||
-      comp?.relation === 'behind'
-      ? comp.relation
-      : 'on';
-  };
   const getUsedContainerRelations = (
     ignoreIndex?: number
   ): Array<'in' | 'on' | 'under' | 'behind'> =>
@@ -233,30 +255,17 @@ export const SectionComponents: React.FC = () => {
     return val;
   };
 
-  const SpatialRelationSelect = ({ comp, idx }: { comp: any; idx: number }) => (
-    <div className="e-row">
-      <label className="e-label" style={{ fontSize: '10px' }}>
-        Spatial Relation
-      </label>
-      <Select
-        value={normalizeContainerRelation(comp)}
-        onChange={(value) => {
-          const nextRelation = value as 'in' | 'on' | 'under' | 'behind';
-          if (getUsedContainerRelations(idx).includes(nextRelation)) {
-            game.showNotification?.(
-              `Another container already uses relation ${nextRelation.toUpperCase()}.`
-            );
-            return;
-          }
-          if (game.editor) game.editor.saveUndoState();
-          comp.relation = nextRelation;
-          incrementObjectVersion();
-        }}
-        options={relationOptions}
-        style={{ width: '100%' }}
-      />
-    </div>
-  );
+  const handleSpatialRelationChange = (comp: any, idx: number, nextRelation: ContainerRelation) => {
+    if (getUsedContainerRelations(idx).includes(nextRelation)) {
+      game.showNotification?.(
+        `Another container already uses relation ${nextRelation.toUpperCase()}.`
+      );
+      return;
+    }
+    if (game.editor) game.editor.saveUndoState();
+    comp.relation = nextRelation;
+    incrementObjectVersion();
+  };
 
   React.useEffect(() => {
     if (hasRenderedComponents) {
@@ -1072,7 +1081,13 @@ export const SectionComponents: React.FC = () => {
                 >
                   Stores picked-up items by id.
                 </div>
-                {hasTitle && <SpatialRelationSelect comp={comp} idx={idx} />}
+                {hasTitle && (
+                  <SpatialRelationSelect
+                    comp={comp}
+                    idx={idx}
+                    onRelationChange={handleSpatialRelationChange}
+                  />
+                )}
                 <div className="e-row">
                   <label className="e-label" style={{ fontSize: '10px' }}>
                     Capacity
@@ -1151,7 +1166,13 @@ export const SectionComponents: React.FC = () => {
                 >
                   Accepts placed items and keeps their local positions.
                 </div>
-                {hasTitle && <SpatialRelationSelect comp={comp} idx={idx} />}
+                {hasTitle && (
+                  <SpatialRelationSelect
+                    comp={comp}
+                    idx={idx}
+                    onRelationChange={handleSpatialRelationChange}
+                  />
+                )}
                 <div className="e-row">
                   <label className="e-label" style={{ fontSize: '10px' }}>
                     Capacity
