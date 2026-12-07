@@ -14,7 +14,9 @@ import './editor.css';
 
 function App() {
   const [game, setGame] = useState<Game | null>(null);
-  const { enabled: editorEnabled, spriteEditorEnabled, toggleSpriteEditor } = useEditorStore();
+  const editorEnabled = useEditorStore((state) => state.enabled);
+  const spriteEditorEnabled = useEditorStore((state) => state.spriteEditorEnabled);
+  const toggleSpriteEditor = useEditorStore((state) => state.toggleSpriteEditor);
 
   useEffect(() => {
     const handleHashChange = () => {

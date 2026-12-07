@@ -13,14 +13,12 @@ type MenuEntry = {
 
 export const EditorBottomMenu: React.FC = () => {
   const game = useGame();
-  const {
-    enabled: editorEnabled,
-    toggle,
-    selectedObjectId,
-    selectedObjectType,
-    selectedObjectKeys,
-    objectVersion,
-  } = useEditorStore();
+  const editorEnabled = useEditorStore((state) => state.enabled);
+  const toggle = useEditorStore((state) => state.toggle);
+  const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
+  const selectedObjectType = useEditorStore((state) => state.selectedObjectType);
+  const selectedObjectKeys = useEditorStore((state) => state.selectedObjectKeys);
+  const objectVersion = useEditorStore((state) => state.objectVersion);
 
   const [fps, setFps] = React.useState(0);
   const [sceneMem, setSceneMem] = React.useState(0);

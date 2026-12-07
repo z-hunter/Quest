@@ -42,16 +42,14 @@ function getEditorTextAssetId(obj: { name?: string; groupID?: string | null }): 
 
 export const PropertiesPanel: React.FC = () => {
   const game = useGame();
-  const {
-    selectedObjectId,
-    selectedObjectType,
-    incrementHierarchyVersion,
-    incrementObjectVersion,
-    objectVersion,
-    mode,
-    selectedVertexIndex,
-    setPanelConfig,
-  } = useEditorStore();
+  const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
+  const selectedObjectType = useEditorStore((state) => state.selectedObjectType);
+  const incrementHierarchyVersion = useEditorStore((state) => state.incrementHierarchyVersion);
+  const incrementObjectVersion = useEditorStore((state) => state.incrementObjectVersion);
+  const objectVersion = useEditorStore((state) => state.objectVersion);
+  const mode = useEditorStore((state) => state.mode);
+  const selectedVertexIndex = useEditorStore((state) => state.selectedVertexIndex);
+  const setPanelConfig = useEditorStore((state) => state.setPanelConfig);
 
   const [groupIdDraft, setGroupIdDraft] = React.useState('');
   const [multiSpatialParentDraft, setMultiSpatialParentDraft] = React.useState('');

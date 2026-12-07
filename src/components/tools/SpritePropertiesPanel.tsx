@@ -1,22 +1,18 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useRef } from 'react';
 import { useGame } from '../../hooks/useGame';
 import { useEditorStore } from '../../store/editorStore';
 import { useNumericScrubbing } from '../editor/properties/propertiesUtils';
 
 export const SpritePropertiesPanel: React.FC = () => {
-  const { spriteVersion, incrementSpriteVersion } = useEditorStore();
+  // Version changes re-render the panel to read the mutable sprite data.
+  useEditorStore((state) => state.spriteVersion);
+  const incrementSpriteVersion = useEditorStore((state) => state.incrementSpriteVersion);
   const game = useGame();
   const spriteEditor = game.spriteEditor;
   const uiScale = game.settings.editor?.uiScale || 1.0;
   const panelRef = useRef<HTMLDivElement>(null);
 
   useNumericScrubbing(panelRef);
-
-  // Force re-render when spriteVersion changes
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    setTick((v) => v + 1);
-  }, [spriteVersion]);
 
   const handlePropChange = (field: string, value: any) => {
     (spriteEditor.sprite as any)[field] = value;

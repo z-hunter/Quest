@@ -33,7 +33,7 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
   const suppressCommandFocusUntilRef = React.useRef(0);
 
   // Editor Store State
-  const { enabled: editorEnabled } = useEditorStore();
+  const editorEnabled = useEditorStore((state) => state.enabled);
 
   // Console State for Input Unlocking
   const [isConsoleOpen, setIsConsoleOpen] = useState(false);

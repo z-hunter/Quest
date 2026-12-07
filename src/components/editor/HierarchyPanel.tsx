@@ -8,7 +8,9 @@ import { FilterInput } from '../common/FilterInput';
 
 export const HierarchyPanel: React.FC = () => {
   const game = useGame();
-  const { hierarchyVersion, selectedObjectId, selectedObjectKeys } = useEditorStore();
+  const hierarchyVersion = useEditorStore((state) => state.hierarchyVersion);
+  const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
+  const selectedObjectKeys = useEditorStore((state) => state.selectedObjectKeys);
   const [filterText, setFilterText] = React.useState('');
   const [collapsedNodes, setCollapsedNodes] = React.useState<Set<string>>(new Set());
   const filterInputRef = React.useRef<HTMLInputElement | null>(null);
