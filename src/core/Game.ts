@@ -1143,10 +1143,10 @@ export class Game implements IGame {
   }
 
   resize(width: number, height: number): void {
-    const changed = this.rendererCanvas.width !== width || this.rendererCanvas.height !== height;
-    this.rendererCanvas.width = width;
-    this.rendererCanvas.height = height;
-    if (changed) this.virtualScreen?.clearPersistence();
+    if (this.rendererCanvas.width === width && this.rendererCanvas.height === height) return;
+    if (this.rendererCanvas.width !== width) this.rendererCanvas.width = width;
+    if (this.rendererCanvas.height !== height) this.rendererCanvas.height = height;
+    this.virtualScreen?.clearPersistence();
   }
 
   setScreenProfile(profile: ScreenProfile): void {
