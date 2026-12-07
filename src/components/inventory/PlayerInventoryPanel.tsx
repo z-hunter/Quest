@@ -1,10 +1,19 @@
 import React from 'react';
-import { Game } from '../../core/Game';
-import { Entity } from '../../entities/Entity';
+import type { Game } from '../../core/Game';
+import type { Entity } from '../../entities/Entity';
 import { InventoryEntityCanvas } from './InventoryEntityCanvas';
 
 type PlayerInventoryPanelProps = {
   game: Game;
+};
+
+const getInventorySignature = (game: Game): string => {
+  const inventorySignature = game.inventory
+    .filter((entity) => !entity.disabled)
+    .map((entity) => entity.name)
+    .join('|');
+  const previewSignature = game.getInventoryPreviewEntity()?.name || '';
+  return `${inventorySignature}::${previewSignature}`;
 };
 
 export const PlayerInventoryPanel: React.FC<PlayerInventoryPanelProps> = ({ game }) => {
@@ -15,6 +24,7 @@ export const PlayerInventoryPanel: React.FC<PlayerInventoryPanelProps> = ({ game
   const knownInventoryItemsRef = React.useRef<Set<string>>(
     new Set(game.inventory.filter((entity) => !entity.disabled).map((entity) => entity.name))
   );
+  const inventorySignatureRef = React.useRef(getInventorySignature(game));
 
   const syncInventoryArrivals = React.useCallback(() => {
     const currentItems = game.inventory
@@ -47,33 +57,25 @@ export const PlayerInventoryPanel: React.FC<PlayerInventoryPanelProps> = ({ game
   }, [game]);
 
   React.useEffect(() => {
+    inventorySignatureRef.current = getInventorySignature(game);
     return game.subscribeInventoryUi(() => {
+      inventorySignatureRef.current = getInventorySignature(game);
       syncInventoryArrivals();
       forceRefresh((value) => value + 1);
     });
   }, [game, syncInventoryArrivals]);
 
   React.useEffect(() => {
-    let rafId = 0;
-    let lastSignature = '';
-
-    const tick = () => {
-      const inventorySignature = game.inventory
-        .filter((entity) => !entity.disabled)
-        .map((entity) => entity.name)
-        .join('|');
-      const previewSignature = game.getInventoryPreviewEntity()?.name || '';
-      const nextSignature = `${inventorySignature}::${previewSignature}`;
-      if (nextSignature !== lastSignature) {
-        lastSignature = nextSignature;
+    const intervalId = window.setInterval(() => {
+      const signature = getInventorySignature(game);
+      if (signature !== inventorySignatureRef.current) {
+        inventorySignatureRef.current = signature;
         syncInventoryArrivals();
         forceRefresh((value) => value + 1);
       }
-      rafId = window.requestAnimationFrame(tick);
-    };
+    }, 500);
 
-    tick();
-    return () => window.cancelAnimationFrame(rafId);
+    return () => window.clearInterval(intervalId);
   }, [game, syncInventoryArrivals]);
 
   React.useEffect(() => {

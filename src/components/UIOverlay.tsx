@@ -1,9 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { lazy, Suspense, useState, useEffect } from 'react';
 import { Game } from '../core/Game';
-import { FileBrowser } from './FileBrowser';
 import { useEditorStore } from '../store/editorStore';
 import { ConsoleOverlay } from './ConsoleOverlay';
 import { InventoryEntityCanvas } from './inventory/InventoryEntityCanvas';
+
+const FileBrowser = lazy(() =>
+  import('./FileBrowser').then(({ FileBrowser }) => ({ default: FileBrowser }))
+);
 
 interface UIOverlayProps {
   game: Game | null;
@@ -434,14 +437,16 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
             height: '100%',
           }}
         >
-          <FileBrowser
-            mode={fileBrowser.mode}
-            directory={fileBrowser.dir}
-            onConfirm={handleBrowserConfirm}
-            onCancel={handleBrowserCancel}
-            extension={fileBrowser.extension}
-            title={fileBrowser.title}
-          />
+          <Suspense fallback={<div className="file-browser-modal" aria-hidden="true" />}>
+            <FileBrowser
+              mode={fileBrowser.mode}
+              directory={fileBrowser.dir}
+              onConfirm={handleBrowserConfirm}
+              onCancel={handleBrowserCancel}
+              extension={fileBrowser.extension}
+              title={fileBrowser.title}
+            />
+          </Suspense>
         </div>
       )}
 

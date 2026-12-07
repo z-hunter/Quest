@@ -1,16 +1,37 @@
-import { useState, useEffect } from 'react';
+import { lazy, Suspense, useState, useEffect } from 'react';
 import { GameCanvas } from './components/GameCanvas';
 import { UIOverlay } from './components/UIOverlay';
-import { HierarchyPanel } from './components/editor/HierarchyPanel';
-import { PropertiesPanel } from './components/editor/PropertiesPanel';
-import { EditorBottomMenu } from './components/editor/EditorBottomMenu';
-import { SpritePropertiesPanel } from './components/tools/SpritePropertiesPanel';
-import { SpriteBottomMenu } from './components/tools/SpriteBottomMenu';
 import { PlayerInventoryPanel } from './components/inventory/PlayerInventoryPanel';
 import { useEditorStore } from './store/editorStore';
 import { Game } from './core/Game';
 import './index.css';
 import './editor.css';
+
+const HierarchyPanel = lazy(() =>
+  import('./components/editor/HierarchyPanel').then(({ HierarchyPanel }) => ({
+    default: HierarchyPanel,
+  }))
+);
+const PropertiesPanel = lazy(() =>
+  import('./components/editor/PropertiesPanel').then(({ PropertiesPanel }) => ({
+    default: PropertiesPanel,
+  }))
+);
+const EditorBottomMenu = lazy(() =>
+  import('./components/editor/EditorBottomMenu').then(({ EditorBottomMenu }) => ({
+    default: EditorBottomMenu,
+  }))
+);
+const SpritePropertiesPanel = lazy(() =>
+  import('./components/tools/SpritePropertiesPanel').then(({ SpritePropertiesPanel }) => ({
+    default: SpritePropertiesPanel,
+  }))
+);
+const SpriteBottomMenu = lazy(() =>
+  import('./components/tools/SpriteBottomMenu').then(({ SpriteBottomMenu }) => ({
+    default: SpriteBottomMenu,
+  }))
+);
 
 function App() {
   const [game, setGame] = useState<Game | null>(null);
@@ -56,7 +77,11 @@ function App() {
     <div className="app-container">
       <div className="workspace-row">
         {/* Left Panel - Hierarchy or Empty/SpriteList */}
-        {showLayout && (editorEnabled && !spriteEditorEnabled ? <HierarchyPanel /> : null)}
+        {showLayout && editorEnabled && !spriteEditorEnabled && (
+          <Suspense fallback={<div className="editor-sidebar left" aria-hidden="true" />}>
+            <HierarchyPanel />
+          </Suspense>
+        )}
         {/* TODO: Sprite List? */}
 
         {/* Center Column: Game + Bottom Menu */}
@@ -72,21 +97,27 @@ function App() {
           </div>
 
           {/* Bottom Bar - moved INSIDE the center column */}
-          {showLayout &&
-            (spriteEditorEnabled ? (
-              <SpriteBottomMenu />
-            ) : editorEnabled ? (
-              <EditorBottomMenu />
-            ) : null)}
+          {showLayout && (
+            <Suspense fallback={<div className="editor-bottom-menu" aria-hidden="true" />}>
+              {spriteEditorEnabled ? (
+                <SpriteBottomMenu />
+              ) : editorEnabled ? (
+                <EditorBottomMenu />
+              ) : null}
+            </Suspense>
+          )}
         </div>
 
         {/* Right Panel - Properties */}
-        {showLayout &&
-          (spriteEditorEnabled ? (
-            <SpritePropertiesPanel />
-          ) : editorEnabled ? (
-            <PropertiesPanel />
-          ) : null)}
+        {showLayout && (
+          <Suspense fallback={<div className="editor-sidebar right" aria-hidden="true" />}>
+            {spriteEditorEnabled ? (
+              <SpritePropertiesPanel />
+            ) : editorEnabled ? (
+              <PropertiesPanel />
+            ) : null}
+          </Suspense>
+        )}
       </div>
     </div>
   );
