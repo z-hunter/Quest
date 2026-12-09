@@ -25,7 +25,7 @@ Controls switching between gameplay and built-in editor tools.
 | Method | Signature | Description |
 | :--- | :--- | :--- |
 | `getMode()` | `() => 'game' \| 'scene-editor' \| 'sprite-editor'` | Returns the currently active application mode. |
-| `setMode(mode)` | `(mode: 'game' \| 'scene-editor' \| 'sprite-editor') => void` | Cleanly switches to the specified mode. |
+| `setMode(mode)` | `(mode: 'game' \| 'scene-editor' \| 'sprite-editor') => void \| Promise<void>` | Switches modes. Await it to include the first load of an editor. |
 
 #### Mode Behavior:
 - `'game'`: Closes Scene Editor and Sprite Editor; restores gameplay parser input focus.

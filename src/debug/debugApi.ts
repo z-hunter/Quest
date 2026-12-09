@@ -1,4 +1,4 @@
-import type { Game } from '../core/Game';
+import type { Game, QuestAppMode } from '../core/Game';
 import { useEditorStore } from '../store/editorStore';
 import { isTauriRuntime } from '../platform/fileApi';
 import { SoundManager } from '../systems/SoundManager';
@@ -6,7 +6,7 @@ import type { ConsoleLine, ConsoleLineType } from '../core/Console';
 import { normalizeGroupIdList } from '../utils/GroupIds';
 import type { Box3DRenderDiagnostics, Box3DRenderProfile } from '../graphics/SceneRenderer';
 
-export type QuestAppMode = 'game' | 'scene-editor' | 'sprite-editor';
+export type { QuestAppMode } from '../core/Game';
 
 export interface ObjectDescriptor {
   id: string;
@@ -59,10 +59,10 @@ export interface QuestDebugApi {
   // Modes
   modes: {
     getMode: () => QuestAppMode;
-    setMode: (mode: QuestAppMode) => void;
+    setMode: (mode: QuestAppMode) => void | Promise<void>;
   };
   getMode: () => QuestAppMode;
-  setMode: (mode: QuestAppMode) => void;
+  setMode: (mode: QuestAppMode) => void | Promise<void>;
 
   // Scenes
   scenes: {
@@ -189,75 +189,8 @@ function syncDomModeDataset(mode: QuestAppMode): void {
 }
 
 export function createDebugApi(game: Game): QuestDebugApi {
-  // Modes implementation
-  const getMode = (): QuestAppMode => {
-    const store = useEditorStore.getState();
-    if (store.spriteEditorEnabled || (game.spriteEditor && game.spriteEditor.active)) {
-      return 'sprite-editor';
-    }
-    if (store.enabled || (game.editor && game.editor.enabled)) {
-      return 'scene-editor';
-    }
-    return 'game';
-  };
-
-  const setMode = (mode: QuestAppMode): void => {
-    const parserInput = game.getCommandInput?.();
-
-    if (mode === 'game') {
-      if (game.spriteEditor && game.spriteEditor.active) {
-        game.spriteEditor.toggle(false);
-      }
-      if (game.editor && game.editor.enabled) {
-        game.editor.toggle();
-      }
-      useEditorStore.getState().toggle(false);
-      useEditorStore.getState().toggleSpriteEditor(false);
-
-      if (parserInput) {
-        parserInput.disabled = false;
-      }
-    } else if (mode === 'scene-editor') {
-      if (game.spriteEditor && game.spriteEditor.active) {
-        game.spriteEditor.toggle(false);
-      }
-      useEditorStore.getState().toggleSpriteEditor(false);
-
-      if (game.editor && !game.editor.enabled) {
-        game.editor.toggle();
-      }
-      useEditorStore.getState().toggle(true);
-
-      const scene = game.sceneManager.currentScene;
-      if (scene) {
-        useEditorStore.getState().setSceneInfo(scene.name, scene.filename || '');
-      }
-
-      if (parserInput) {
-        parserInput.blur();
-        parserInput.disabled = true;
-      }
-    } else if (mode === 'sprite-editor') {
-      if (game.editor && game.editor.enabled) {
-        game.editor.toggle();
-      }
-      useEditorStore.getState().toggle(false);
-
-      if (game.spriteEditor) {
-        game.spriteEditor.toggle(true);
-      }
-      useEditorStore.getState().toggleSpriteEditor(true);
-
-      if (parserInput) {
-        parserInput.blur();
-        parserInput.disabled = true;
-      }
-    }
-
-    syncDomModeDataset(mode);
-  };
-
-  // Sync initial mode to DOM dataset
+  const getMode = (): QuestAppMode => game.getEditorMode();
+  const setMode = (mode: QuestAppMode): void | Promise<void> => game.setEditorMode(mode);
   syncDomModeDataset(getMode());
 
   // Scenes implementation

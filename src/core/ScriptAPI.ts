@@ -291,9 +291,7 @@ export class ScriptAPI {
    * Useful for creating granular undo points within a script.
    */
   saveCheckpoint() {
-    if (this.game.editor) {
-      this.game.editor.saveUndoState();
-    }
+    this.game.saveEditorCheckpoint();
   }
 
   // --- Audio API ---

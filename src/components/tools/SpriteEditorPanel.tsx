@@ -1,5 +1,5 @@
 import React from 'react';
-import { useGame } from '../../hooks/useGame';
+import { useSpriteEditorGame } from '../../hooks/useGame';
 import { useEditorStore } from '../../store/editorStore';
 
 export const SpriteEditorPanel: React.FC = () => {
@@ -7,7 +7,7 @@ export const SpriteEditorPanel: React.FC = () => {
   useEditorStore((state) => state.spriteVersion);
   useEditorStore((state) => state.hierarchyVersion);
   const incrementSpriteVersion = useEditorStore((state) => state.incrementSpriteVersion);
-  const game = useGame();
+  const game = useSpriteEditorGame();
   const spriteEditor = game.spriteEditor;
   const uiScale = game.settings.editor?.uiScale || 1.0;
 
@@ -21,7 +21,10 @@ export const SpriteEditorPanel: React.FC = () => {
     <div className="sprite-panel" style={{ zIndex: 2000, fontSize: `${12 * uiScale}px` }}>
       <div className="sprite-panel-header">
         <span className="font-bold text-yellow-500">SPRITE EDITOR ({uiScale.toFixed(1)}x)</span>
-        <button className="e-btn e-btn-red e-btn-small" onClick={() => spriteEditor.toggle(false)}>
+        <button
+          className="e-btn e-btn-red e-btn-small"
+          onClick={() => void game.setEditorMode('game')}
+        >
           [X]
         </button>
       </div>
@@ -45,7 +48,7 @@ export const SpriteEditorPanel: React.FC = () => {
             <button
               className="e-btn"
               style={{ flex: 1 }}
-              onClick={() => spriteEditor.switchToSceneEditor()}
+              onClick={() => void game.setEditorMode('scene-editor')}
             >
               To Scene (F1)
             </button>

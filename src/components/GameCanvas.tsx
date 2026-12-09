@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Game } from '../core/Game';
+import { Game, SPRITE_EDITOR_HASH } from '../core/Game';
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from '../core/Resolution';
 import { getQuestScreenMode } from '../core/displaySettings';
 import { useEditorStore } from '../store/editorStore';
@@ -35,16 +35,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
       // Initialize Game with BOTH canvases
       // canvasRef -> WebGL (CRT)
       // uiCanvasRef -> 2D (UI/Input)
+      // Fast Refresh can recreate the engine while the editor store stays mounted.
+      const { enabled, spriteEditorEnabled } = useEditorStore.getState();
+      if (enabled || spriteEditorEnabled) {
+        useEditorStore.setState({ enabled: false, spriteEditorEnabled: false });
+      }
       const game = new Game(canvasRef.current, uiCanvasRef.current, editorOverlayCanvasRef.current);
       gameRef.current = game;
-      // Fast Refresh can recreate the engine while the editor store stays mounted.
-      if (useEditorStore.getState().enabled) game.editor.toggle();
-
-      // Start Game Loop
       game.start();
-
-      // Pass game instance up to parent (for UI to bind)
       onGameInit(game);
+      if (window.location.hash !== SPRITE_EDITOR_HASH) {
+        if (spriteEditorEnabled) void game.setEditorMode('sprite-editor');
+        else if (enabled) void game.setEditorMode('scene-editor');
+      }
 
       const savedZoom = game.settings.editor?.viewportZoom;
       if (savedZoom === 'fit' || savedZoom === '1' || savedZoom === '1.5' || savedZoom === '2') {

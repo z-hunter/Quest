@@ -1,6 +1,6 @@
 import { AssetLoader } from './AssetLoader';
 import { SceneManager } from '../scene/SceneManager';
-import { SceneEditor } from '../tools/SceneEditor';
+import type { SceneEditor } from '../tools/SceneEditor';
 import { Entity } from '../entities/Entity';
 import type { Actor } from '../entities/Actor';
 import { TextAssetManager } from './TextAssetManager';
@@ -17,7 +17,8 @@ export interface IGame {
   assets: AssetLoader;
   textAssets: TextAssetManager;
   sceneManager: SceneManager;
-  editor: SceneEditor;
+  editor: SceneEditor | null;
+  saveEditorCheckpoint(): void;
   inventory: Entity[];
   inventoryManager: InventoryManager;
   actorNavigation: ActorNavigationService;

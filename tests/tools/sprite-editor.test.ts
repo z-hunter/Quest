@@ -16,11 +16,12 @@ describe('SpriteEditor direct manipulation', () => {
     previousGame = Game.instance;
     vi.stubGlobal('document', {
       activeElement: null,
+      documentElement: { dataset: {} },
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
       getElementById: vi.fn(() => null),
     });
-    vi.stubGlobal('window', { addEventListener: vi.fn() });
+    vi.stubGlobal('window', { addEventListener: vi.fn(), location: { hash: '' } });
     vi.stubGlobal('HTMLInputElement', class {});
     vi.stubGlobal('HTMLTextAreaElement', class {});
     vi.stubGlobal('HTMLSelectElement', class {});
@@ -351,6 +352,8 @@ describe('SpriteEditor direct manipulation', () => {
     editor.active = true;
     (editor as any).drag = { kind: 'pan', last: { x: 1, y: 1 } };
     game.canvas.style.cursor = 'grabbing';
+    game.spriteEditor = editor;
+    game.editorModeRequest = 0;
     game.editor = {
       enabled: false,
       toggle() {
@@ -362,7 +365,8 @@ describe('SpriteEditor direct manipulation', () => {
       enabledDuringResume = game.editor.enabled;
     });
 
-    editor.switchToSceneEditor();
+    Object.setPrototypeOf(game, Game.prototype);
+    game.setEditorMode('scene-editor');
 
     expect(enabledDuringResume).toBe(true);
     expect(editor.active).toBe(false);

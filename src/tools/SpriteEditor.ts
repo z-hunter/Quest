@@ -230,10 +230,7 @@ export class SpriteEditor {
 
     let handled = false;
 
-    if (e.key === 'F1') {
-      this.switchToSceneEditor();
-      handled = true;
-    } else if (e.key === 'F2') {
+    if (e.key === 'F2') {
       if (e.shiftKey) {
         this.saveSprite(true); // Shift+F2 = Save As
       } else {
@@ -245,9 +242,6 @@ export class SpriteEditor {
       handled = true;
     } else if (e.key === 'F4') {
       this.newSprite();
-      handled = true;
-    } else if (e.key === 'F5') {
-      this.toggle(false);
       handled = true;
     } else if (e.key === 'F6') {
       if (this.isDirty) {
@@ -272,11 +266,6 @@ export class SpriteEditor {
 
     // Only now do we respect input focus for other keys
     if (isInputFocused) return;
-  }
-
-  switchToSceneEditor(): void {
-    if (this.game.editor && !this.game.editor.enabled) this.game.editor.toggle();
-    this.toggle(false);
   }
 
   updateUI(): void {

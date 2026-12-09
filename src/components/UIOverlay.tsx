@@ -36,7 +36,7 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
   const suppressCommandFocusUntilRef = React.useRef(0);
 
   // Editor Store State
-  const editorEnabled = useEditorStore((state) => state.enabled);
+  const editorEnabled = useEditorStore((state) => state.enabled || state.spriteEditorEnabled);
 
   // Console State for Input Unlocking
   const [isConsoleOpen, setIsConsoleOpen] = useState(false);
@@ -55,11 +55,6 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
       game.onRequestChoiceDialog = (title, dialogMessage, options, onResolve) => {
         setChoiceDialog({ title, message: dialogMessage, options, onResolve });
       };
-
-      // Initialize UI bindings
-      setTimeout(() => {
-        game.bindUI();
-      }, 0);
     }
   }, [game]);
 
@@ -243,20 +238,6 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
               }
 
               // Layer 2: React Event Fallback (fires if Global Capture misses or bubbles up)
-
-              // F1: Toggle Scene Editor
-              if (e.key === 'F1') {
-                e.preventDefault();
-                game?.editor.toggle();
-                return;
-              }
-
-              // F5: Toggle Sprite Editor
-              if (e.key === 'F5') {
-                e.preventDefault();
-                game?.spriteEditor.toggle();
-                return;
-              }
 
               // Enter: Parse Command
               if (e.key === 'Enter') {

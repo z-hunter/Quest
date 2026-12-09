@@ -1,12 +1,9 @@
-import { SceneEditor } from '../SceneEditor';
+import type { SceneEditor } from '../SceneEditor';
 import { useEditorStore } from '../../store/editorStore';
 
 export class EditorUI {
   private editor: SceneEditor;
   private uiInitialized: boolean = false;
-
-  // Cached DOM Elements
-  private elParserInput: HTMLInputElement | null = null;
 
   constructor(editor: SceneEditor) {
     this.editor = editor;
@@ -14,9 +11,6 @@ export class EditorUI {
 
   initUI(): void {
     if (this.uiInitialized) return;
-
-    // Cache command input provided by UI layer
-    this.elParserInput = this.editor.game.getCommandInput();
 
     this.setupListeners();
 
@@ -33,11 +27,11 @@ export class EditorUI {
       window.removeEventListener('mousemove', this.editor.boundMouseMoveHandler);
     if (this.editor.boundMouseUpHandler)
       window.removeEventListener('mouseup', this.editor.boundMouseUpHandler);
+    window.removeEventListener('paste', this.editor.boundPasteHandler);
     if (this.editor.boundWheelHandler)
       this.editor.game.canvas.removeEventListener('wheel', this.editor.boundWheelHandler);
 
     this.uiInitialized = false;
-    this.elParserInput = null;
   }
 
   setupListeners(): void {
@@ -58,7 +52,7 @@ export class EditorUI {
   toggle(): void {
     this.editor.enabled = !this.editor.enabled;
 
-    const parserInput = this.elParserInput;
+    const parserInput = this.editor.game.getCommandInput();
     // editor-wrapper might be controlled by React now, but if it exists in index.html/App structure for layout, we toggle it.
     // CHECK: App.tsx conditionally renders components based on store, so manual class toggling might be redundant
     // IF the wrapper is the parent of the React roots.

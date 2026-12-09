@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createDebugApi } from '../../src/debug/debugApi';
+import { Game } from '../../src/core/Game';
 import { useEditorStore } from '../../src/store/editorStore';
 import { createDefaultQuestSettings } from '../../src/core/displaySettings';
 
@@ -117,7 +118,8 @@ describe('Quest Playwright Debug API', () => {
       }),
     };
 
-    mockGame = {
+    mockGame = Object.assign(Object.create(Game.prototype), {
+      editorModeRequest: 0,
       sceneManager: {
         currentScene: mockScene,
         loadScene: vi.fn().mockResolvedValue(undefined),
@@ -127,6 +129,9 @@ describe('Quest Playwright Debug API', () => {
         toggle: vi.fn(function (this: any) {
           this.enabled = !this.enabled;
           useEditorStore.getState().toggle(this.enabled);
+          if (this.enabled) {
+            useEditorStore.getState().setSceneInfo(mockScene.name, mockScene.filename);
+          }
         }),
         refreshHierarchy: vi.fn(),
       },
@@ -181,7 +186,7 @@ describe('Quest Playwright Debug API', () => {
       update: vi.fn(),
       render: vi.fn(),
       loop: vi.fn(),
-    };
+    });
   });
 
   afterEach(() => {
@@ -222,6 +227,21 @@ describe('Quest Playwright Debug API', () => {
       expect(useEditorStore.getState().spriteEditorEnabled).toBe(false);
       expect(mockCommandInput.disabled).toBe(false);
       expect(document.documentElement.dataset.questMode).toBe('game');
+    });
+
+    it('does not open a pending editor after switching back to the game', async () => {
+      mockGame.spriteEditor = null;
+      const api = createDebugApi(mockGame);
+
+      const pending = api.modes.setMode('sprite-editor');
+      expect(pending).toBeInstanceOf(Promise);
+      expect(api.modes.getMode()).toBe('game');
+      api.modes.setMode('game');
+      await pending;
+
+      expect(mockGame.spriteEditor).toBeNull();
+      expect(api.modes.getMode()).toBe('game');
+      expect(mockCommandInput.disabled).toBe(false);
     });
   });
 

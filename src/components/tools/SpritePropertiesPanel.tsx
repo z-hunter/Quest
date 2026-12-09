@@ -1,5 +1,5 @@
 import React, { useRef } from 'react';
-import { useGame } from '../../hooks/useGame';
+import { useSpriteEditorGame } from '../../hooks/useGame';
 import { useEditorStore } from '../../store/editorStore';
 import { useNumericScrubbing } from '../editor/properties/propertiesUtils';
 
@@ -7,7 +7,7 @@ export const SpritePropertiesPanel: React.FC = () => {
   // Version changes re-render the panel to read the mutable sprite data.
   useEditorStore((state) => state.spriteVersion);
   const incrementSpriteVersion = useEditorStore((state) => state.incrementSpriteVersion);
-  const game = useGame();
+  const game = useSpriteEditorGame();
   const spriteEditor = game.spriteEditor;
   const uiScale = game.settings.editor?.uiScale || 1.0;
   const panelRef = useRef<HTMLDivElement>(null);
@@ -36,7 +36,7 @@ export const SpritePropertiesPanel: React.FC = () => {
     >
       <div className="editor-header">
         <span>SPRITE PROPERTIES</span>
-        <button className="e-btn" onClick={() => spriteEditor.toggle(false)}>
+        <button className="e-btn" onClick={() => void game.setEditorMode('game')}>
           X
         </button>
       </div>

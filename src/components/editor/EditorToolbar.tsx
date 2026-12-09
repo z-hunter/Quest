@@ -1,5 +1,5 @@
 import React from 'react';
-import { useGame } from '../../hooks/useGame';
+import { useSceneEditorGame } from '../../hooks/useGame';
 import undoIcon from '../../assets/arrow-counter-clockwise.svg';
 import pasteIcon from '../../assets/clipboard-text.svg';
 import copyIcon from '../../assets/copy-simple.svg';
@@ -8,7 +8,7 @@ import loadIcon from '../../assets/folder-open.svg';
 import deleteIcon from '../../assets/trash.svg';
 
 export const EditorToolbar: React.FC = () => {
-  const game = useGame();
+  const game = useSceneEditorGame();
   const uiScale = game?.settings?.editor?.uiScale || 1.0;
 
   const handleDelete = () => {

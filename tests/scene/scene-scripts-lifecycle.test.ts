@@ -290,4 +290,30 @@ describe('scene script lifecycle', () => {
       fields: { name: { kind: 'replace', value: 'Runtime name' } },
     });
   });
+
+  it('starts text and audio preloads together and waits for both before refreshing the editor', async () => {
+    const fixture = createSceneFixture('preload-room');
+    const manager = useRuntimeSceneManager(fixture);
+    const audio = Promise.withResolvers<void>();
+    const text = Promise.withResolvers<void>();
+    const preloadAudio = vi
+      .spyOn(manager as any, 'preloadSwitchSounds')
+      .mockReturnValue(audio.promise);
+    const preloadText = vi
+      .spyOn(fixture.game.textAssets, 'preloadScene')
+      .mockReturnValue(text.promise);
+    const refresh = vi.spyOn(fixture.game.editor as any, 'refreshHierarchy');
+
+    const load = manager.loadSceneData(fixture.scene.toJSON(), 'preload-room');
+
+    expect(preloadAudio).toHaveBeenCalledOnce();
+    expect(preloadText).toHaveBeenCalledOnce();
+    text.resolve();
+    await text.promise;
+    expect(refresh).not.toHaveBeenCalled();
+
+    audio.resolve();
+    await load;
+    expect(refresh).toHaveBeenCalledOnce();
+  });
 });

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useEditorStore } from '../../../store/editorStore';
-import { useGame } from '../../../hooks/useGame';
+import { useSceneEditorGame } from '../../../hooks/useGame';
 import { readProjectFile } from '../../../platform/fileApi';
 
 import { PropertiesContext, type PropertiesContextValue } from './PropertiesContext';
@@ -41,7 +41,7 @@ function getEditorTextAssetId(obj: { name?: string; groupID?: string | null }): 
 }
 
 export const PropertiesPanel: React.FC = () => {
-  const game = useGame();
+  const game = useSceneEditorGame();
   const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
   const selectedObjectType = useEditorStore((state) => state.selectedObjectType);
   const incrementHierarchyVersion = useEditorStore((state) => state.incrementHierarchyVersion);
@@ -1026,7 +1026,7 @@ export const PropertiesPanel: React.FC = () => {
               </button>
             )}
           </div>
-          <button className="e-btn" onClick={() => useEditorStore.getState().toggle(false)}>
+          <button className="e-btn" onClick={() => void game.setEditorMode('game')}>
             X
           </button>
         </div>

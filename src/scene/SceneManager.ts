@@ -660,9 +660,10 @@ export class SceneManager {
       this.syncSceneRegistration(newScene, undefined, data);
       this.cacheScene(newScene, false);
       this.switchTo(newScene.id, undefined, activateScripts);
-      await this.preloadSwitchSounds(newScene);
-      if (this.disposed) return;
-      await this.game.textAssets.preloadScene(newScene);
+      await Promise.all([
+        this.preloadSwitchSounds(newScene),
+        this.game.textAssets.preloadScene(newScene),
+      ]);
       if (this.disposed) return;
       StateEventSystem.syncSceneStateParserNotes(this.game, newScene);
       this.syncSceneRegistration(newScene, undefined, newScene.toJSON(), !hasLifecycleScripts);

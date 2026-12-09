@@ -1,5 +1,5 @@
 import React from 'react';
-import { useGame } from '../../hooks/useGame';
+import { useSceneEditorGame } from '../../hooks/useGame';
 import { useEditorStore } from '../../store/editorStore';
 
 type ModifierMode = 'base' | 'shift' | 'alt' | 'ctrl';
@@ -12,9 +12,8 @@ type MenuEntry = {
 };
 
 export const EditorBottomMenu: React.FC = () => {
-  const game = useGame();
+  const game = useSceneEditorGame();
   const editorEnabled = useEditorStore((state) => state.enabled);
-  const toggle = useEditorStore((state) => state.toggle);
   const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
   const selectedObjectType = useEditorStore((state) => state.selectedObjectType);
   const selectedObjectKeys = useEditorStore((state) => state.selectedObjectKeys);
@@ -113,7 +112,7 @@ export const EditorBottomMenu: React.FC = () => {
 
     switch (action) {
       case 'F1':
-        toggle(false);
+        void game.setEditorMode('game');
         break; // Close Editor
       case 'F2':
         editor.saveScene(false);
@@ -134,7 +133,7 @@ export const EditorBottomMenu: React.FC = () => {
         editor.newScene();
         break;
       case 'F5':
-        game.spriteEditor.toggle(true);
+        void game.setEditorMode('sprite-editor');
         break;
       case 'F9':
         editor.selectObject('SETTINGS');

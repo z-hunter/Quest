@@ -1,5 +1,5 @@
 import React from 'react';
-import type { Game } from '../../../core/Game';
+import type { SceneEditorGame } from '../../../hooks/useGame';
 import type { SceneObject } from '../../../entities/SceneObject';
 
 export type SelectedObjectType =
@@ -19,7 +19,7 @@ export type Mode = 'edit' | 'select' | 'DRAW' | string | null;
 export type ObjType = SceneObject | Record<string, any> | null;
 
 export interface PropertiesContextValue<T extends ObjType = ObjType> {
-  game: Game;
+  game: SceneEditorGame;
   obj: T;
   selectedObjectType: SelectedObjectType;
   selectedObjectId: string | null;

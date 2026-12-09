@@ -1,10 +1,9 @@
 import React from 'react';
-import { useGame } from '../../../hooks/useGame';
+import { useSceneEditorGame } from '../../../hooks/useGame';
 import { usePropertiesContext } from './PropertiesContext';
 import { Select } from '../../common/Select';
 import { Entity } from '../../../entities/Entity';
 import { Triggerbox } from '../../../entities/Triggerbox';
-import { useEditorStore } from '../../../store/editorStore';
 import { normalizeGroupIdList } from '../../../utils/GroupIds';
 
 import {
@@ -44,7 +43,7 @@ export const MultiSelectionProperties: React.FC<MultiSelectionPropertiesProps> =
   getSpatialRelationOptions,
   getMultiSpatialParentOptions,
 }) => {
-  const game = useGame();
+  const game = useSceneEditorGame();
   const propertiesContext = usePropertiesContext();
 
   const { formatPanelNumber, setSectionRef, incrementObjectVersion, incrementHierarchyVersion } =
@@ -135,7 +134,7 @@ export const MultiSelectionProperties: React.FC<MultiSelectionPropertiesProps> =
             {propertiesContext.anyExpanded ? '▼' : '▶'}
           </button>
         </div>
-        <button className="e-btn" onClick={() => useEditorStore.getState().toggle(false)}>
+        <button className="e-btn" onClick={() => void game.setEditorMode('game')}>
           X
         </button>
       </div>
