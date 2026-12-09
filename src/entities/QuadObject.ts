@@ -50,11 +50,25 @@ export interface QuadSurfaceMetrics {
   referenceAxisV: QuadPoint;
 }
 
-function flipTexturePoint(point: QuadPoint, flipX: boolean, flipY: boolean): QuadPoint {
-  return {
-    x: flipX ? 1 - point.x : point.x,
-    y: flipY ? 1 - point.y : point.y,
-  };
+function mapTexturePoint(
+  point: QuadPoint,
+  flipX: boolean,
+  flipY: boolean,
+  rotation: number
+): QuadPoint {
+  let { x, y } = point;
+  if (flipX) x = 1 - x;
+  if (flipY) y = 1 - y;
+  switch (rotation) {
+    case 90:
+      return { x: y, y: 1 - x };
+    case 180:
+      return { x: 1 - x, y: 1 - y };
+    case 360:
+      return { x, y };
+    default:
+      return { x, y };
+  }
 }
 
 /** Maps the unit square (u, v) to a Quad's screen-space vertices. */
@@ -809,11 +823,28 @@ function drawAffineTexture(
   p2: QuadPoint,
   p3: QuadPoint,
   flipX = false,
-  flipY = false
+  flipY = false,
+  rotation = 0
 ): void {
-  const origin = flipX ? (flipY ? p2 : p1) : flipY ? p3 : p0;
-  const xTarget = flipY ? (flipX ? p3 : p2) : flipX ? p0 : p1;
-  const yTarget = flipY ? (flipX ? p1 : p0) : flipX ? p2 : p3;
+  const corners = [p0, p1, p2, p3];
+  const destinationFor = (x: number, y: number) =>
+    corners.find((_, index) => {
+      const uv = mapTexturePoint(
+        [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 1, y: 1 },
+          { x: 0, y: 1 },
+        ][index],
+        flipX,
+        flipY,
+        rotation
+      );
+      return uv.x === x && uv.y === y;
+    })!;
+  const origin = destinationFor(0, 0);
+  const xTarget = destinationFor(1, 0);
+  const yTarget = destinationFor(0, 1);
   ctx.save();
   ctx.transform(
     (xTarget.x - origin.x) / frame.w,
@@ -1001,6 +1032,7 @@ export class QuadObject extends Entity {
 
   // Texture Props
   textureMode: QuadTextureMode = 'stretch';
+  textureRotation: 0 | 90 | 180 | 360 = 0;
   tileScaleX: number = 1.0;
   tileScaleY: number = 1.0;
   hqTexture: boolean = false;
@@ -1038,6 +1070,7 @@ export class QuadObject extends Entity {
     'spriteName',
     'flipX',
     'flipY',
+    'textureRotation',
     'textureMode',
     'tileScaleX',
     'tileScaleY',
@@ -1124,7 +1157,18 @@ export class QuadObject extends Entity {
     textureCtx.save();
     clipToQuad(textureCtx, clipVerts);
     if (flatTexture && !this.hqTexture) {
-      drawAffineTexture(textureCtx, this.image, frame, v0, v1, v2, v3, this.flipX, this.flipY);
+      drawAffineTexture(
+        textureCtx,
+        this.image,
+        frame,
+        v0,
+        v1,
+        v2,
+        v3,
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
       textureCtx.restore();
       if (needsTextureLayer) this.drawTextureLayer(ctx, screenVerts, blendMode);
       return true;
@@ -1156,10 +1200,21 @@ export class QuadObject extends Entity {
           screenVerts: points,
           width: textureCtx.canvas.width,
           height: textureCtx.canvas.height,
-          repeatsX: isStretch ? 1 : 1 / clampTextureTileScale(this.tileScaleX),
-          repeatsY: isStretch ? 1 : 1 / clampTextureTileScale(this.tileScaleY),
+          repeatsX: isStretch
+            ? 1
+            : 1 /
+              clampTextureTileScale(
+                this.textureRotation === 90 ? this.tileScaleY : this.tileScaleX
+              ),
+          repeatsY: isStretch
+            ? 1
+            : 1 /
+              clampTextureTileScale(
+                this.textureRotation === 90 ? this.tileScaleX : this.tileScaleY
+              ),
           flipX: this.flipX,
           flipY: this.flipY,
+          textureRotation: this.textureRotation,
           separateFiltering: this.separateTextureFiltering,
           farBlurStart: this.farTextureBlurStart,
           farBlur: this.farTextureBlur,
@@ -1177,6 +1232,7 @@ export class QuadObject extends Entity {
       mode,
       this.tileScaleX,
       this.tileScaleY,
+      this.textureRotation,
       perspectiveAmount,
       maxError,
       this.hqTexture,
@@ -1196,14 +1252,15 @@ export class QuadObject extends Entity {
       if (profile) profile.textureMeshCacheHits = (profile.textureMeshCacheHits || 0) + 1;
     } else {
       const meshStarted = profile ? performance.now() : 0;
+      const quarterTurn = this.textureRotation === 90;
       mesh = buildQuadTextureMesh(
         v0,
         v1,
         v2,
         v3,
         mode,
-        this.tileScaleX,
-        this.tileScaleY,
+        quarterTurn ? this.tileScaleY : this.tileScaleX,
+        quarterTurn ? this.tileScaleX : this.tileScaleY,
         perspectiveAmount,
         maxError,
         compactness,
@@ -1219,10 +1276,30 @@ export class QuadObject extends Entity {
     }
     for (const cell of mesh) {
       const [p00, p10, p11, p01] = cell.points;
-      const uv00 = flipTexturePoint({ x: cell.u0, y: cell.v0 }, this.flipX, this.flipY);
-      const uv10 = flipTexturePoint({ x: cell.u1, y: cell.v0 }, this.flipX, this.flipY);
-      const uv11 = flipTexturePoint({ x: cell.u1, y: cell.v1 }, this.flipX, this.flipY);
-      const uv01 = flipTexturePoint({ x: cell.u0, y: cell.v1 }, this.flipX, this.flipY);
+      const uv00 = mapTexturePoint(
+        { x: cell.u0, y: cell.v0 },
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
+      const uv10 = mapTexturePoint(
+        { x: cell.u1, y: cell.v0 },
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
+      const uv11 = mapTexturePoint(
+        { x: cell.u1, y: cell.v1 },
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
+      const uv01 = mapTexturePoint(
+        { x: cell.u0, y: cell.v1 },
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
       if (cell.diagonal === 'forward') {
         drawTexturedTriangle(
           textureCtx,

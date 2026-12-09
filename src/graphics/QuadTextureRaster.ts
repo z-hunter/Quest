@@ -11,6 +11,7 @@ interface RasterOptions {
   repeatsY: number;
   flipX: boolean;
   flipY: boolean;
+  textureRotation?: number;
   separateFiltering?: boolean;
   farBlurStart?: number;
   farBlur?: number;
@@ -72,6 +73,7 @@ export function rasterizeQuadTexture(options: RasterOptions) {
     repeatsY,
     flipX,
     flipY,
+    textureRotation = 0,
     separateFiltering = true,
     farBlurStart = 8,
     farBlur = 0,
@@ -129,9 +131,13 @@ export function rasterizeQuadTexture(options: RasterOptions) {
     const w = wx * x + wy * y + wConstant;
     const u = (ux * x + uy * y + uConstant) / w;
     const v = (vx * x + vy * y + vConstant) / w;
+    const footprintU = Math.hypot(ux - wx * u, uy - wy * u);
+    const footprintV = Math.hypot(vx - wx * v, vy - wy * v);
     return [
-      (Math.hypot(ux - wx * u, uy - wy * u) * repeatsX * frame.w) / Math.abs(w),
-      (Math.hypot(vx - wx * v, vy - wy * v) * repeatsY * frame.h) / Math.abs(w),
+      ((textureRotation === 90 ? footprintV * repeatsY : footprintU * repeatsX) * frame.w) /
+        Math.abs(w),
+      ((textureRotation === 90 ? footprintU * repeatsX : footprintV * repeatsY) * frame.h) /
+        Math.abs(w),
     ];
   };
   let mipReference = 2;
@@ -175,6 +181,14 @@ export function rasterizeQuadTexture(options: RasterOptions) {
       if (v > 1 || repeatsY > 1) v -= Math.floor(v);
       if (flipX) u = 1 - u;
       if (flipY) v = 1 - v;
+      if (textureRotation === 90) {
+        const previousU = u;
+        u = v;
+        v = 1 - previousU;
+      } else if (textureRotation === 180) {
+        u = 1 - u;
+        v = 1 - v;
+      }
       const sx = Math.min(level.width - 1, Math.floor(u * level.width));
       const sy = Math.min(level.height - 1, Math.floor(v * level.height));
       pixels[index] = level.pixels[sy * level.width + sx];

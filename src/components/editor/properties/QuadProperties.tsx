@@ -386,7 +386,7 @@ export const QuadProperties: React.FC<QuadPropertiesProps> = ({
           {quad.spriteName && (
             <div
               className="e-row"
-              style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}
+              style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '6px' }}
             >
               <label
                 className="e-label"
@@ -410,6 +410,20 @@ export const QuadProperties: React.FC<QuadPropertiesProps> = ({
                 />
                 Flip Y
               </label>
+              <div>
+                <label className="e-label">Rotate</label>
+                <Select
+                  value={String(quad.textureRotation ?? 0)}
+                  onChange={(value) => handleChange('textureRotation', Number(value))}
+                  options={[
+                    { value: '0', label: 'None' },
+                    { value: '90', label: '90° CW' },
+                    { value: '180', label: '180°' },
+                    { value: '360', label: '360° CW' },
+                  ]}
+                  style={{ width: '100%' }}
+                />
+              </div>
             </div>
           )}
 
