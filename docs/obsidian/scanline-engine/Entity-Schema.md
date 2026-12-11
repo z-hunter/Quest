@@ -38,7 +38,7 @@ Width/height и collider dimensions — derived values: base dimension × scale.
 
 ## Subclass schemas
 
-- `QuadObject`: vertices `{x,y,p,binding?}`, sortMode, color, opacity/blend, grid fields, filled, blur, and optional textured rendering through `spriteName`, `textureMode` (`stretch|tile`), `tileScaleX/Y`, `hqTexture`, and `texturePerspective`.
+- `QuadObject`: vertices `{x,y,p,binding?}`, sortMode, color, opacity/blend, grid fields, filled, blur, and optional textured rendering through `spriteName`, `textureMode` (`stretch|tile`), and `tileScaleX/Y`. `textureOffsetX/Y` default to zero and wrap signed sprite pixel offsets within the current frame. `affineTexture` defaults to false (HD rendering) and opts into the retro affine renderer when true. The old `hqTexture` field is ignored.
 - `PolygonObject/Walkbox/Triggerbox`: polygon vertices; Walkbox mode `Invert|Add|Subtract`; Triggerbox script/components.
 - `Folder`: authoring hierarchy metadata, not a physical spatial relation.
 

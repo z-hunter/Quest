@@ -82,6 +82,7 @@ type Box3DBitmapCacheEntry = {
 
 export class SceneRenderer {
   private visualMods = new Map<Entity, VisualValues>();
+  private sharedQuadEdges = new Map<QuadObject, number>();
   private blurCanvas: HTMLCanvasElement | null = null;
   private quadBlurCanvas: HTMLCanvasElement | null = null;
   private box3dBitmapCache = new Map<number, Map<string, Box3DBitmapCacheEntry>>();
@@ -509,6 +510,48 @@ export class SceneRenderer {
     ctx.restore();
   }
 
+  private collectSharedQuadEdges(entities: Entity[], scene: Scene): void {
+    this.sharedQuadEdges.clear();
+    const edges = new Map<string, { quad: QuadObject; index: number }>();
+    for (const quad of entities) {
+      if (!(quad instanceof QuadObject) || quad.disabled || quad.visible === false) continue;
+      const mods = this.visualMods.get(quad);
+      if (
+        (mods?.opacity ?? quad.opacity) < 1 ||
+        (mods?.blur ?? quad.blur) > 0 ||
+        quad.blendMode !== 'source-over' ||
+        (!quad.image &&
+          (!quad.filled || !/^#(?:[\da-f]{3}|[\da-f]{6}|[\da-f]{6}ff)$/i.test(quad.color)))
+      )
+        continue;
+      const points = quad.getVisualVertices();
+      const winding = points.reduce((area, p, i) => {
+        const q = points[(i + 1) % points.length];
+        return area + p.x * q.y - p.y * q.x;
+      }, 0);
+      if (!Number.isFinite(winding) || winding === 0) continue;
+      const shiftX = scene.camera.x * (quad.parallax ?? 1);
+      const shiftY = scene.camera.y * (quad.parallax ?? 1);
+      const keys = points.map(
+        ({ x, y }) => `${Math.round((x - shiftX) * 1e6)},${Math.round((y - shiftY) * 1e6)}`
+      );
+      for (let i = 0; i < keys.length; i++) {
+        const p = keys[i];
+        const q = keys[(i + 1) % keys.length];
+        if (p === q) continue;
+        const [start, end] = winding > 0 ? [p, q] : [q, p];
+        const reverse = `${end}|${start}`;
+        const earlier = edges.get(reverse);
+        if (earlier && earlier.quad !== quad) {
+          // Extend the earlier draw underneath its neighbor to preserve painter order.
+          const mask = this.sharedQuadEdges.get(earlier.quad) ?? 0;
+          this.sharedQuadEdges.set(earlier.quad, mask | (1 << earlier.index));
+        }
+        edges.set(`${start}|${end}`, { quad, index: i });
+      }
+    }
+  }
+
   private renderLayer(
     ctx: CanvasRenderingContext2D,
     entities: Entity[],
@@ -528,6 +571,7 @@ export class SceneRenderer {
       const flatEntities = layerEntities.filter(
         (entity: any) => !entity.box3dWorldVertices && !entity.__box3dSurfaceAnchor
       );
+      this.collectSharedQuadEdges(flatEntities, scene);
       for (let index = 0; index < flatEntities.length; ) {
         const entity = flatEntities[index];
         if (this.canRetainFlatQuadBitmap(entity)) {
@@ -869,9 +913,11 @@ export class SceneRenderer {
           quad.checkerboard,
           quad.secondColor,
           quad.textureMode,
+          quad.textureOffsetX,
+          quad.textureOffsetY,
           quad.tileScaleX,
           quad.tileScaleY,
-          quad.hqTexture,
+          quad.affineTexture,
           quad.separateTextureFiltering,
           quad.farTextureBlurStart,
           quad.farTextureBlur,
@@ -1086,9 +1132,11 @@ export class SceneRenderer {
         quad.image ? getStaticImageCacheToken(quad.image) : null,
         quad.animator?.getCurrentFrame(),
         quad.textureMode,
+        quad.textureOffsetX,
+        quad.textureOffsetY,
         quad.tileScaleX,
         quad.tileScaleY,
-        quad.hqTexture,
+        quad.affineTexture,
         quad.separateTextureFiltering,
         quad.farTextureBlurStart,
         quad.farTextureBlur,
@@ -1109,6 +1157,7 @@ export class SceneRenderer {
         quad.checkerboard,
         quad.visible,
         quad.disabled,
+        this.sharedQuadEdges.get(quad),
         quad.vertices.map(({ x, y, p }) => [x, y, p ?? 1]),
       ]),
     ]);
@@ -1190,7 +1239,11 @@ export class SceneRenderer {
     ctx.scale(scene.camera.zoom, scene.camera.zoom);
     ctx.translate(-scene.camera.x * p, -scene.camera.y * p);
     if (entity instanceof QuadObject)
-      entity.render(ctx, { ...quadOptions, visualMods: this.visualMods.get(entity) });
+      entity.render(ctx, {
+        ...quadOptions,
+        sharedEdgeMask: this.sharedQuadEdges.get(entity),
+        visualMods: this.visualMods.get(entity),
+      });
     else entity.render(ctx, this.visualMods.get(entity));
     ctx.restore();
   }

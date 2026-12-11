@@ -1,0 +1,9 @@
+{
+  "id": "corr_wall_window",
+  "imageFile": "public/assets/corr_wall_window.png",
+  "x": 2,
+  "y": 0,
+  "width": 1252,
+  "height": 1254,
+  "frames": 1
+}

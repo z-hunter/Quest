@@ -66,6 +66,11 @@ describe('rasterizeQuadTexture', () => {
       0, 0, 255, 255,
     ]);
 
+    const middle = (2 * 4 + 1) * 4;
+    expect(Array.from(output!.data.slice(middle, middle + 4))).toEqual([255, 0, 0, 255]);
+    rasterizeQuadTexture({ ...options, perspectiveAmount: 0 });
+    expect(Array.from(output!.data.slice(middle, middle + 4))).toEqual([0, 0, 255, 255]);
+
     rasterizeQuadTexture({ ...options, repeatsX: 16 });
     expect(readPixels).toHaveBeenCalledWith(0, 0, 1, 2);
     expect(Array.from(output!.data.slice(0, 4))).toEqual([128, 128, 0, 255]);

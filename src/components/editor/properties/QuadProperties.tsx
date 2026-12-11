@@ -441,22 +441,54 @@ export const QuadProperties: React.FC<QuadPropertiesProps> = ({
                 />
               </div>
 
+              <div
+                className="e-row"
+                style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}
+              >
+                <label
+                  className="e-label"
+                  title="Horizontal offset in sprite pixels, before rotation."
+                >
+                  Offset X (px)
+                  <input
+                    type="number"
+                    className="e-input"
+                    step={1}
+                    value={quad.textureOffsetX}
+                    onChange={(e) => handleChange('textureOffsetX', e.target.value, true)}
+                  />
+                </label>
+                <label
+                  className="e-label"
+                  title="Vertical offset in sprite pixels, before rotation."
+                >
+                  Offset Y (px)
+                  <input
+                    type="number"
+                    className="e-input"
+                    step={1}
+                    value={quad.textureOffsetY}
+                    onChange={(e) => handleChange('textureOffsetY', e.target.value, true)}
+                  />
+                </label>
+              </div>
+
               <div className="e-row">
                 <label
                   className="e-label"
-                  title="Uses exact CPU texture mapping with full Surface Perspective and a convex Quad."
+                  title="Uses the classic Canvas2D affine texture renderer."
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: 0 }}
                 >
                   <input
                     type="checkbox"
-                    checked={quad.hqTexture}
-                    onChange={(e) => handleChange('hqTexture', e.target.checked)}
+                    checked={quad.affineTexture}
+                    onChange={(e) => handleChange('affineTexture', e.target.checked)}
                   />
-                  HQ Texture
+                  Affine Texture (Retro)
                 </label>
               </div>
 
-              {quad.hqTexture && (
+              {!quad.affineTexture && (
                 <>
                   <div className="e-row">
                     <label className="e-label" title="Off restores the previous shared mip level.">
