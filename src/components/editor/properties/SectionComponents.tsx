@@ -1351,6 +1351,24 @@ export const SectionComponents: React.FC = () => {
                 </div>
                 <div className="e-row">
                   <label className="e-label" style={{ fontSize: '10px' }}>
+                    Maximum P difference (default 0.15)
+                  </label>
+                  <input
+                    type="number"
+                    className="e-input"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={comp.depthTolerance ?? 0.15}
+                    onChange={(e) => {
+                      const value = Number(e.target.value);
+                      if (Number.isFinite(value) && value >= 0) comp.depthTolerance = value;
+                      incrementObjectVersion();
+                    }}
+                  />
+                </div>
+                <div className="e-row">
+                  <label className="e-label" style={{ fontSize: '10px' }}>
                     Trigger Options
                   </label>
                   <div

@@ -126,6 +126,10 @@ export class Entity extends SceneObject {
   get colliderHeight(): number {
     return this._baseColliderHeight * this.scale * this.getBoundSurfaceZoomScale();
   }
+
+  protected getColliderDimensionsAtScale(scale: number): { width: number; height: number } {
+    return { width: this._baseColliderWidth * scale, height: this._baseColliderHeight * scale };
+  }
   set colliderHeight(value: number) {
     if (this.isLoading) return;
     const s = this.scale * this.getBoundSurfaceZoomScale() || 1;

@@ -874,7 +874,10 @@ export class Scene {
     return this.scaling.min + t * (this.scaling.max - this.scaling.min);
   }
 
-  getDepthScaleFor(entity: Entity): number {
+  getDepthScaleFor(
+    entity: Entity,
+    position?: { surface: QuadObject; u: number; v: number; y: number }
+  ): number {
     if (entity.ignoreScaling) return 1;
 
     const surfaceAnchor =
@@ -896,18 +899,22 @@ export class Scene {
       const max = Number.isFinite(controller.max) ? controller.max! : 1;
       return min + v * (max - min);
     };
-    const owner = this.getNearestSpatialQuadWithComponent(entity, 'Depth scaling controller');
+    const owner = position
+      ? position.surface
+      : this.getNearestSpatialQuadWithComponent(entity, 'Depth scaling controller');
     const controller = owner?.components?.find(
       (component: any) => component?.type === 'Depth scaling controller'
     ) as { min?: number; max?: number } | undefined;
     const surfaceBinding = (entity as any).__surfaceParallaxBinding as
       | { quadName?: string; u?: number; v?: number }
       | undefined;
-    const point =
-      owner &&
-      surfaceBinding?.quadName === owner.name &&
-      Number.isFinite(surfaceBinding.u) &&
-      Number.isFinite(surfaceBinding.v)
+    // The controller uses authored distance even when the binding uses a corrected grid.
+    const point = position
+      ? position.surface.getGridPointAt(position.u, position.v, false, false)
+      : owner &&
+          surfaceBinding?.quadName === owner.name &&
+          Number.isFinite(surfaceBinding.u) &&
+          Number.isFinite(surfaceBinding.v)
         ? owner.getGridPointAt(surfaceBinding.u!, surfaceBinding.v!, false, false)
         : surfaceAnchor;
     const metrics = owner?.getSurfaceMetricsAt(point.x, point.y, false, false, false);
@@ -916,10 +923,11 @@ export class Scene {
     // Scene Depth Scaling is world-space fallback behavior. Unlike a Quad
     // controller, it must not react to camera motion or an Entity's P layer.
     const sceneScalingY =
-      entity.type === 'Quad'
+      position?.y ??
+      (entity.type === 'Quad'
         ? (entity as QuadObject).vertices.reduce((sum, vertex) => sum + vertex.y, 0) /
           (entity as QuadObject).vertices.length
-        : entity.y;
+        : entity.y);
     return this.scaling.enabled ? this.getScaling(sceneScalingY) : 1;
   }
 
@@ -1094,13 +1102,16 @@ export class Scene {
     x: number,
     y: number,
     sourceEntity?: Entity,
-    ignorePhysicalExits: boolean = false
+    ignorePhysicalExits: boolean = false,
+    projectedCollider?: { x: number; y: number; width: number; height: number }
   ): boolean {
     // console.log(`[Scene] isWalkable(${x}, ${y}) source=${sourceEntity?.name} Collider=${sourceEntity?.colliderWidth}x${sourceEntity?.colliderHeight}`);
 
     // 0. Zero Collider / Check
     // If entity has explicitly 0 size collider, it's a ghost.
-    if (sourceEntity && sourceEntity.colliderWidth === 0 && sourceEntity.colliderHeight === 0) {
+    const width = projectedCollider?.width ?? sourceEntity?.colliderWidth ?? 0;
+    const height = projectedCollider?.height ?? sourceEntity?.colliderHeight ?? 0;
+    if (sourceEntity && width === 0 && height === 0) {
       // console.log("  -> Ghost (Zero Collider)");
       return true;
     }
@@ -1118,7 +1129,7 @@ export class Scene {
     );
     let sourceRect = null;
     const cam = hasQuadWalkbox ? this.camera : this.collisionCamera || this.camera;
-    if (sourceEntity && sourceEntity.colliderWidth > 0 && sourceEntity.colliderHeight > 0) {
+    if (sourceEntity && width > 0 && height > 0) {
       // Apply Source Parallax & Visual correction to Source Rect (Visual Collider)
       const sp = sourceEntity.parallax !== undefined ? sourceEntity.parallax : 1.0;
       const svOx = (sourceEntity as any).visualOffset ? (sourceEntity as any).visualOffset.x : 0;
@@ -1137,18 +1148,20 @@ export class Scene {
         Number.isFinite(surfaceBinding?.worldY)
           ? surfaceQuad.getGridPointAt(surfaceBinding?.u ?? 0, surfaceBinding?.v ?? 0, true)
           : null;
-      const sourceVisual = surfacePoint
-        ? {
-            x: surfacePoint.x + (x - (surfaceBinding?.worldX ?? x)) + svOx,
-            y: surfacePoint.y + (y - (surfaceBinding?.worldY ?? y)) + svOy,
-          }
-        : toVisualPosition({ x, y }, cam, sp, { x: svOx, y: svOy });
+      const sourceVisual = projectedCollider
+        ? { x: projectedCollider.x + svOx, y: projectedCollider.y + svOy }
+        : surfacePoint
+          ? {
+              x: surfacePoint.x + (x - (surfaceBinding?.worldX ?? x)) + svOx,
+              y: surfacePoint.y + (y - (surfaceBinding?.worldY ?? y)) + svOy,
+            }
+          : toVisualPosition({ x, y }, cam, sp, { x: svOx, y: svOy });
 
       sourceRect = {
-        x: sourceVisual.x - sourceEntity.colliderWidth / 2,
-        y: sourceVisual.y - sourceEntity.colliderHeight,
-        w: sourceEntity.colliderWidth,
-        h: sourceEntity.colliderHeight,
+        x: sourceVisual.x - width / 2,
+        y: sourceVisual.y - height,
+        w: width,
+        h: height,
       };
       // console.log(`  -> SourceRect: ${sourceRect.x},${sourceRect.y} ${sourceRect.w}x${sourceRect.h}`);
 

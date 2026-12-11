@@ -1,7 +1,10 @@
 import type { IGame } from '../core/IGame';
 import { Actor, type ActorMoveResult } from '../entities/Actor';
+import { QuadObject } from '../entities/QuadObject';
 import type { SceneObject } from '../entities/SceneObject';
 import { getInactiveSubsceneAncestors } from '../scene/SceneTextLayer';
+import { Geometry } from '../utils/Geometry';
+import { toVisualPosition, toWorldPosition } from '../utils/Parallax';
 import { ComponentSystem } from './ComponentSystem';
 import type { ExitComponent } from './ComponentSystem';
 import { traceNavigation } from './navigation/navigationDebug';
@@ -20,6 +23,14 @@ export type ActorApproachPlan = {
   status: ActorApproachStatus;
   point: { x: number; y: number } | null;
   route: { x: number; y: number }[];
+  surfaceTarget?: { x: number; y: number; surface: QuadObject };
+};
+
+type ApproachSearchCenter = {
+  point: { x: number; y: number };
+  visualPoint: { x: number; y: number };
+  surface: QuadObject | null;
+  parallax?: number;
 };
 
 export type ActorLocalTeleportPlan = {
@@ -418,9 +429,9 @@ export class ActorNavigationService {
   getFastApproachStatus(actor: Actor, target: SceneObject): ActorApproachStatus {
     const approachTarget = this.getApproachTarget(target);
     if (this.isReachable(actor, approachTarget)) return 'already_reachable';
-    const center = this.getObjectCenter(approachTarget);
+    const centers = this.getApproachSearchCenters(actor, approachTarget);
     const scene = this.game.sceneManager.currentScene;
-    if (!center || !scene) return 'unreachable';
+    if (centers.length === 0 || !scene) return 'unreachable';
 
     // Context/perception construction must never run the legacy synchronous A*
     // preview. A non-reachable, positioned target is therefore only a potential
@@ -429,10 +440,15 @@ export class ActorNavigationService {
     return 'route_available';
   }
 
-  planApproach(actor: Actor, target: SceneObject): ActorApproachPlan {
+  planApproach(actor: Actor, target: SceneObject, followSurface = false): ActorApproachPlan {
     const scene = actor.scene || this.game.sceneManager.currentScene;
     const hasLocalTeleports = !!scene && this.getLocalTeleportExits(scene).length > 0;
-    const walkingPlan = this.planWalkingApproach(actor, target, hasLocalTeleports ? 1 : 30);
+    const walkingPlan = this.planWalkingApproach(
+      actor,
+      target,
+      hasLocalTeleports && !followSurface ? 1 : 30,
+      followSurface
+    );
     if (walkingPlan.status !== 'unreachable') return walkingPlan;
     return this.planTeleportApproach(actor, target);
   }
@@ -440,13 +456,15 @@ export class ActorNavigationService {
   planWalkingApproach(
     actor: Actor,
     target: SceneObject,
-    maxPathfindingAttempts: number = 30
+    maxPathfindingAttempts: number = 30,
+    followSurface = false
   ): ActorApproachPlan {
     return this.planApproachWith(
       actor,
       target,
       (x, y) => actor.previewWalkingRouteTo(x, y),
-      maxPathfindingAttempts
+      maxPathfindingAttempts,
+      followSurface
     );
   }
 
@@ -454,7 +472,8 @@ export class ActorNavigationService {
     actor: Actor,
     target: SceneObject,
     previewRoute: (x: number, y: number) => { x: number; y: number }[] | null,
-    maxPathfindingAttempts: number = 30
+    maxPathfindingAttempts: number = 30,
+    followSurface = false
   ): ActorApproachPlan {
     const approachTarget = this.getApproachTarget(target);
     if (this.isReachable(actor, approachTarget)) {
@@ -465,8 +484,8 @@ export class ActorNavigationService {
       };
     }
 
-    const center = this.getObjectCenter(approachTarget);
-    if (!center) return { status: 'unreachable', point: null, route: [] };
+    const centers = this.getApproachSearchCenters(actor, approachTarget);
+    if (centers.length === 0) return { status: 'unreachable', point: null, route: [] };
     const scene = this.game.sceneManager.currentScene;
     if (!scene) return { status: 'unreachable', point: null, route: [] };
 
@@ -475,44 +494,54 @@ export class ActorNavigationService {
       this.findRoutedApproach(
         actor,
         approachTarget,
-        center,
+        centers,
         maxRadius,
         16,
         maxPathfindingAttempts,
-        previewRoute
+        previewRoute,
+        followSurface
       ) ||
       this.findRoutedApproach(
         actor,
         approachTarget,
-        center,
+        centers,
         maxRadius,
         4,
         maxPathfindingAttempts,
-        previewRoute
+        previewRoute,
+        followSurface
       );
 
-    return best
-      ? { status: 'route_available', point: best.point, route: best.route }
-      : { status: 'unreachable', point: null, route: [] };
+    if (!best) return { status: 'unreachable', point: null, route: [] };
+    return {
+      status: 'route_available',
+      point: best.point,
+      route: best.route,
+      ...(best.surfaceTarget ? { surfaceTarget: best.surfaceTarget } : {}),
+    };
   }
 
   private findRoutedApproach(
     actor: Actor,
     target: SceneObject,
-    center: { x: number; y: number },
+    centers: ApproachSearchCenter[],
     maxRadius: number,
     step: number,
     maxPathfindingAttempts: number,
     previewRoute: (x: number, y: number) => { x: number; y: number }[] | null = (x, y) =>
-      actor.previewWalkingRouteTo(x, y)
+      actor.previewWalkingRouteTo(x, y),
+    followSurface = false
   ):
     | {
         point: { x: number; y: number };
         route: { x: number; y: number }[];
         distanceSq: number;
+        surfaceTarget?: ActorApproachPlan['surfaceTarget'];
       }
     | undefined {
-    const candidates = this.collectApproachCandidates(actor, target, center, maxRadius, step);
+    const candidates = centers.flatMap((center) =>
+      this.collectApproachCandidates(actor, target, center, maxRadius, step, followSurface)
+    );
 
     candidates.sort((a, b) => a.distanceSq - b.distanceSq);
     let best:
@@ -521,10 +550,14 @@ export class ActorNavigationService {
           route: { x: number; y: number }[];
           distanceSq: number;
           targetDistanceSq: number;
+          surfaceTarget?: ActorApproachPlan['surfaceTarget'];
         }
       | undefined;
     for (const candidate of candidates.slice(0, maxPathfindingAttempts)) {
-      const route = previewRoute(candidate.point.x, candidate.point.y);
+      const surfaceTarget = candidate.surfaceTarget;
+      const route = surfaceTarget
+        ? actor.previewVisualRouteTo(surfaceTarget.x, surfaceTarget.y, surfaceTarget.surface)
+        : previewRoute(candidate.point.x, candidate.point.y);
       if (
         route &&
         (!best ||
@@ -541,13 +574,15 @@ export class ActorNavigationService {
   private collectApproachCandidates(
     actor: Actor,
     target: SceneObject,
-    center: { x: number; y: number },
+    center: ApproachSearchCenter,
     maxRadius: number,
-    step: number
+    step: number,
+    followSurface = false
   ): Array<{
     point: { x: number; y: number };
     distanceSq: number;
     targetDistanceSq: number;
+    surfaceTarget?: ActorApproachPlan['surfaceTarget'];
   }> {
     const scene = actor.scene || this.game.sceneManager.currentScene;
     if (!scene) return [];
@@ -555,19 +590,30 @@ export class ActorNavigationService {
       point: { x: number; y: number };
       distanceSq: number;
       targetDistanceSq: number;
+      surfaceTarget?: ActorApproachPlan['surfaceTarget'];
     }> = [];
     for (let radius = 0; radius <= maxRadius; radius += step) {
       for (let dx = -radius; dx <= radius; dx += step) {
         for (let dy = -radius; dy <= radius; dy += step) {
           if (radius > 0 && Math.abs(dx) !== radius && Math.abs(dy) !== radius) continue;
-          const point = { x: center.x + dx, y: center.y + dy };
-          if (!scene.isWalkable(point.x, point.y, actor)) continue;
-          const probe = this.createActorProbe(actor, point);
+          const point = { x: center.point.x + dx, y: center.point.y + dy };
+          if (!(followSurface && center.surface) && !scene.isWalkable(point.x, point.y, actor)) {
+            continue;
+          }
+          const visualPoint = { x: center.visualPoint.x + dx, y: center.visualPoint.y + dy };
+          const metrics = center.surface?.getSurfaceMetricsAt(visualPoint.x, visualPoint.y, true);
+          if (center.surface && !metrics) continue;
+          const parallax = metrics?.parallax ?? center.parallax;
+          const probe = this.createActorProbe(actor, point, parallax, visualPoint);
           if (ComponentSystem.getInteractionDistanceError(target as any, probe)) continue;
           candidates.push({
             point,
             distanceSq: (point.x - actor.x) ** 2 + (point.y - actor.y) ** 2,
             targetDistanceSq: dx * dx + dy * dy,
+            surfaceTarget:
+              followSurface && center.surface
+                ? { ...visualPoint, surface: center.surface }
+                : undefined,
           });
         }
       }
@@ -578,13 +624,19 @@ export class ActorNavigationService {
 
   private planTeleportApproach(actor: Actor, target: SceneObject): ActorApproachPlan {
     const approachTarget = this.getApproachTarget(target);
-    const center = this.getObjectCenter(approachTarget);
+    const centers = this.getApproachSearchCenters(actor, approachTarget);
     const scene = actor.scene || this.game.sceneManager.currentScene;
-    if (!center || !scene) return { status: 'unreachable', point: null, route: [] };
+    if (centers.length === 0 || !scene) {
+      return { status: 'unreachable', point: null, route: [] };
+    }
     const maxRadius = this.getMaxApproachRadius(actor, approachTarget);
     const candidates = [
-      ...this.collectApproachCandidates(actor, approachTarget, center, maxRadius, 16),
-      ...this.collectApproachCandidates(actor, approachTarget, center, maxRadius, 4),
+      ...centers.flatMap((center) =>
+        this.collectApproachCandidates(actor, approachTarget, center, maxRadius, 16)
+      ),
+      ...centers.flatMap((center) =>
+        this.collectApproachCandidates(actor, approachTarget, center, maxRadius, 4)
+      ),
     ];
     const exits = this.sortLocalTeleportExits(actor, this.getLocalTeleportExits(scene));
 
@@ -740,10 +792,30 @@ export class ActorNavigationService {
     return scene.isWalkable(entryPoint.x, entryPoint.y, actor) ? entryPoint : null;
   }
 
-  private createActorProbe(actor: Actor, point: { x: number; y: number }): Actor {
+  private createActorProbe(
+    actor: Actor,
+    point: { x: number; y: number },
+    parallax?: number,
+    visualPoint?: { x: number; y: number }
+  ): Actor {
     const probe = Object.create(actor) as Actor;
-    Object.defineProperty(probe, 'x', { value: point.x, configurable: true });
-    Object.defineProperty(probe, 'y', { value: point.y, configurable: true });
+    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const camera = scene?.camera || { x: 0, y: 0 };
+    const surface = this.getActorParallaxWalkSurfaces(actor)[0] || null;
+    const metrics = surface?.getSurfaceMetricsAt(point.x, point.y, false);
+    const resolvedParallax = parallax ?? metrics?.parallax;
+    const probePoint =
+      visualPoint && resolvedParallax !== undefined
+        ? toWorldPosition(visualPoint, camera, resolvedParallax)
+        : point;
+    Object.defineProperty(probe, 'x', { value: probePoint.x, configurable: true });
+    Object.defineProperty(probe, 'y', { value: probePoint.y, configurable: true });
+    if (resolvedParallax !== undefined) {
+      Object.defineProperty(probe, 'parallax', {
+        value: resolvedParallax,
+        configurable: true,
+      });
+    }
     return probe;
   }
 
@@ -771,6 +843,237 @@ export class ActorNavigationService {
     const scene = this.game.sceneManager.currentScene;
     if (!scene) return target;
     return getInactiveSubsceneAncestors(scene, target)[0] || target;
+  }
+
+  private getApproachSearchCenters(actor: Actor, target: SceneObject): ApproachSearchCenter[] {
+    const scene = actor.scene || this.game.sceneManager.currentScene;
+    const authoredCenter = this.getObjectCenter(target);
+    if (!scene || !authoredCenter) return [];
+
+    const surfaces = this.getActorParallaxWalkSurfaces(actor);
+    if (surfaces.length === 0) {
+      const parallax = Number.isFinite(actor.parallax) ? actor.parallax : 1;
+      const visualPoint =
+        target instanceof QuadObject
+          ? this.getPolygonCentroid(target.getVisualVertices())
+          : toVisualPosition(authoredCenter, scene.camera, parallax);
+      return [
+        {
+          point: this.getMovementPointForVisual(actor, visualPoint),
+          visualPoint,
+          surface: null,
+          parallax,
+        },
+      ];
+    }
+
+    const targetPolygon = this.getTargetVisualPolygon(target, authoredCenter, scene.camera);
+    if (targetPolygon.length < 3) return [];
+    const targetSamples = this.getPolygonSamples(targetPolygon);
+    const targetCentroid = this.getPolygonCentroid(targetPolygon);
+    const centers: ApproachSearchCenter[] = [];
+    const tolerance = ComponentSystem.getDepthTolerance(target);
+
+    for (const surface of surfaces) {
+      const surfacePolygon = surface.getVisualVertices();
+      if (surfacePolygon.length < 3) continue;
+      const surfaceSamples = this.getPolygonSamples(surfacePolygon);
+      let best: { point: { x: number; y: number }; parallax: number; distance: number } | undefined;
+      const consider = (
+        targetPoint: { x: number; y: number },
+        surfacePoint: { x: number; y: number }
+      ) => {
+        const targetInterior = this.nudgeInsidePolygon(targetPoint, targetPolygon);
+        const surfaceInterior = this.nudgeInsidePolygon(surfacePoint, surfacePolygon);
+        const targetParallax =
+          target instanceof QuadObject
+            ? (target.getSurfaceMetricsAt(targetInterior.x, targetInterior.y, true)?.parallax ??
+              target.getParallaxAt(targetInterior.x, targetInterior.y, true))
+            : Number.isFinite((target as any).parallax)
+              ? Number((target as any).parallax)
+              : 1;
+        const metrics = surface.getSurfaceMetricsAt(surfaceInterior.x, surfaceInterior.y, true);
+        if (!metrics || Math.abs(targetParallax - metrics.parallax) > tolerance) return;
+        const distance = Math.hypot(targetPoint.x - surfacePoint.x, targetPoint.y - surfacePoint.y);
+        if (!best || distance < best.distance) {
+          best = { point: surfaceInterior, parallax: metrics.parallax, distance };
+        }
+      };
+
+      for (const targetPoint of targetSamples) {
+        const surfacePoint = Geometry.isPointInPolygon(targetPoint, surfacePolygon)
+          ? targetPoint
+          : this.getClosestPointOnPolygon(targetPoint, surfacePolygon);
+        consider(targetPoint, surfacePoint);
+      }
+      for (const surfacePoint of surfaceSamples) {
+        const targetPoint = Geometry.isPointInPolygon(surfacePoint, targetPolygon)
+          ? surfacePoint
+          : this.getClosestPointOnPolygon(surfacePoint, targetPolygon);
+        consider(targetPoint, surfacePoint);
+      }
+      if (!best) continue;
+
+      centers.push({
+        point: this.getMovementPointForVisual(actor, best.point),
+        visualPoint: best.point,
+        surface,
+        parallax: best.parallax,
+      });
+    }
+
+    // A Quad walk surface is the depth-aware movement layer. If the scene has
+    // such layers but none can approach this target at a matching P, do not
+    // fall back to a raw X/Y target that would bypass the depth contract.
+    return centers.sort(
+      (a, b) =>
+        Math.hypot(a.visualPoint.x - targetCentroid.x, a.visualPoint.y - targetCentroid.y) -
+        Math.hypot(b.visualPoint.x - targetCentroid.x, b.visualPoint.y - targetCentroid.y)
+    );
+  }
+
+  private getActorParallaxWalkSurfaces(actor: Actor): QuadObject[] {
+    const scene = actor.scene || this.game.sceneManager.currentScene;
+    if (!scene) return [];
+    const parentId = String(actor.spatial?.parentNodeId || '').trim();
+    const parent = parentId ? scene.getObjectByName(parentId) : null;
+    const currentSurface = parent instanceof QuadObject ? parent : null;
+    const surfaces = scene.entities.filter(
+      (candidate: any): candidate is QuadObject =>
+        candidate instanceof QuadObject &&
+        !candidate.disabled &&
+        candidate.components?.some((component) => component.type === '3d-parallax') === true &&
+        candidate.components?.some(
+          (component) => component.type === 'WalkBox' && (component as any).mode !== 'Subtract'
+        ) === true
+    );
+    if (currentSurface && surfaces.includes(currentSurface)) {
+      return [
+        currentSurface,
+        ...surfaces.filter((surface: QuadObject) => surface !== currentSurface),
+      ];
+    }
+    return surfaces;
+  }
+
+  private getTargetVisualPolygon(
+    target: SceneObject,
+    center: { x: number; y: number },
+    camera: { x: number; y: number }
+  ): { x: number; y: number }[] {
+    if (target instanceof QuadObject) return target.getVisualVertices();
+    const polygon = (target as any).poly as Array<{ x: number; y: number; p?: number }> | undefined;
+    if (polygon?.length) {
+      return polygon.map((point) =>
+        toVisualPosition(point, camera, point.p ?? (target as any).parallax ?? 1)
+      );
+    }
+    const parallax = Number.isFinite((target as any).parallax)
+      ? Number((target as any).parallax)
+      : 1;
+    const point = toVisualPosition(center, camera, parallax);
+    return [point, point, point];
+  }
+
+  private getPolygonCentroid(polygon: Array<{ x: number; y: number }>): { x: number; y: number } {
+    if (polygon.length === 0) return { x: 0, y: 0 };
+    return polygon.reduce(
+      (center, point) => ({
+        x: center.x + point.x / polygon.length,
+        y: center.y + point.y / polygon.length,
+      }),
+      { x: 0, y: 0 }
+    );
+  }
+
+  private getPolygonSamples(polygon: Array<{ x: number; y: number }>): { x: number; y: number }[] {
+    const centroid = this.getPolygonCentroid(polygon);
+    const samples = [centroid];
+    for (let index = 0; index < polygon.length; index++) {
+      const start = polygon[index];
+      const end = polygon[(index + 1) % polygon.length];
+      for (let sample = 0; sample <= 16; sample++) {
+        const t = sample / 16;
+        const edgePoint = {
+          x: start.x + (end.x - start.x) * t,
+          y: start.y + (end.y - start.y) * t,
+        };
+        samples.push(this.nudgeInsidePolygon(edgePoint, polygon));
+      }
+    }
+    return samples;
+  }
+
+  private nudgeInsidePolygon(
+    point: { x: number; y: number },
+    polygon: Array<{ x: number; y: number }>
+  ): { x: number; y: number } {
+    const centroid = this.getPolygonCentroid(polygon);
+    return {
+      x: point.x + (centroid.x - point.x) * 0.0001,
+      y: point.y + (centroid.y - point.y) * 0.0001,
+    };
+  }
+
+  private getMovementPointForVisual(
+    actor: Actor,
+    visualPoint: { x: number; y: number }
+  ): { x: number; y: number } {
+    const scene = actor.scene || this.game.sceneManager.currentScene;
+    if (!scene) return visualPoint;
+    const binding = (actor as any).__surfaceParallaxBinding as
+      | { quadName?: string; u?: number; v?: number; worldX?: number; worldY?: number }
+      | undefined;
+    const boundSurface = binding?.quadName
+      ? (scene.getObjectByName(binding.quadName) as QuadObject | null)
+      : null;
+    const surfacePoint =
+      boundSurface && Number.isFinite(binding?.u) && Number.isFinite(binding?.v)
+        ? boundSurface.getGridPointAt(binding!.u!, binding!.v!, true)
+        : null;
+    const currentVisual = surfacePoint
+      ? {
+          x: surfacePoint.x + actor.x - (binding?.worldX ?? actor.x),
+          y: surfacePoint.y + actor.y - (binding?.worldY ?? actor.y),
+        }
+      : toVisualPosition(
+          { x: actor.x, y: actor.y },
+          scene.camera,
+          actor.parallax !== undefined ? actor.parallax : 1
+        );
+    return {
+      x: actor.x + visualPoint.x - currentVisual.x,
+      y: actor.y + visualPoint.y - currentVisual.y,
+    };
+  }
+
+  private getClosestPointOnPolygon(
+    point: { x: number; y: number },
+    polygon: Array<{ x: number; y: number }>
+  ): { x: number; y: number } {
+    let closest = polygon[0];
+    let minimumDistance = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < polygon.length; index++) {
+      const start = polygon[index];
+      const end = polygon[(index + 1) % polygon.length];
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const lengthSq = dx * dx + dy * dy;
+      const t =
+        lengthSq === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq)
+            );
+      const candidate = { x: start.x + dx * t, y: start.y + dy * t };
+      const distance = Math.hypot(point.x - candidate.x, point.y - candidate.y);
+      if (distance < minimumDistance) {
+        closest = candidate;
+        minimumDistance = distance;
+      }
+    }
+    return closest;
   }
 
   private getObjectCenter(object: SceneObject): { x: number; y: number } | null {

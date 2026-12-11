@@ -3,8 +3,70 @@ import { createSceneFixture } from '../fixtures/sceneFactory';
 import { Actor } from '../../src/entities/Actor';
 import { QuadObject } from '../../src/entities/QuadObject';
 import { SceneManager } from '../../src/scene/SceneManager';
+import { toVisualPosition } from '../../src/utils/Parallax';
 
 describe('Scene Transitions (Exit/Entry)', () => {
+  it('places a Quad Entry on the floor beneath its vertices and keeps that anchor as the camera moves', () => {
+    const fixture = createSceneFixture();
+    const manager = new SceneManager(fixture.game);
+    fixture.game.sceneManager = manager;
+    const source = fixture.scene;
+    const destination = fixture.addScene('destination', 'Destination');
+    manager.scenes.set(destination.id, destination);
+    manager.currentScene = source;
+    destination.camera.x = -150;
+
+    const floor = new QuadObject(fixture.game, 'floor');
+    floor.vertices = [
+      { x: 30, y: 0, p: 0.5 },
+      { x: 70, y: 0, p: 0.5 },
+      { x: 150, y: 180, p: 1 },
+      { x: -50, y: 180, p: 1 },
+    ];
+    floor.components = [
+      { type: 'WalkBox', mode: 'Add' },
+      { type: '3d-parallax' },
+      { type: 'Depth scaling controller', min: 0.15, max: 1 },
+    ];
+    destination.addEntity(floor);
+
+    const entry = new QuadObject(fixture.game, 'E1');
+    entry.x = 50;
+    entry.y = 120;
+    entry.parallax = 1;
+    entry.vertices = [
+      { x: 45, y: 10, p: 0.51 },
+      { x: 55, y: 10, p: 0.51 },
+      { x: 55, y: 20, p: 0.55 },
+      { x: 45, y: 20, p: 0.55 },
+    ];
+    entry.components = [{ type: 'Entry', direction: 'right' }];
+    destination.addEntity(entry);
+
+    const actor = new Actor(fixture.game, -100, 100);
+    actor.colliderWidth = 70;
+    actor.colliderHeight = 4;
+    source.addEntity(actor);
+
+    manager.transferActorToScene(actor, destination.id, { targetEntryId: entry.name });
+
+    const center = entry.getGridPointAt(0.5, 0.5);
+    const anchor = floor.getSurfaceMetricsAt(center.x, center.y)!;
+    expect(actor.scene).toBe(destination);
+    expect(actor.spatial).toEqual({ parentNodeId: floor.name, relation: 'on' });
+    expect(actor.parallax).toBeCloseTo(anchor.parallax);
+    expect(actor.direction).toBe('right');
+    expect(destination.isWalkable(actor.x, actor.y, actor)).toBe(true);
+
+    destination.camera.x -= 100;
+    destination.update(16);
+    const projected = toVisualPosition(actor, destination.camera, actor.parallax);
+    const expected = floor.getGridPointAt(anchor.u, anchor.v, true);
+    expect(projected.x).toBeCloseTo(expected.x);
+    expect(projected.y).toBeCloseTo(expected.y);
+    expect(destination.isWalkable(actor.x, actor.y, actor)).toBe(true);
+  });
+
   it('transitions an actor to another scene and places it at the Entry point', async () => {
     const fixture = createSceneFixture();
     const sceneA = fixture.scene;

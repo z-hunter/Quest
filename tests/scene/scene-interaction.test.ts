@@ -8,11 +8,58 @@ import {
   setGameDesignResolution,
 } from '../../src/core/Resolution';
 import { handleSceneClick } from '../../src/scene/SceneInteraction';
+import { ComponentSystem } from '../../src/systems/ComponentSystem';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 
 afterEach(() => setGameDesignResolution(GAME_DESIGN_WIDTH, GAME_DESIGN_HEIGHT));
 
 describe('Scene interaction text layer', () => {
+  it('walks to a distant portal on the floor surface before activating it', () => {
+    const fixture = createSceneFixture();
+    const floor = new QuadObject(fixture.game, 'floor');
+    floor.vertices = [
+      { x: -40, y: -40, p: 0.8 },
+      { x: 200, y: -40, p: 0.8 },
+      { x: 200, y: 40, p: 0.8 },
+      { x: -40, y: 40, p: 0.8 },
+    ];
+    floor.components = [{ type: 'WalkBox', mode: 'Add' }, { type: '3d-parallax' }];
+    fixture.scene.addEntity(floor);
+    const door = new QuadObject(fixture.game, 'door');
+    door.vertices = [
+      { x: 170, y: -20, p: 0.8 },
+      { x: 190, y: -20, p: 0.8 },
+      { x: 190, y: 20, p: 0.8 },
+      { x: 170, y: 20, p: 0.8 },
+    ];
+    door.components = [
+      { type: 'Exit', portal: true, targetSceneId: 'other', targetEntryId: 'entry' },
+    ];
+    fixture.scene.addEntity(door);
+    const player = fixture.addPlayer('Hero', 0, 0);
+    player.parallax = 0.8;
+    player.spatial = { parentNodeId: floor.name, relation: 'on' };
+
+    vi.useFakeTimers();
+    const activate = vi.spyOn(ComponentSystem, 'handleActivation').mockReturnValue(true);
+    const walk = vi.spyOn(player, 'moveToVisual');
+    try {
+      handleSceneClick(fixture.scene, GAME_DESIGN_WIDTH / 2 + 180, GAME_DESIGN_HEIGHT / 2);
+      expect(walk).toHaveBeenCalledWith(expect.any(Number), expect.any(Number), floor);
+      expect(player.getMoveResult().status).toBe('started');
+      expect(activate).not.toHaveBeenCalled();
+
+      player.update(10000, () => true);
+      expect(player.getMoveResult().status).toBe('arrived');
+      vi.advanceTimersByTime(50);
+      expect(activate).toHaveBeenCalledExactlyOnceWith(door, fixture.scene, 0, player);
+    } finally {
+      activate.mockRestore();
+      walk.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
   it('shows the triggerbox title on click when it has TA', () => {
     const fixture = createSceneFixture();
     fixture.addTriggerbox('tb_drawer', {

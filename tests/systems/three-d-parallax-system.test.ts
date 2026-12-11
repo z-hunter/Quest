@@ -184,6 +184,89 @@ describe('ThreeDParallaxSystem', () => {
     );
   });
 
+  it('does not rebase a route target twice when actor movement follows a surface P change', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.camera.y = 40;
+    const floor = new QuadObject(fixture.game, 'floor');
+    floor.vertices = [
+      { x: 0, y: 0, p: 0.5 },
+      { x: 100, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    floor.components = [{ type: '3d-parallax' }];
+    fixture.scene.addEntity(floor);
+    const actor = fixture.addPlayer('Hero', 50, 60);
+    actor.spatial = { parentNodeId: floor.name, relation: 'on' };
+    actor.moveTo(80, 80);
+    const routeTargetVisual = toVisualPosition(actor.target!, fixture.scene.camera, actor.parallax);
+
+    ThreeDParallaxSystem.update(floor, { type: '3d-parallax' });
+    expect(actor.parallax).toBeLessThan(1);
+
+    actor.update(10000, () => true);
+
+    expect(actor.getMoveResult().status).toBe('arrived');
+    expect(toVisualPosition(actor, fixture.scene.camera, actor.parallax)).toEqual(
+      routeTargetVisual
+    );
+  });
+
+  it('keeps moveToVisual aimed at its surface point after the camera changes', () => {
+    const fixture = createSceneFixture();
+    const floor = new QuadObject(fixture.game, 'walkable-floor');
+    floor.vertices = [
+      { x: 0, y: 0, p: 0.5 },
+      { x: 100, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 0.5 },
+      { x: 0, y: 100, p: 0.5 },
+    ];
+    floor.components = [{ type: 'WalkBox', mode: 'Add' }, { type: '3d-parallax' }];
+    fixture.scene.addEntity(floor);
+    const actor = fixture.addPlayer('Hero', 50, 50);
+    actor.parallax = 1;
+    actor.speed = 1;
+
+    expect(actor.moveToVisual(80, 80).status).toBe('started');
+
+    // The target lies on the P=0.5 surface while the actor is at P=1. The
+    // surface point moves left on screen when the camera moves left, so the
+    // actor must follow it rather than keep chasing the stale world point.
+    fixture.scene.camera.x = -100;
+    actor.update(1);
+
+    expect(actor.x).toBeLessThan(50);
+  });
+
+  it('plans moveToVisual with the destination surface scaled collider', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.scaling.enabled = false;
+    const floor = new QuadObject(fixture.game, 'narrow-depth-scaled-floor');
+    floor.vertices = [
+      { x: 45, y: 0, p: 1 },
+      { x: 55, y: 0, p: 1 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    floor.components = [
+      { type: 'WalkBox', mode: 'Add' },
+      { type: '3d-parallax' },
+      { type: 'Depth scaling controller', min: 0.1, max: 1 },
+    ];
+    fixture.scene.addEntity(floor);
+
+    const actor = fixture.addPlayer('Hero', 50, 90);
+    actor.colliderWidth = 40;
+    actor.colliderHeight = 30;
+
+    expect(fixture.scene.isWalkable(50, 90, actor)).toBe(true);
+    expect(fixture.scene.isWalkable(50, 20, actor)).toBe(false);
+    expect(
+      fixture.scene.isWalkable(50, 20, actor, false, { x: 50, y: 20, width: 10, height: 8 })
+    ).toBe(true);
+    expect(actor.moveToVisual(50, 20).status).toBe('started');
+  });
+
   it('does not resolve an interior lower-edge point as the P=1 boundary', () => {
     const fixture = createSceneFixture();
     fixture.scene.camera.y = 100;

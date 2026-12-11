@@ -58,9 +58,13 @@ export interface ExitComponent {
   targetEntryId: string;
   collider?: boolean;
   portal?: boolean;
+  /** Maximum effective parallax delta (P) allowed when approaching/activating this Exit. */
+  depthTolerance?: number;
   /** Keeps a local Exit available to navigation without exposing it to text systems. */
   navigationOnly?: boolean;
 }
+
+const DEFAULT_DEPTH_TOLERANCE = 0.15;
 
 export interface EntryComponent {
   type: 'Entry';
@@ -607,6 +611,7 @@ export class ComponentSystem {
     scene: ActivationSceneContext,
     activator?: Actor
   ): boolean {
+    if (activator && !this.isWithinExitDepth(exitObject, activator, scene, exit)) return false;
     const sceneManager = scene.game?.sceneManager;
     const targetSceneId = exit.targetSceneId?.trim() || scene.id;
     if (!sceneManager || !targetSceneId) return false;
@@ -668,6 +673,10 @@ export class ComponentSystem {
 
     for (const actor of actors) {
       for (const exitObject of exitObjects) {
+        const exit = exitObject.components?.find((component) => component.type === 'Exit') as
+          | ExitComponent
+          | undefined;
+        if (exit && !this.isWithinExitDepth(exitObject, actor, scene, exit)) continue;
         if (!this.exitObjectIntersectsActor(exitObject, actor, scene)) continue;
         scene.activateObject(exitObject, 0, actor);
         return;
@@ -803,6 +812,95 @@ export class ComponentSystem {
     }, Number.POSITIVE_INFINITY);
   }
 
+  private static getClosestPointOnPolygon(
+    point: { x: number; y: number },
+    polygon: Array<{ x: number; y: number }>
+  ): { x: number; y: number } {
+    let closest = polygon[0];
+    let minimumDistance = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < polygon.length; index++) {
+      const start = polygon[index];
+      const end = polygon[(index + 1) % polygon.length];
+      const dx = end.x - start.x;
+      const dy = end.y - start.y;
+      const lengthSq = dx * dx + dy * dy;
+      const t =
+        lengthSq === 0
+          ? 0
+          : Math.max(
+              0,
+              Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq)
+            );
+      const candidate = { x: start.x + dx * t, y: start.y + dy * t };
+      const distance = Math.hypot(point.x - candidate.x, point.y - candidate.y);
+      if (distance < minimumDistance) {
+        closest = candidate;
+        minimumDistance = distance;
+      }
+    }
+    return closest;
+  }
+
+  static getDepthTolerance(target: SceneObject): number {
+    const exit = target.components?.find((component) => component.type === 'Exit') as
+      | ExitComponent
+      | undefined;
+    const value = Number(exit?.depthTolerance);
+    return Number.isFinite(value) && value >= 0 ? value : DEFAULT_DEPTH_TOLERANCE;
+  }
+
+  private static getExitDepthTolerance(exit: ExitComponent): number {
+    const value = Number(exit.depthTolerance);
+    return Number.isFinite(value) && value >= 0 ? value : DEFAULT_DEPTH_TOLERANCE;
+  }
+
+  private static getTargetParallaxAtVisualPoint(
+    target: SceneObject,
+    point: { x: number; y: number }
+  ): number | null {
+    if (target instanceof QuadObject) {
+      const polygon = target.getVisualVertices();
+      if (polygon.length < 3) return null;
+      const nearest = Geometry.isPointInPolygon(point, polygon)
+        ? point
+        : this.getClosestPointOnPolygon(point, polygon);
+      const centroid = polygon.reduce(
+        (sum, vertex) => ({
+          x: sum.x + vertex.x / polygon.length,
+          y: sum.y + vertex.y / polygon.length,
+        }),
+        { x: 0, y: 0 }
+      );
+      const interior = {
+        x: nearest.x + (centroid.x - nearest.x) * 0.0001,
+        y: nearest.y + (centroid.y - nearest.y) * 0.0001,
+      };
+      return (
+        target.getSurfaceMetricsAt(interior.x, interior.y, true)?.parallax ??
+        target.getParallaxAt(interior.x, interior.y, true)
+      );
+    }
+    const parallax = (target as any).parallax;
+    return Number.isFinite(parallax) ? Number(parallax) : null;
+  }
+
+  private static isWithinExitDepth(
+    exitObject: SceneObject,
+    actor: Actor,
+    scene: ActivationSceneContext,
+    exit: ExitComponent
+  ): boolean {
+    const actorParallax = Number.isFinite(actor.parallax) ? actor.parallax : 1;
+    const targetParallax = this.getTargetParallaxAtVisualPoint(
+      exitObject,
+      this.getActorVisualPoint(actor, scene)
+    );
+    return (
+      targetParallax === null ||
+      Math.abs(actorParallax - targetParallax) <= this.getExitDepthTolerance(exit)
+    );
+  }
+
   // Called when trying to TAKE an item
   // Returns string (error message) or null (success)
   static getInteractionDistanceError(
@@ -813,10 +911,15 @@ export class ComponentSystem {
     const game = (entity as any).game as IGame | undefined;
     if (!player || options?.ignoreDistance) return null;
 
-    const actorCenter = {
-      x: player.x || 0,
-      y: (player.y || 0) - (player.height || 0) / 2,
-    };
+    const scene = game?.sceneManager?.currentScene;
+    const camera = scene?.camera;
+    const actorCenter = camera
+      ? toVisualPosition(
+          { x: player.x || 0, y: (player.y || 0) - (player.height || 0) / 2 },
+          camera,
+          player.parallax !== undefined ? player.parallax : 1
+        )
+      : { x: player.x || 0, y: (player.y || 0) - (player.height || 0) / 2 };
 
     let distanceTarget = entity;
     const visitedInventoryOwners = new Set<Entity>();
@@ -831,11 +934,20 @@ export class ComponentSystem {
     let targetX = 0;
     let targetY = 0;
     let dist: number | null = null;
+    let targetParallaxPoint: { x: number; y: number } | null = null;
     const surfacePlacement = this.getSurfacePlacementReferencePoint(distanceTarget);
 
     if (surfacePlacement) {
-      targetX = surfacePlacement.x;
-      targetY = surfacePlacement.y;
+      const targetPoint = camera
+        ? toVisualPosition(
+            surfacePlacement,
+            camera,
+            (distanceTarget as any).parallax !== undefined ? (distanceTarget as any).parallax : 1
+          )
+        : surfacePlacement;
+      targetX = targetPoint.x;
+      targetY = targetPoint.y;
+      targetParallaxPoint = targetPoint;
     } else if (
       (Array.isArray((distanceTarget as any).poly) && (distanceTarget as any).poly.length > 0) ||
       (Array.isArray((distanceTarget as any).vertices) &&
@@ -846,20 +958,33 @@ export class ComponentSystem {
           ? (distanceTarget as any).poly
           : (distanceTarget as any).vertices
       ) as Array<{ x: number; y: number; p?: number }>;
-      const camera = game?.sceneManager?.currentScene?.camera;
-      const poly = rawPoints.map((vertex) => {
-        const parallax = vertex.p ?? (distanceTarget as any).parallax ?? 1;
-        return camera
-          ? toVisualPosition({ x: vertex.x, y: vertex.y }, camera, parallax)
-          : { x: vertex.x, y: vertex.y };
-      });
+      const poly =
+        distanceTarget instanceof QuadObject
+          ? distanceTarget.getVisualVertices()
+          : rawPoints.map((vertex) => {
+              const parallax = vertex.p ?? (distanceTarget as any).parallax ?? 1;
+              return camera
+                ? toVisualPosition({ x: vertex.x, y: vertex.y }, camera, parallax)
+                : { x: vertex.x, y: vertex.y };
+            });
       dist = this.getPointToPolygonDistance(actorCenter, poly);
       targetX = poly.reduce((sum, point) => sum + point.x, 0) / poly.length;
       targetY = poly.reduce((sum, point) => sum + point.y, 0) / poly.length;
+      targetParallaxPoint = Geometry.isPointInPolygon(actorCenter, poly)
+        ? actorCenter
+        : this.getClosestPointOnPolygon(actorCenter, poly);
     } else {
       const e = distanceTarget as unknown as { x?: number; y?: number };
-      targetX = e.x || 0;
-      targetY = e.y || 0;
+      const targetPoint = camera
+        ? toVisualPosition(
+            { x: e.x || 0, y: e.y || 0 },
+            camera,
+            (distanceTarget as any).parallax !== undefined ? (distanceTarget as any).parallax : 1
+          )
+        : { x: e.x || 0, y: e.y || 0 };
+      targetX = targetPoint.x;
+      targetY = targetPoint.y;
+      targetParallaxPoint = targetPoint;
     }
 
     dist ??= Math.hypot(actorCenter.x - targetX, actorCenter.y - targetY);
@@ -867,9 +992,16 @@ export class ComponentSystem {
     // based on an arbitrarily large visual sprite.
     const interactionWidth = player.colliderWidth === 0 ? 30 : player.width || 30;
     const allowedDist = interactionWidth * 2;
+    const targetParallax = targetParallaxPoint
+      ? this.getTargetParallaxAtVisualPoint(distanceTarget, targetParallaxPoint)
+      : null;
+    const actorParallax = Number.isFinite(player.parallax) ? player.parallax : 1;
+    const tooFarInDepth =
+      targetParallax !== null &&
+      Math.abs(actorParallax - targetParallax) > this.getDepthTolerance(entity);
 
-    if (dist > allowedDist) {
-      if (!options?.ignoreSpatialAncestors) {
+    if (dist > allowedDist || tooFarInDepth) {
+      if (!tooFarInDepth && !options?.ignoreSpatialAncestors) {
         const scene = game?.sceneManager?.currentScene;
         const visited = new Set<string>([String(entity.name || '')]);
         let parentId = String((entity as any).spatial?.parentNodeId || '').trim();

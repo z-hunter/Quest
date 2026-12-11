@@ -9,6 +9,7 @@ import { isManagedBox3DFace, raycastBox3DFace } from '../entities/Box3DObject';
 import type { SpatialRelationType } from './spatialTypes';
 
 export type HoverCursor = 'eye' | 'hand' | 'back';
+const pendingApproaches = new WeakMap<Scene, object>();
 
 function getScreenSize(_scene: Scene): { width: number; height: number } {
   return getGameDesignResolution();
@@ -65,6 +66,13 @@ function isHitAtScreenPoint(
     return obj.hitTest(worldX, worldY);
   }
 
+  // Quad.hitTest expects the already projected visual polygon, whose vertices
+  // can each have a different P value. Convert the click to that same space.
+  if (obj.type === 'Quad') {
+    const point = toWorld(scene, screenX, screenY);
+    return obj.hitTest(point.x, point.y);
+  }
+
   const worldPos = {
     x:
       (screenX - halfW) / zoom +
@@ -96,6 +104,11 @@ function containsScreenPoint(
     const worldX = (screenX - halfW) / zoom + camX - vOx;
     const worldY = (screenY - halfH) / zoom + camY - vOy;
     return obj.containsPoint(worldX, worldY);
+  }
+
+  if (obj.type === 'Quad') {
+    const point = toWorld(scene, screenX, screenY);
+    return obj.containsPoint(point.x, point.y);
   }
 
   const worldPos = {
@@ -304,12 +317,12 @@ function shouldSuppressTitleByHiddenState(scene: Scene, obj: SceneObject): boole
   return accessState.hiddenReason === 'examinable';
 }
 
-function movePlayerToClick(scene: Scene, x: number, y: number): void {
+function movePlayerToClick(scene: Scene, x: number, y: number, surface?: SceneObject): void {
   if (!scene.player) return;
 
   const visualTarget = toWorld(scene, x, y);
-  if (typeof (scene.player as any).moveToVisual === 'function') {
-    (scene.player as any).moveToVisual(visualTarget.x, visualTarget.y);
+  if (typeof scene.player.moveToVisual === 'function') {
+    scene.player.moveToVisual(visualTarget.x, visualTarget.y, surface);
   } else if (typeof scene.player.walkTo === 'function') {
     const playerParallax = scene.player.parallax !== undefined ? scene.player.parallax : 1.0;
     const playerTarget = toWorldForParallax(scene, x, y, playerParallax);
@@ -486,7 +499,7 @@ function activateOrApproachPlayer(scene: Scene, obj: SceneObject): boolean {
     return activateSceneObject(scene, obj, 0, player ?? undefined);
   }
 
-  const approach = scene.game.actorNavigation.planApproach(player, obj);
+  const approach = scene.game.actorNavigation.planApproach(player, obj, true);
   if (approach.status === 'already_reachable') {
     return activateSceneObject(scene, obj, 0, player);
   }
@@ -495,25 +508,59 @@ function activateOrApproachPlayer(scene: Scene, obj: SceneObject): boolean {
     return true;
   }
 
-  const result = player.moveTo(approach.point.x, approach.point.y);
-  if (result.status !== 'started') {
+  const startApproach = (plan: typeof approach) => {
+    if (plan.surfaceTarget) {
+      const { x, y, surface } = plan.surfaceTarget;
+      return player.moveToVisual(x, y, surface);
+    }
+    return plan.point ? player.moveTo(plan.point.x, plan.point.y) : null;
+  };
+  const result = startApproach(approach);
+  if (result?.status !== 'started') {
     scene.game.showMessage(scene.game.text('engine.too_far_generic'));
     return true;
   }
+  const attemptedRoutes = new Set([JSON.stringify(approach.route)]);
+  const request = {};
+  pendingApproaches.set(scene, request);
+  let blockedReplans = 0;
+  const maxBlockedReplans = 12;
   const poll = () => {
+    if (
+      pendingApproaches.get(scene) !== request ||
+      scene.game.sceneManager.currentScene !== scene ||
+      scene.getObjectByName(obj.name) !== obj ||
+      obj.disabled
+    )
+      return;
     const moveResult = player.getMoveResult();
     if (moveResult.status === 'started' && player.state === 'walk') {
       globalThis.setTimeout(poll, 50);
       return;
     }
-    if (
-      moveResult.status === 'arrived' &&
-      scene.game.actorNavigation.isReachable(player, obj) &&
-      scene.getObjectByName(obj.name) === obj
-    ) {
+    const reachedTarget =
+      moveResult.status === 'arrived' && scene.game.actorNavigation.isReachable(player, obj);
+    if (reachedTarget) {
+      pendingApproaches.delete(scene);
       activateSceneObject(scene, obj, 0, player);
       return;
     }
+    if (
+      (moveResult.status === 'blocked' || moveResult.status === 'arrived') &&
+      blockedReplans < maxBlockedReplans
+    ) {
+      const nextPlan = scene.game.actorNavigation.planApproach(player, obj, true);
+      if (nextPlan.status === 'route_available' && nextPlan.point) {
+        const routeKey = JSON.stringify(nextPlan.route);
+        if (!attemptedRoutes.has(routeKey) && startApproach(nextPlan)?.status === 'started') {
+          attemptedRoutes.add(routeKey);
+          blockedReplans++;
+          globalThis.setTimeout(poll, 50);
+          return;
+        }
+      }
+    }
+    pendingApproaches.delete(scene);
     scene.game.showMessage(scene.game.text('engine.too_far_generic'));
   };
   globalThis.setTimeout(poll, 50);
@@ -521,6 +568,7 @@ function activateOrApproachPlayer(scene: Scene, obj: SceneObject): boolean {
 }
 
 export function handleSceneClick(scene: Scene, x: number, y: number): void {
+  pendingApproaches.delete(scene);
   if (scene.activeSubscene) {
     const subsceneCandidates = getSubsceneClickCandidates(scene);
     const subsceneHitCandidates = findTopLayerHitCandidatesAtScreenPoint(
@@ -535,7 +583,7 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
     if (subsceneHitRaw) {
       const subsceneHit = resolveSubtriggerTarget(scene, subsceneHitRaw);
       if (isWalkboxObject(subsceneHit)) {
-        movePlayerToClick(scene, x, y);
+        movePlayerToClick(scene, x, y, subsceneHit);
         return;
       }
       if (executeLookOverrideOnClick(scene, subsceneHit)) return;
@@ -571,7 +619,7 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
   if (rawHitObj) {
     const hitObj = resolveSubtriggerTarget(scene, rawHitObj);
     if (isWalkboxObject(hitObj)) {
-      movePlayerToClick(scene, x, y);
+      movePlayerToClick(scene, x, y, hitObj);
       return;
     }
     if (executeLookOverrideOnClick(scene, hitObj)) return;
@@ -603,7 +651,7 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
   if (rawVisibleHitObj) {
     const visibleHitObj = resolveSubtriggerTarget(scene, rawVisibleHitObj);
     if (isWalkboxObject(visibleHitObj)) {
-      movePlayerToClick(scene, x, y);
+      movePlayerToClick(scene, x, y, visibleHitObj);
       return;
     }
     if (executeLookOverrideOnClick(scene, visibleHitObj)) return;

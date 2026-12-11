@@ -17,6 +17,7 @@ import { assertSceneData } from '../contracts/runtimeSchemas';
 import type { SceneLogData } from './SceneLog';
 import { traceNavigation } from '../systems/navigation/navigationDebug';
 import { SceneSpatialValidator } from './SceneSpatialValidator';
+import { toWorldPosition } from '../utils/Parallax';
 import {
   ThreeDParallaxSystem,
   type ThreeDParallaxComponent,
@@ -25,6 +26,8 @@ import {
 const GRAPH_WEIGHT_FACTOR = 0.15;
 const TEXTURE_BYTES_PER_UNIT = 64 * 1024;
 export const HARD_OVER_BUDGET_FACTOR = 1.5;
+
+type QuadEntryPlacement = { x: number; y: number; parallax: number; surface: QuadObject | null };
 
 export interface SceneDescriptor {
   id: string;
@@ -277,8 +280,21 @@ export class SceneManager {
 
     let targetX: number | null = null;
     let targetY: number | null = null;
+    let targetParallax = entryObj.parallax;
+    let entrySurface: QuadObject | null = null;
 
-    if (entryObj.type === 'Triggerbox' || (entryObj as any).poly) {
+    if (entryObj instanceof QuadObject && entryObj.vertices.length >= 4) {
+      const placement = this.resolveQuadEntryPlacement(scene, actor, entryObj);
+      targetX = placement.x;
+      targetY = placement.y;
+      targetParallax = placement.parallax;
+      entrySurface = placement.surface;
+      if (entrySurface) {
+        actor.spatial = { parentNodeId: entrySurface.name, relation: 'on' };
+      } else if (scene.getNearestSpatialQuadWithComponent(actor, '3d-parallax')) {
+        actor.spatial = {};
+      }
+    } else if (entryObj.type === 'Triggerbox' || (entryObj as any).poly) {
       const poly = (entryObj as any).poly as { x: number; y: number }[];
       if (poly && poly.length > 0) {
         let cx = 0;
@@ -297,7 +313,7 @@ export class SceneManager {
 
     if (targetX === null || targetY === null) return entryObj;
     actor.layer = entryObj.layer;
-    actor.parallax = entryObj.parallax;
+    actor.parallax = targetParallax;
     ThreeDParallaxSystem.clearTargetBinding(actor);
     const refreshSurfaceParallax = () => {
       const quad = scene.getNearestSpatialQuadWithComponent(actor, '3d-parallax');
@@ -328,6 +344,62 @@ export class SceneManager {
       (actor as any).setDirection(entryComp.direction);
     }
     return entryObj;
+  }
+
+  private resolveQuadEntryPlacement(
+    scene: Scene,
+    actor: Actor,
+    entry: QuadObject
+  ): QuadEntryPlacement {
+    const floors = scene
+      .getWalkboxEntities()
+      .filter(
+        (entity): entity is QuadObject =>
+          entity instanceof QuadObject &&
+          entity !== entry &&
+          !entity.disabled &&
+          entity.components.some((component) => component.type === '3d-parallax') &&
+          entity.components.some(
+            (component) => component.type === 'WalkBox' && component.mode !== 'Subtract'
+          )
+      );
+    // Sample the authored marker so the chosen surface point is independent of camera pan.
+    const samples = [
+      [0.5, 0.5],
+      [0.5, 0.75],
+      [0.25, 0.5],
+      [0.75, 0.5],
+      [0.5, 0.25],
+      [0.25, 0.75],
+      [0.75, 0.75],
+      [0.25, 0.25],
+      [0.75, 0.25],
+    ];
+    for (const [u, v] of samples) {
+      const point = entry.getGridPointAt(u, v);
+      const entryP = entry.getParallaxAtGrid(u, v);
+      let best: QuadEntryPlacement | null = null;
+      for (const surface of floors) {
+        const metrics = surface.getSurfaceMetricsAt(point.x, point.y);
+        if (!metrics) continue;
+        const parallax = surface.getParallaxAtGrid(metrics.u, metrics.v);
+        if (best && Math.abs(best.parallax - entryP) <= Math.abs(parallax - entryP)) continue;
+        const collider = actor.getProjectedSurfaceCollider(scene, {
+          surface,
+          u: metrics.u,
+          v: metrics.v,
+        });
+        const world = toWorldPosition(collider, scene.camera, parallax);
+        if (scene.isWalkable(world.x, world.y, actor, false, collider)) {
+          best = { ...world, parallax, surface };
+        }
+      }
+      if (best) return best;
+    }
+
+    const parallax = entry.getParallaxAtGrid(0.5, 0.5);
+    const point = entry.getGridPointAt(0.5, 0.5, true);
+    return { ...toWorldPosition(point, scene.camera, parallax), parallax, surface: null };
   }
 
   resolveEntryPlacementPosition(
