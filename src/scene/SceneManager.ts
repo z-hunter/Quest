@@ -1106,7 +1106,15 @@ export class SceneManager {
     scene.entityParserNoteNeedsCheck = { ...snapshot.entityParserNoteNeedsCheck };
     scene.restoreParserRecentTurns(snapshot.parserRecentTurns);
     scene.activeSubscene = snapshot.activeSubscene;
+    const propAnchors = scene.entities.map((entity) =>
+      ThreeDParallaxSystem.getSavedPropAnchor(scene, entity)
+    );
     scene.camera = { ...snapshot.camera };
+    scene.entities.forEach((entity, index) => {
+      if (propAnchors[index]) {
+        ThreeDParallaxSystem.restorePropAnchor(scene, entity, propAnchors[index]);
+      }
+    });
     // Older v1 saves have no SceneLog snapshot; they must not retain a live session's events.
     scene.sceneLog.load(snapshot.sceneLog || {});
   }
@@ -1141,6 +1149,7 @@ export class SceneManager {
   private instantiateScene(sceneId: string, data: any, pathValue?: string): Scene {
     assertSceneData(data);
     const newScene = new Scene(this.game, sceneId, data.name || 'Untitled');
+    const propAnchors = new Map<Entity, unknown>();
     newScene.opticalZoom = data.opticalZoom === true;
     newScene.autoZoom = data.autoZoom === true;
     const minHeight =
@@ -1272,6 +1281,9 @@ export class SceneManager {
           }
 
           newScene.addEntity(entity as any);
+          if (entity instanceof Entity && entityData.surfaceAnchor !== undefined) {
+            propAnchors.set(entity, entityData.surfaceAnchor);
+          }
         } catch (e: any) {
           newScene.loadWarnings.push(
             `Failed to load object "${entityData.name || entityData.id}": ${e.message}`
@@ -1384,6 +1396,9 @@ export class SceneManager {
       }
     }
 
+    for (const entity of newScene.entities) {
+      ThreeDParallaxSystem.restorePropAnchor(newScene, entity, propAnchors.get(entity));
+    }
     return newScene;
   }
 

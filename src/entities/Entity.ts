@@ -25,6 +25,7 @@ export interface EntityData {
   modelScale?: number; // User defined scale
   layer: number;
   parallax?: number;
+  surfaceAnchor?: { parentNodeId: string; u: number; v: number };
   depthSortMode?: EntityDepthSortMode;
   ignoreScaling?: boolean;
   isPlayer?: boolean;

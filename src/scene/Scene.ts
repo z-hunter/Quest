@@ -909,16 +909,28 @@ export class Scene {
       | { quadName?: string; u?: number; v?: number }
       | undefined;
     // The controller uses authored distance even when the binding uses a corrected grid.
-    const point = position
-      ? position.surface.getGridPointAt(position.u, position.v, false, false)
-      : owner &&
-          surfaceBinding?.quadName === owner.name &&
-          Number.isFinite(surfaceBinding.u) &&
-          Number.isFinite(surfaceBinding.v)
-        ? owner.getGridPointAt(surfaceBinding.u!, surfaceBinding.v!, false, false)
-        : surfaceAnchor;
-    const metrics = owner?.getSurfaceMetricsAt(point.x, point.y, false, false, false);
-    if (controller && metrics) return getScale(controller, metrics.v);
+    if (controller && owner) {
+      const local =
+        position ??
+        (surfaceBinding?.quadName === owner.name &&
+        Number.isFinite(surfaceBinding.u) &&
+        Number.isFinite(surfaceBinding.v)
+          ? { u: surfaceBinding.u!, v: surfaceBinding.v! }
+          : null);
+      const point = local ? owner.getGridPointAt(local.u, local.v, false, false) : surfaceAnchor;
+      let metrics = owner.getSurfaceMetricsAt(point.x, point.y, false, false, false);
+      if (!metrics && local) {
+        // A stored grid point can lie exactly on an edge the inverse excludes.
+        const interior = owner.getGridPointAt(
+          local.u + (0.5 - local.u) * 0.000002,
+          local.v + (0.5 - local.v) * 0.000002,
+          false,
+          false
+        );
+        metrics = owner.getSurfaceMetricsAt(interior.x, interior.y, false, false, false);
+      }
+      if (metrics) return getScale(controller, metrics.v);
+    }
 
     // Scene Depth Scaling is world-space fallback behavior. Unlike a Quad
     // controller, it must not react to camera motion or an Entity's P layer.
@@ -1629,6 +1641,8 @@ export class Scene {
     );
     const savedEntities = this.entities.map((entity) => {
       const data = entity.toJSON();
+      const surfaceAnchor = ThreeDParallaxSystem.getSavedPropAnchor(this, entity);
+      if (surfaceAnchor) data.surfaceAnchor = surfaceAnchor;
       if (
         entity instanceof QuadObject &&
         box3dNames.has(entity.spatial?.parentNodeId || '') &&

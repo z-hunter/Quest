@@ -177,16 +177,25 @@ export class Geometry {
     start: { x: number; y: number },
     end: { x: number; y: number }
   ): number {
+    const closest = Geometry.getClosestPointOnSegment(point, start, end);
+    return Math.hypot(point.x - closest.x, point.y - closest.y);
+  }
+
+  static getClosestPointOnSegment(
+    point: { x: number; y: number },
+    start: { x: number; y: number },
+    end: { x: number; y: number }
+  ): { x: number; y: number } {
     const dx = end.x - start.x;
     const dy = end.y - start.y;
     const lengthSq = dx * dx + dy * dy;
-    if (lengthSq <= 0) return Math.hypot(point.x - start.x, point.y - start.y);
+    if (lengthSq <= 0) return start;
 
     const t = Math.max(
       0,
       Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq)
     );
-    return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+    return { x: start.x + t * dx, y: start.y + t * dy };
   }
 
   static getPointToPolygonDistance(
