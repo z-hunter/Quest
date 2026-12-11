@@ -395,7 +395,7 @@ export class Entity extends SceneObject {
       });
   }
 
-  update(deltaTime: number): void {
+  refreshDepthScale(): void {
     // Dynamic Depth Scaling
     let depthFactor = 1.0;
 
@@ -406,7 +406,10 @@ export class Entity extends SceneObject {
 
     // Final Scale = User Model Scale * Depth Factor
     this.scale = this.modelScale * this.subsceneItemScale * depthFactor;
+  }
 
+  update(deltaTime: number): void {
+    this.refreshDepthScale();
     if (this.animator) {
       this.animator.update(deltaTime);
     }

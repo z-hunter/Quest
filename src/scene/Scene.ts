@@ -37,6 +37,8 @@ import type { SceneSoundEnv } from '../systems/SoundManager';
 import { SceneLog } from './SceneLog';
 import { ScriptEventSystem } from '../systems/ScriptEventSystem';
 
+const WALKBOX_SEAM_TOLERANCE = 2;
+
 interface PickupAnimation {
   entity: Entity;
   startY: number;
@@ -916,7 +918,9 @@ export class Scene {
         Number.isFinite(surfaceBinding.u) &&
         Number.isFinite(surfaceBinding.v)
           ? { u: surfaceBinding.u!, v: surfaceBinding.v! }
-          : null);
+          : entity instanceof Actor && this.getActorSurfaceQuad(owner)
+            ? this.getActorWalkboxCoordinates(entity, owner)
+            : null);
       const point = local ? owner.getGridPointAt(local.u, local.v, false, false) : surfaceAnchor;
       let metrics = owner.getSurfaceMetricsAt(point.x, point.y, false, false, false);
       if (!metrics && local) {
@@ -1454,22 +1458,21 @@ export class Scene {
     }
   }
 
-  private getWalkboxQuad(object: SceneObject | null | undefined): QuadObject | null {
-    if (
-      !object ||
-      object.type !== 'Quad' ||
-      object.disabled ||
-      !object.components?.some((component: any) => component?.type === 'WalkBox')
-    ) {
-      return null;
-    }
+  private getActorSurfaceQuad(object: SceneObject | null | undefined): QuadObject | null {
+    if (!object || object.type !== 'Quad' || object.disabled) return null;
     const walkbox = object.components.find(
       (component: any) => component?.type === 'WalkBox'
     ) as any;
-    return walkbox?.mode === 'Subtract' ? null : (object as QuadObject);
+    if (walkbox?.mode === 'Subtract') return null;
+    return walkbox || this.hasDepthController(object) ? (object as QuadObject) : null;
   }
 
-  private syncActorSurfaceRelations(): void {
+  private hasDepthController(object: SceneObject): boolean {
+    return object.components.some((component) => component.type === 'Depth scaling controller');
+  }
+
+  private syncActorSurfaceRelations(): Actor[] {
+    const changed: Actor[] = [];
     for (const actor of this.entities) {
       if (!(actor instanceof Actor) || actor.disabled) continue;
 
@@ -1481,30 +1484,94 @@ export class Scene {
       const placement = this.normalizeSpatialPlacement(actor.spatial);
       const current =
         placement?.relation === 'on'
-          ? this.getWalkboxQuad(this.getObjectByName(placement.parentNodeId || ''))
+          ? this.getActorSurfaceQuad(this.getObjectByName(placement.parentNodeId || ''))
           : null;
       let next =
-        current && Geometry.isPointInPolygonWithEpsilon(visual, current.getVisualVertices(), 2)
+        current &&
+        Geometry.isPointInPolygonWithEpsilon(
+          visual,
+          current.getVisualVertices(),
+          WALKBOX_SEAM_TOLERANCE
+        )
           ? current
           : null;
 
-      if (!next) {
+      if (!next || !this.hasDepthController(next)) {
+        let seamCandidate: QuadObject | null = null;
+        let seamCoverage = 0;
+        let depthSeamCoverage = 0;
         for (let index = this.entities.length - 1; index >= 0; index--) {
-          const candidate = this.getWalkboxQuad(this.entities[index]);
-          if (candidate?.getSurfaceMetricsAt(visual.x, visual.y, true)) {
-            next = candidate;
-            break;
+          const candidate = this.getActorSurfaceQuad(this.entities[index]);
+          if (!candidate) continue;
+          const vertices = candidate.getVisualVertices();
+          const controlled = this.hasDepthController(candidate);
+          if (Geometry.isPointInPolygonWithEpsilon(visual, vertices, 0.001)) {
+            if (controlled) {
+              next = candidate;
+              break;
+            }
+            next ??= candidate;
           }
+          if (Geometry.getPointToPolygonDistance(visual, vertices) <= WALKBOX_SEAM_TOLERANCE) {
+            if (!seamCandidate || (controlled && !this.hasDepthController(seamCandidate))) {
+              seamCandidate = candidate;
+            }
+            seamCoverage++;
+            if (controlled) depthSeamCoverage++;
+          }
+        }
+        if (
+          (!next && seamCoverage >= 2) ||
+          (next && !this.hasDepthController(next) && depthSeamCoverage >= 2)
+        ) {
+          next = seamCandidate;
         }
       }
 
       if (next) {
         if (placement?.parentNodeId === next.name && placement.relation === 'on') continue;
         actor.spatial = { parentNodeId: next.name, relation: 'on' };
+        changed.push(actor);
       } else if (current) {
         actor.spatial = {};
+        changed.push(actor);
       }
     }
+    return changed;
+  }
+
+  private getActorWalkboxCoordinates(
+    actor: Actor,
+    surface: QuadObject
+  ): { u: number; v: number } | null {
+    const visual = toVisualPosition(actor, this.camera, actor.parallax);
+    const metrics = surface.getSurfaceMetricsAt(visual.x, visual.y, true);
+    if (metrics) return metrics;
+
+    const vertices = surface.getVisualVertices();
+    let nearest: { x: number; y: number } | null = null;
+    let distance = WALKBOX_SEAM_TOLERANCE;
+    for (let index = 0; index < vertices.length; index++) {
+      const point = Geometry.getClosestPointOnSegment(
+        visual,
+        vertices[index],
+        vertices[(index + 1) % vertices.length]
+      );
+      const separation = Math.hypot(point.x - visual.x, point.y - visual.y);
+      if (separation <= distance) {
+        nearest = point;
+        distance = separation;
+      }
+    }
+    if (!nearest) return null;
+
+    // Sample just inside the retained surface without changing the Actor's position.
+    const center = surface.getGridPointAt(0.5, 0.5, true);
+    return surface.getSurfaceMetricsAt(
+      nearest.x + (center.x - nearest.x) * 0.0001,
+      nearest.y + (center.y - nearest.y) * 0.0001,
+      true
+    );
   }
 
   update(deltaTime: number): void {
@@ -1552,8 +1619,9 @@ export class Scene {
       }
     });
     this.actorsMoving = actorsMovingThisUpdate;
-    this.syncActorSurfaceRelations();
+    const changedSurfaces = this.syncActorSurfaceRelations();
     this.updateSurfaceParallax();
+    for (const actor of changedSurfaces) actor.refreshDepthScale();
 
     if (this.pickupAnimations.length > 0) {
       const nextAnimations: PickupAnimation[] = [];
