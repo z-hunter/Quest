@@ -38,7 +38,9 @@ function drawEntityToCanvas(canvas: HTMLCanvasElement, entity: Entity, size: num
       ? entity.animator.getCurrentFrame()
       : null;
 
-  if (entity.opacity < 1) ctx.globalAlpha = entity.opacity;
+  if ((entity.runtimeOpacity ?? entity.opacity) < 1) {
+    ctx.globalAlpha = entity.runtimeOpacity ?? entity.opacity;
+  }
 
   if (frame && entity.image && entity.image.complete && entity.image.naturalWidth !== 0) {
     ctx.drawImage(

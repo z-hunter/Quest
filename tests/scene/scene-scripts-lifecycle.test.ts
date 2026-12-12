@@ -226,6 +226,26 @@ describe('scene script lifecycle', () => {
     expect(manager.getSceneScriptProgress().firstEnteredSceneIds).toEqual(['editor-room']);
   });
 
+  it('dispatches Script Event scene-enter handlers in the editor once per scene activation', () => {
+    const fixture = createSceneFixture('editor-event-room');
+    const player = fixture.addPlayer();
+    player.interactions = { onactormove: 'lifecycle.editor-event' };
+    const manager = useRuntimeSceneManager(fixture);
+    const onSceneEnter = vi.fn();
+    ScriptRegistry.onSceneEnter('lifecycle.editor-event', onSceneEnter);
+    fixture.game.editor.enabled = true;
+
+    manager.switchTo('editor-event-room');
+    manager.update(16);
+    expect(onSceneEnter).toHaveBeenCalledOnce();
+    expect(manager.getSceneScriptProgress().gameStarted).toBe(false);
+
+    fixture.game.editor.enabled = false;
+    manager.activateCurrentSceneScripts();
+    manager.update(16);
+    expect(onSceneEnter).toHaveBeenCalledOnce();
+  });
+
   it('keeps progress through scene eviction and save restore, including legacy saves', () => {
     const fixture = createSceneFixture('persistent-room');
     fixture.addPlayer();

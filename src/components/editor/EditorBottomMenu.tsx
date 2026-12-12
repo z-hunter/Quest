@@ -15,7 +15,6 @@ export const EditorBottomMenu: React.FC = () => {
   const game = useGame();
   const {
     enabled: editorEnabled,
-    toggle,
     selectedObjectId,
     selectedObjectType,
     selectedObjectKeys,
@@ -115,7 +114,7 @@ export const EditorBottomMenu: React.FC = () => {
 
     switch (action) {
       case 'F1':
-        toggle(false);
+        editor.toggle();
         break; // Close Editor
       case 'F2':
         editor.saveScene(false);

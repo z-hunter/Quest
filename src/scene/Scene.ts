@@ -80,6 +80,7 @@ export interface SceneData {
   scripts?: { gameStart?: string; firstEnter?: string };
   components?: AnyComponent[];
   interactions?: Record<string, string>;
+  interactionParams?: Record<string, string>;
   filename?: string;
   walkbox: {
     poly: { x: number; y: number }[];
@@ -129,6 +130,7 @@ export class Scene {
   entities: Entity[];
   components: AnyComponent[] = [];
   interactions: Record<string, string> = {};
+  interactionParams: Record<string, string> = {};
   folders: Folder[] = [];
   displayOrder: string[] = [];
   loadWarnings: string[] = [];
@@ -1735,6 +1737,9 @@ export class Scene {
       scripts: this.scripts,
       components: this.components.length ? JSON.parse(JSON.stringify(this.components)) : undefined,
       interactions: Object.keys(this.interactions).length ? { ...this.interactions } : undefined,
+      interactionParams: Object.keys(this.interactionParams).length
+        ? { ...this.interactionParams }
+        : undefined,
       filename: this.filename,
       walkbox: this.walkbox.map((wb) => wb.toJSON()),
       triggerboxes: this.triggerboxes.map((tb) => tb.toJSON()),

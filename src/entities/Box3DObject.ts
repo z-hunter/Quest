@@ -867,7 +867,7 @@ function isGuaranteedOpaqueBox3DFace(fragment: Box3DFragment): boolean {
     !fragment.entity &&
     quad.filled &&
     !quad.spriteName &&
-    quad.opacity >= 1 &&
+    (quad.runtimeOpacity ?? quad.opacity) >= 1 &&
     quad.blur <= 0 &&
     quad.blendMode === 'source-over'
   );

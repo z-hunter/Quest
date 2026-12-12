@@ -24,6 +24,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -97,7 +98,7 @@
       "colliderHeight": 0
     },
     {
-      "name": "Quad_138",
+      "name": "cor_floor",
       "type": "Quad",
       "locked": false,
       "disabled": false,
@@ -105,6 +106,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [
         {
           "type": "Depth scaling controller",
@@ -200,6 +202,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -278,7 +281,7 @@
       "colliderHeight": 0
     },
     {
-      "name": "Quad_756",
+      "name": "cor_floor_left",
       "type": "Quad",
       "locked": false,
       "disabled": false,
@@ -286,6 +289,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [
         {
           "type": "Depth scaling controller",
@@ -368,7 +372,7 @@
       "colliderHeight": 0
     },
     {
-      "name": "Quad",
+      "name": "cor_floor_right",
       "type": "Quad",
       "locked": false,
       "disabled": false,
@@ -376,6 +380,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [
         {
           "type": "Depth scaling controller",
@@ -466,6 +471,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -557,6 +563,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -643,6 +650,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -734,6 +742,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -825,6 +834,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 5,
       "visible": true,
@@ -900,7 +910,10 @@
       "groupID": null,
       "customName": "",
       "textRedirects": {},
-      "interactions": {},
+      "interactions": {
+        "onactormove": "quad_occlusion_fade"
+      },
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -989,6 +1002,7 @@
       "interactions": {
         "onactormove": "quad_occlusion_fade"
       },
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -1075,6 +1089,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 1,
       "visible": false,
@@ -1143,7 +1158,7 @@
       "colliderHeight": 0
     },
     {
-      "name": "city_view",
+      "name": "CityView",
       "type": "Entity",
       "locked": false,
       "disabled": false,
@@ -1151,6 +1166,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": -1,
       "visible": true,
@@ -1191,6 +1207,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0.9,
       "visible": true,
@@ -1267,24 +1284,25 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 1,
       "visible": true,
       "hidden": false,
       "spatial": {
-        "parentNodeId": "Quad_138",
+        "parentNodeId": "cor_floor",
         "relation": "in"
       },
-      "parallax": 0.5193464509010438,
-      "x": -38.30271245847101,
-      "y": 45.84264281851555,
-      "width": 7.0364753718361355,
-      "height": 7.0364753718361355,
+      "parallax": 0.5193476378603781,
+      "x": -37.152782320437,
+      "y": 49.886206077699626,
+      "width": 7.036487374914985,
+      "height": 7.036487374914985,
       "baseWidth": 159.25883832165147,
       "baseHeight": 159.25883832165147,
       "spriteName": "office-plant",
       "color": "#AAAAAA",
-      "scale": 0.044182636555622275,
+      "scale": 0.044182711923991,
       "refScale": 1,
       "modelScale": 1,
       "depthSortMode": "parallax",
@@ -1302,9 +1320,9 @@
       "colliderWidth": 42.023600589559585,
       "colliderHeight": 26.033488415544774,
       "surfaceAnchor": {
-        "parentNodeId": "Quad_138",
-        "u": 0.16577718817236173,
-        "v": 0.038692901802087766
+        "parentNodeId": "cor_floor",
+        "u": 0.16577969643101417,
+        "v": 0.038695275720756324
       }
     },
     {
@@ -1316,6 +1334,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -1412,6 +1431,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -1508,6 +1528,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -1604,6 +1625,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -1695,11 +1717,16 @@
       "name": "window_near",
       "type": "Quad",
       "locked": false,
-      "disabled": true,
+      "disabled": false,
       "groupID": null,
       "customName": "",
       "textRedirects": {},
-      "interactions": {},
+      "interactions": {
+        "onactormove": "window_near_parallax_fade"
+      },
+      "interactionParams": {
+        "onactormove": "0.99"
+      },
       "components": [],
       "layer": 3,
       "visible": true,
@@ -1748,7 +1775,7 @@
       "perspectiveAmount": 1,
       "color": "#52779aff",
       "sortMode": "ignore",
-      "opacity": 1,
+      "opacity": 0,
       "blendMode": "source-over",
       "isGrid": false,
       "gridLinesX": 5,
@@ -1768,7 +1795,7 @@
       "colliderHeight": 0
     },
     {
-      "name": "Quad_44",
+      "name": "cor_floor_mid",
       "type": "Quad",
       "locked": false,
       "disabled": false,
@@ -1776,6 +1803,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0.1,
       "visible": true,
@@ -1864,7 +1892,7 @@
       "colliderHeight": 0
     },
     {
-      "name": "Quad_350",
+      "name": "cor_floor_far",
       "type": "Quad",
       "locked": false,
       "disabled": false,
@@ -1872,6 +1900,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0.1,
       "visible": true,
@@ -1968,6 +1997,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [
         {
           "type": "Entry",
@@ -2049,6 +2079,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [
         {
           "type": "Exit",
@@ -2058,7 +2089,7 @@
           "collider": false
         }
       ],
-      "layer": 0,
+      "layer": 1,
       "visible": true,
       "hidden": false,
       "parallax": 1,
@@ -2105,7 +2136,7 @@
       "perspectiveAmount": 1,
       "color": "#52779aff",
       "sortMode": "ignore",
-      "opacity": 1,
+      "opacity": 0,
       "blendMode": "source-over",
       "isGrid": false,
       "gridLinesX": 5,
@@ -2133,6 +2164,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [],
       "layer": 0,
       "visible": true,
@@ -2229,6 +2261,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [
         {
           "type": "Actor"
@@ -2260,19 +2293,19 @@
       "visible": true,
       "hidden": false,
       "spatial": {
-        "parentNodeId": "Quad_138",
+        "parentNodeId": "cor_floor",
         "relation": "on"
       },
-      "parallax": 0.9585638201824928,
-      "x": -194.4096823898048,
-      "y": 160.21850152543,
-      "width": 39.027239234898836,
-      "height": 93.34893708887965,
+      "parallax": 0.997799900909965,
+      "x": -142.53402126221738,
+      "y": 494.9117611861611,
+      "width": 167.59789364557022,
+      "height": 400.876042908999,
       "baseWidth": 148,
       "baseHeight": 354,
       "spriteName": "miles2_ds-idle-down.json",
       "color": "#00ffff",
-      "scale": 0.2636975623979651,
+      "scale": 1.1324182003079069,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "parallax",
@@ -2319,6 +2352,7 @@
       "customName": "",
       "textRedirects": {},
       "interactions": {},
+      "interactionParams": {},
       "components": [
         {
           "type": "Item",
@@ -2332,16 +2366,16 @@
         "parentNodeId": "miles",
         "relation": "in"
       },
-      "parallax": 0.9585639002196331,
-      "x": -194.4096823898048,
-      "y": 160.21850152543,
-      "width": 7.251693856067815,
-      "height": 5.61927792310017,
+      "parallax": 0.9977999009089171,
+      "x": -142.53402126221738,
+      "y": 494.9117611861611,
+      "width": 31.14150050560988,
+      "height": 24.13129259958515,
       "baseWidth": 1154.9999999999998,
       "baseHeight": 895,
       "spriteName": "Keys_Plymouth",
       "color": "#AAAAAA",
-      "scale": 0.006278522819106335,
+      "scale": 0.02696233810009514,
       "refScale": 0.02,
       "modelScale": 0.02,
       "depthSortMode": "y",
@@ -2359,9 +2393,9 @@
       "colliderWidth": 0,
       "colliderHeight": 0,
       "surfaceAnchor": {
-        "parentNodeId": "Quad_138",
-        "u": 0.2255295652456351,
-        "v": 0.9171278004392658
+        "parentNodeId": "cor_floor",
+        "u": 0.6219719449492209,
+        "v": 0.9955998018178343
       }
     }
   ],

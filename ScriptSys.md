@@ -55,6 +55,10 @@ Now that the script is registered, you need to attach it to an object in your sc
 
 The `ScriptContext` provides access to the `api` object.
 
+Scripts attached through **Script Events** can declare positional parameters after the context. Enter comma-separated values in **Params**: numbers such as `0.95`, booleans `true`/`false`, or strings in single or double quotes such as `"window_near"`. For example, `0.95, "window_near", true` calls `register('my_event', (context, threshold, objectId, enabled) => ...)` with a number, string, and boolean. The full list is also available as `context.params`. By default, the number of parameters is limited by the function's declared positional parameters after the context; extra values produce a console warning and the event is skipped. Scripts that accept a rest parameter can opt into an unlimited count with `ScriptRegistry.register('my_event', fn, Infinity)`.
+
+Scripts can subscribe to scene entry with `ScriptRegistry.onSceneEnter('my_script', handler)`. When a scene is entered, the handler runs for each scene object already bound to `my_script` in Script Events. It receives the same `ScriptContext` and Params as that object's binding. This is useful for reconciling derived state after loading or returning to a scene; it does not add another Script Events row or run the normal event handler.
+
 | Method                 | Description                                             |
 | :--------------------- | :------------------------------------------------------ |
 | `api.log(message)`     | Prints a message to the in-game console.                |

@@ -1174,7 +1174,7 @@ export class QuadObject extends Entity {
     const pixelOverlap = 1.25 / screenScale;
     const blendMode = options?.blendMode ?? this.blendMode;
     const needsTextureLayer =
-      (options?.visualMods?.opacity ?? this.opacity) < 1 ||
+      (options?.visualMods?.opacity ?? this.runtimeOpacity ?? this.opacity) < 1 ||
       (options?.visualMods?.blur ?? this.blur) > 0;
     const textureCtx = needsTextureLayer ? getTextureLayerContext(ctx.canvas) : ctx;
     if (!textureCtx) return false;
@@ -1441,7 +1441,8 @@ export class QuadObject extends Entity {
     const camY = scene.camera.y;
 
     ctx.save();
-    const opacity = options?.opacity ?? options?.visualMods?.opacity ?? this.opacity;
+    const opacity =
+      options?.opacity ?? options?.visualMods?.opacity ?? this.runtimeOpacity ?? this.opacity;
     const blendMode = options?.blendMode ?? this.blendMode;
     const blur = options?.visualMods?.blur ?? this.blur;
     const brightness = options?.visualMods?.brightness ?? this.brightness;

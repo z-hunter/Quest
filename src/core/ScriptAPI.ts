@@ -26,6 +26,7 @@ export class ScriptAPI {
   public scope: 'scene' | 'global' = 'scene';
   public boundSceneId: string | null = null;
   public readonly scene: Scene | null;
+  private disposed = false;
 
   private timers: Map<number, CustomTimer> = new Map();
   private nextTimerId: number = 1;
@@ -110,7 +111,12 @@ export class ScriptAPI {
    * Cleans up all active timers created by this script instance.
    */
   dispose() {
+    this.disposed = true;
     this.timers.clear();
+  }
+
+  isDisposed(): boolean {
+    return this.disposed;
   }
 
   /**

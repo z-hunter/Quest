@@ -20,6 +20,8 @@ export class SceneObject {
   locked: boolean = false;
   // Runtime-only transient interaction suppression. Never serialized.
   interactionLocked: boolean = false;
+  // Runtime visual override for fades; authored opacity remains serializable.
+  runtimeOpacity: number | null = null;
   disabled: boolean = false;
   // Comma-separated list of group IDs (each starting with #).
   groupID: string | null = null;
@@ -30,6 +32,7 @@ export class SceneObject {
 
   // Script bindings for verbs: { "LOOK": "script.id", "USE": "script.id" }
   interactions: Record<string, string> = {};
+  interactionParams: Record<string, string> = {};
 
   // Components (e.g. { type: 'Item' }, { type: 'Switch', ... })
   components: AnyComponent[] = [];
@@ -62,6 +65,7 @@ export class SceneObject {
     'customName',
     'textRedirects',
     'interactions',
+    'interactionParams',
     'components',
     'folder',
     'inheritedProps',
@@ -77,6 +81,7 @@ export class SceneObject {
     this.type = type;
     this.locked = false;
     this.interactionLocked = false;
+    this.runtimeOpacity = null;
     this.disabled = false;
     this.layer = 0;
     this.visible = true;
@@ -87,6 +92,7 @@ export class SceneObject {
     this.customName = '';
     this.textRedirects = {};
     this.interactions = {};
+    this.interactionParams = {};
     this.components = [];
   }
 
@@ -148,6 +154,7 @@ export class SceneObject {
 
   load(data: any): void {
     this.interactionLocked = false;
+    this.runtimeOpacity = null;
 
     const props =
       (this.constructor as typeof SceneObject).SERIALIZABLE_PROPS || SceneObject.SERIALIZABLE_PROPS;

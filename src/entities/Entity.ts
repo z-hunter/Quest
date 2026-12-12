@@ -431,7 +431,7 @@ export class Entity extends SceneObject {
     ctx.save();
 
     // Apply Visual Properties
-    const opacity = visualMods?.opacity ?? this.opacity;
+    const opacity = visualMods?.opacity ?? this.runtimeOpacity ?? this.opacity;
     const blur = visualMods?.blur ?? this.blur;
     const brightness = visualMods?.brightness ?? this.brightness;
     const saturation = visualMods?.saturation ?? this.saturation;

@@ -4,7 +4,6 @@ import { usePropertiesContext } from './PropertiesContext';
 import { Select } from '../../common/Select';
 import { Entity } from '../../../entities/Entity';
 import { Triggerbox } from '../../../entities/Triggerbox';
-import { useEditorStore } from '../../../store/editorStore';
 import { normalizeGroupIdList } from '../../../utils/GroupIds';
 
 import {
@@ -135,7 +134,7 @@ export const MultiSelectionProperties: React.FC<MultiSelectionPropertiesProps> =
             {propertiesContext.anyExpanded ? '▼' : '▶'}
           </button>
         </div>
-        <button className="e-btn" onClick={() => useEditorStore.getState().toggle(false)}>
+        <button className="e-btn" onClick={() => game.editor.toggle()}>
           X
         </button>
       </div>

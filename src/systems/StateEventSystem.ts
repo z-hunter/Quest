@@ -160,7 +160,7 @@ export class StateEventSystem {
     const interactions = entity.interactions || {};
     const genericKey = this.normalizeEventKey(`state:${stateId}`);
     const valueKey = this.normalizeEventKey(`state:${stateId}=${String(args.value)}`);
-    const scriptIds: string[] = [];
+    const scriptIds: { id: string; eventKey: string }[] = [];
     const seen = new Set<string>();
 
     for (const eventKey of [genericKey, valueKey]) {
@@ -169,16 +169,17 @@ export class StateEventSystem {
         const scriptId = typeof rawScriptId === 'string' ? rawScriptId.trim() : '';
         if (!scriptId || key !== eventKey || seen.has(scriptId)) continue;
         seen.add(scriptId);
-        scriptIds.push(scriptId);
+        scriptIds.push({ id: scriptId, eventKey: rawKey });
       }
     }
 
-    for (const scriptId of scriptIds) {
+    for (const { id: scriptId, eventKey } of scriptIds) {
       if (ScriptRegistry.has(scriptId)) {
         ScriptRegistry.execute(scriptId, {
           game,
           entity,
           args,
+          params: ScriptRegistry.parseParams(entity.interactionParams?.[eventKey] || ''),
           scene: 'scene' in entity ? entity.scene : entity,
         });
       } else {
@@ -186,7 +187,7 @@ export class StateEventSystem {
       }
     }
 
-    return scriptIds;
+    return scriptIds.map(({ id }) => id);
   }
 
   private static normalizeEventKey(key: string): string {

@@ -517,7 +517,7 @@ export class SceneRenderer {
       if (!(quad instanceof QuadObject) || quad.disabled || quad.visible === false) continue;
       const mods = this.visualMods.get(quad);
       if (
-        (mods?.opacity ?? quad.opacity) < 1 ||
+        (mods?.opacity ?? quad.runtimeOpacity ?? quad.opacity) < 1 ||
         (mods?.blur ?? quad.blur) > 0 ||
         quad.blendMode !== 'source-over' ||
         (!quad.image &&
@@ -898,7 +898,7 @@ export class SceneRenderer {
           quad.image?.complete,
           quad.image?.naturalWidth,
           quad.color,
-          quad.opacity,
+          quad.runtimeOpacity ?? quad.opacity,
           quad.blur,
           quad.brightness,
           quad.saturation,
@@ -949,7 +949,7 @@ export class SceneRenderer {
     if (fragment.fragmented || (fragment.entity && clipEntity)) {
       const clipPoints =
         !fragment.entity &&
-        (this.visualMods.get(entity)?.opacity ?? entity.opacity) >= 1 &&
+        (this.visualMods.get(entity)?.opacity ?? entity.runtimeOpacity ?? entity.opacity) >= 1 &&
         (this.visualMods.get(entity)?.blur ?? entity.blur) <= 0 &&
         entity.blendMode === 'source-over'
           ? expandPolygonForCoverage(fragment.projected, 1.25 / scene.camera.zoom)
@@ -987,7 +987,7 @@ export class SceneRenderer {
   private getQuadBlurBatchKey(entity: Entity): string | null {
     const mods = this.visualMods.get(entity);
     const blur = mods?.blur ?? entity.blur;
-    const opacity = mods?.opacity ?? entity.opacity;
+    const opacity = mods?.opacity ?? entity.runtimeOpacity ?? entity.opacity;
     const brightness = mods?.brightness ?? entity.brightness;
     const saturation = mods?.saturation ?? entity.saturation;
     const contrast = mods?.contrast ?? entity.contrast;
@@ -1032,8 +1032,8 @@ export class SceneRenderer {
           frame.w <= 0 ||
           frame.h <= 0 ||
           getStaticImageCacheToken(entity.image) === null)) ||
-      entity.opacity < 0 ||
-      entity.opacity > 1 ||
+      (entity.runtimeOpacity ?? entity.opacity) < 0 ||
+      (entity.runtimeOpacity ?? entity.opacity) > 1 ||
       (entity.filled && !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(entity.color)) ||
       (entity.isGrid && !/^#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})$/i.test(entity.gridColor)) ||
       (entity.filled &&
@@ -1046,7 +1046,7 @@ export class SceneRenderer {
         entity.subsceneItemScale,
         entity.parallax,
         entity.lineWidth,
-        entity.opacity,
+        entity.runtimeOpacity ?? entity.opacity,
         entity.blur,
         entity.brightness,
         entity.saturation,
@@ -1142,7 +1142,7 @@ export class SceneRenderer {
         quad.farTextureBlur,
         quad.flipX,
         quad.flipY,
-        quad.opacity,
+        quad.runtimeOpacity ?? quad.opacity,
         quad.blur,
         quad.brightness,
         quad.saturation,
@@ -1281,7 +1281,8 @@ export class SceneRenderer {
 
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.globalAlpha = this.visualMods.get(quads[0])?.opacity ?? quads[0].opacity;
+    ctx.globalAlpha =
+      this.visualMods.get(quads[0])?.opacity ?? quads[0].runtimeOpacity ?? quads[0].opacity;
     ctx.globalCompositeOperation = 'screen';
     ctx.filter = `blur(${(this.visualMods.get(quads[0])?.blur ?? quads[0].blur) * scene.camera.zoom}px)`;
     ctx.drawImage(this.quadBlurCanvas, 0, 0);

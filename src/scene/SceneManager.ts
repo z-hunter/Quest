@@ -13,6 +13,7 @@ import { Folder } from '../entities/Folder';
 import { SoundManager } from '../systems/SoundManager';
 import { ScriptRegistry } from '../core/ScriptRegistry';
 import { StateEventSystem } from '../systems/StateEventSystem';
+import { ScriptEventSystem } from '../systems/ScriptEventSystem';
 import { assertSceneData } from '../contracts/runtimeSchemas';
 import type { SceneLogData } from './SceneLog';
 import { traceNavigation } from '../systems/navigation/navigationDebug';
@@ -137,6 +138,8 @@ export class SceneManager {
   private activatingFirstEnterSceneIds = new Set<string>();
   private quarantinedFirstEnterSceneIds = new Set<string>();
   private restoringSavedScenes = false;
+  private pendingSceneEnter: Scene | null = null;
+  private sceneEnterDispatchedFor: Scene | null = null;
 
   constructor(game: IGame) {
     this.game = game;
@@ -447,6 +450,8 @@ export class SceneManager {
     activateScripts = true
   ): void {
     this.currentScene = scene;
+    this.pendingSceneEnter = null;
+    this.sceneEnterDispatchedFor = null;
     SoundManager.getInstance().setEnvironment(scene.soundEnv);
     if (oldScene !== scene) {
       scene.clearParserRecentTurns();
@@ -466,6 +471,9 @@ export class SceneManager {
       this.activateSceneScripts(scene);
       if (this.currentScene !== scene) return;
     }
+    if (activateScripts && !(this.game as any).spriteEditor?.active) {
+      this.pendingSceneEnter = scene;
+    }
     (this.game as any).parser?.prepareLlmStaticPromptForCurrentScene?.();
     this.exposeEntitiesToWindow();
     if (this.game.onSceneChange) {
@@ -481,7 +489,10 @@ export class SceneManager {
       !(this.game as any).spriteEditor?.active &&
       this.currentScene?.player
     ) {
-      this.activateSceneScripts(this.currentScene);
+      const scene = this.currentScene;
+      this.activateSceneScripts(scene);
+      if (this.currentScene !== scene) return;
+      if (this.sceneEnterDispatchedFor !== scene) this.pendingSceneEnter = scene;
     }
   }
 
@@ -668,7 +679,13 @@ export class SceneManager {
 
   update(deltaTime: number): void {
     if (!this.currentScene) return;
-    this.currentScene.update(deltaTime);
+    const scene = this.currentScene;
+    scene.update(deltaTime);
+    if (this.currentScene === scene && this.pendingSceneEnter === scene) {
+      this.pendingSceneEnter = null;
+      ScriptEventSystem.dispatchOnSceneEnter(this.game, scene);
+      this.sceneEnterDispatchedFor = scene;
+    }
     for (const scene of this.scenes.values()) {
       if (scene !== this.currentScene) {
         scene.updateAutonomousNpcs(deltaTime);
@@ -1206,6 +1223,9 @@ export class SceneManager {
       newScene.components = JSON.parse(JSON.stringify(data.components));
     if (data.interactions && typeof data.interactions === 'object') {
       newScene.interactions = { ...data.interactions };
+    }
+    if (data.interactionParams && typeof data.interactionParams === 'object') {
+      newScene.interactionParams = { ...data.interactionParams };
     }
 
     if (data.camera) {

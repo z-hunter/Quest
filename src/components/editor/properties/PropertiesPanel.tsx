@@ -1028,7 +1028,7 @@ export const PropertiesPanel: React.FC = () => {
               </button>
             )}
           </div>
-          <button className="e-btn" onClick={() => useEditorStore.getState().toggle(false)}>
+          <button className="e-btn" onClick={() => game.editor.toggle()}>
             X
           </button>
         </div>
