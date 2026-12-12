@@ -677,6 +677,16 @@ export class Scene {
 
   removeEntity(entity: Entity): void {
     this.game.inventoryManager?.removeEntityFromCurrentStorage?.(entity);
+    for (const actor of this.entities) {
+      if (
+        actor instanceof Actor &&
+        actor !== entity &&
+        actor.spatial?.relation === 'on' &&
+        actor.spatial.parentNodeId === entity.name
+      ) {
+        actor.spatial = {};
+      }
+    }
     const index = this.entities.indexOf(entity);
     if (index > -1) {
       this.entities.splice(index, 1);

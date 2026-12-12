@@ -129,4 +129,19 @@ describe('Quad WalkBox spatial ownership', () => {
     fixture.scene.update(0);
     expect(actor.scale).toBe(1);
   });
+
+  it('clears only an actor surface relation when its supporting Quad is removed', () => {
+    const fixture = createSceneFixture();
+    const support = addWalkboxSurface(fixture, 'support', 0);
+    const otherSupport = addWalkboxSurface(fixture, 'other-support', 200);
+    const actor = fixture.addPlayer('Hero', 50, 50);
+    const otherActor = fixture.addPlayer('Other', 250, 50);
+    actor.spatial = { parentNodeId: support.name, relation: 'on' };
+    otherActor.spatial = { parentNodeId: otherSupport.name, relation: 'on' };
+
+    fixture.scene.removeEntity(support);
+
+    expect(actor.spatial).toEqual({});
+    expect(otherActor.spatial).toEqual({ parentNodeId: otherSupport.name, relation: 'on' });
+  });
 });
