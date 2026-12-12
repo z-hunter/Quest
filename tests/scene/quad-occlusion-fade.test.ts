@@ -22,18 +22,18 @@ describe('quad_occlusion_fade', () => {
     };
 
     tick(25);
-    expect(quad.opacity).toBe(0);
+    expect(quad.runtimeOpacity).toBe(0);
 
     player.x = 150;
     tick(3);
-    expect(quad.opacity).toBe(0);
+    expect(quad.runtimeOpacity).toBe(0);
 
     player.x = 50;
     tick(1);
-    expect(quad.opacity).toBe(0);
+    expect(quad.runtimeOpacity).toBe(0);
 
     player.x = 150;
     tick(13);
-    expect(quad.opacity).toBeGreaterThan(0);
+    expect(quad.runtimeOpacity).toBeGreaterThan(0);
   });
 });
