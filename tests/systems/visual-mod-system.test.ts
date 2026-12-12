@@ -218,6 +218,24 @@ describe('VisualModSystem', () => {
     expect(resolveVisualMods(fixture.scene).get(target)?.brightness).toBe(0.9);
   });
 
+  it('applies scene VisualMods on top of scripted runtime opacity', () => {
+    const fixture = createSceneFixture();
+    (fixture.scene as any).components = [mod({ brightness: -10 })];
+    const entity = fixture.addEntity('entity');
+    entity.opacity = 0.8;
+    entity.runtimeOpacity = 0.3;
+    const quad = new QuadObject(fixture.game, 'quad');
+    quad.opacity = 0.7;
+    quad.runtimeOpacity = 0.2;
+    fixture.scene.addEntity(quad);
+
+    const result = resolveVisualMods(fixture.scene);
+    expect(result.get(entity)?.opacity).toBe(0.3);
+    expect(result.get(entity)?.brightness).toBe(0.9);
+    expect(result.get(quad)?.opacity).toBe(0.2);
+    expect(result.get(quad)?.brightness).toBe(0.9);
+  });
+
   it('projects Walkbox sources with the rendered P=1 camera offset', () => {
     const fixture = createSceneFixture();
     fixture.scene.camera.x = 10;
