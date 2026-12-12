@@ -125,7 +125,7 @@ export class ScriptRegistry {
       // console.log(`[ScriptRegistry] Executing: ${id}`);
       let api: ScriptAPI | undefined;
       try {
-        api = new ScriptAPI(context.game, context.scene);
+        api = new ScriptAPI(context.game, context.scene, context.entity || null);
 
         // Track active script instance
         if (!this.activeScripts.has(id)) {
@@ -223,12 +223,23 @@ export class ScriptRegistry {
   }
 
   static update(deltaTime: number, currentSceneId: string | undefined): void {
-    for (const instances of this.activeScripts.values()) {
-      for (const api of instances) {
+    for (const [id, instances] of this.activeScripts) {
+      for (let i = instances.length - 1; i >= 0; i--) {
+        const api = instances[i];
+        if (api.ownerEntity?.disabled) {
+          api.dispose();
+          instances.splice(i, 1);
+          continue;
+        }
         if (api.scope === 'global' || api.boundSceneId === currentSceneId) {
           api.update(deltaTime);
+          if (api.ownerEntity?.disabled) {
+            api.dispose();
+            instances.splice(i, 1);
+          }
         }
       }
+      if (instances.length === 0) this.activeScripts.delete(id);
     }
   }
 

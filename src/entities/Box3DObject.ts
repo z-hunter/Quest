@@ -1029,7 +1029,10 @@ export function raycastBox3DFace(
     if (fragments.some((fragment) => fragment.depthFallback)) {
       for (let index = fragments.length - 1; index >= 0; index--) {
         const fragment = fragments[index];
-        if (containsProjectedPoint({ x: projectedX, y: projectedY }, fragment.projected))
+        if (
+          containsProjectedPoint({ x: projectedX, y: projectedY }, fragment.projected) &&
+          fragment.quad.hitTest(projectedX, projectedY)
+        )
           return fragment.quad;
       }
       continue;
@@ -1050,13 +1053,15 @@ export function raycastBox3DFace(
             y: projectedY - scene.camera.y,
             z: focal / perspective,
           };
-    let nearest: { face: Box3DFace; distance: number } | null = null;
+    const hits: Array<{ face: Box3DFace; distance: number }> = [];
     for (const face of layerFaces) {
       const distance = intersectFace(origin, direction, face.vertices);
-      if (distance !== null && (!nearest || distance < nearest.distance))
-        nearest = { face, distance };
+      if (distance !== null) hits.push({ face, distance });
     }
-    if (nearest) return nearest.face.quad;
+    hits.sort((a, b) => a.distance - b.distance);
+    for (const hit of hits) {
+      if (hit.face.quad.hitTest(projectedX, projectedY)) return hit.face.quad;
+    }
   }
   return null;
 }

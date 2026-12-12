@@ -74,6 +74,117 @@ describe('Scene interaction text layer', () => {
     );
   });
 
+  it('lets pointer input pass through a zero-opacity Static to a portal Exit', () => {
+    const fixture = createSceneFixture();
+    const exit = fixture.addEntity('portal_exit', {
+      components: [{ type: 'Exit', portal: true, targetSceneId: 'other' }],
+    });
+    exit.layer = 1;
+
+    const overlay = fixture.addEntity('transparent_static');
+    overlay.layer = 2;
+    overlay.opacity = 0;
+
+    const x = GAME_DESIGN_WIDTH / 2;
+    const y = GAME_DESIGN_HEIGHT / 2 - 5;
+    const activate = vi.spyOn(ComponentSystem, 'handleActivation').mockReturnValue(true);
+    try {
+      expect(overlay.hitTest(0, -5)).toBe(false);
+      expect(overlay.containsPoint(0, -5)).toBe(true);
+      expect(fixture.scene.checkHover(x, y)).toBe('back');
+
+      handleSceneClick(fixture.scene, x, y);
+
+      expect(activate).toHaveBeenCalledWith(exit, fixture.scene, 0, undefined);
+    } finally {
+      activate.mockRestore();
+    }
+  });
+
+  it('lets an unfilled portal Quad receive hover and click input', () => {
+    const fixture = createSceneFixture();
+    const door = new QuadObject(fixture.game, 'door');
+    door.vertices = [
+      { x: -20, y: -25, p: 1 },
+      { x: 20, y: -25, p: 1 },
+      { x: 20, y: 5, p: 1 },
+      { x: -20, y: 5, p: 1 },
+    ];
+    door.filled = false;
+    door.spriteName = null;
+    door.components = [{ type: 'Exit', portal: true, targetSceneId: 'other' }];
+    fixture.scene.addEntity(door);
+
+    const x = GAME_DESIGN_WIDTH / 2;
+    const y = GAME_DESIGN_HEIGHT / 2 - 5;
+    const activate = vi.spyOn(ComponentSystem, 'handleActivation').mockReturnValue(true);
+    try {
+      expect(fixture.scene.checkHover(x, y)).toBe('back');
+      handleSceneClick(fixture.scene, x, y);
+      expect(activate).toHaveBeenCalledWith(door, fixture.scene, 0, undefined);
+    } finally {
+      activate.mockRestore();
+    }
+  });
+
+  it('lets a zero-opacity portal Quad receive hover and click input', () => {
+    const fixture = createSceneFixture();
+    const door = new QuadObject(fixture.game, 'door');
+    door.vertices = [
+      { x: -20, y: -25, p: 1 },
+      { x: 20, y: -25, p: 1 },
+      { x: 20, y: 5, p: 1 },
+      { x: -20, y: 5, p: 1 },
+    ];
+    door.opacity = 0;
+    door.components = [{ type: 'Exit', portal: true, targetSceneId: 'other' }];
+    fixture.scene.addEntity(door);
+
+    const x = GAME_DESIGN_WIDTH / 2;
+    const y = GAME_DESIGN_HEIGHT / 2 - 5;
+    const activate = vi.spyOn(ComponentSystem, 'handleActivation').mockReturnValue(true);
+    try {
+      expect(fixture.scene.checkHover(x, y)).toBe('back');
+      handleSceneClick(fixture.scene, x, y);
+      expect(activate).toHaveBeenCalledWith(door, fixture.scene, 0, undefined);
+    } finally {
+      activate.mockRestore();
+    }
+  });
+
+  it('lets an empty unfilled Quad pass pointer input through to a portal below', () => {
+    const fixture = createSceneFixture();
+    const door = new QuadObject(fixture.game, 'portal_exit');
+    door.vertices = [
+      { x: -20, y: -25, p: 1 },
+      { x: 20, y: -25, p: 1 },
+      { x: 20, y: 5, p: 1 },
+      { x: -20, y: 5, p: 1 },
+    ];
+    door.components = [{ type: 'Exit', portal: true, targetSceneId: 'other' }];
+    door.layer = 1;
+    fixture.scene.addEntity(door);
+
+    const overlay = new QuadObject(fixture.game, 'empty_overlay');
+    overlay.vertices = door.vertices.map((vertex) => ({ ...vertex }));
+    overlay.filled = false;
+    overlay.spriteName = null;
+    overlay.layer = 2;
+    fixture.scene.addEntity(overlay);
+
+    const x = GAME_DESIGN_WIDTH / 2;
+    const y = GAME_DESIGN_HEIGHT / 2 - 5;
+    const activate = vi.spyOn(ComponentSystem, 'handleActivation').mockReturnValue(true);
+    try {
+      expect(overlay.hitTest(0, -5)).toBe(false);
+      expect(fixture.scene.checkHover(x, y)).toBe('back');
+      handleSceneClick(fixture.scene, x, y);
+      expect(activate).toHaveBeenCalledWith(door, fixture.scene, 0, undefined);
+    } finally {
+      activate.mockRestore();
+    }
+  });
+
   it('runs and displays a look override on click before normal activation or movement', () => {
     const fixture = createSceneFixture();
     const player = fixture.addPlayer('Hero', 0, 0);

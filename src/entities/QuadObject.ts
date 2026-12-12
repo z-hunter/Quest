@@ -979,6 +979,8 @@ export function expandPolygonForCoverage(
 }
 
 export class QuadObject extends Entity {
+  private static _quadHitTestCanvas: HTMLCanvasElement | null = null;
+  private static _quadHitTestCtx: CanvasRenderingContext2D | null = null;
   vertices: QuadVertex[];
   /** Numeric owner-local face index when this Quad is controlled by a Box3D. */
   box3dFaceIndex?: number;
@@ -1690,6 +1692,67 @@ export class QuadObject extends Entity {
     // @ts-ignore
     const scene = this.scene;
     if (!scene) return false;
+
+    const hasPointerInteraction =
+      ComponentSystem.hasClickInteractionKeys(this) ||
+      this.components?.some(
+        (component) =>
+          ['Subtrigger', 'Subscene', 'Switch'].includes(component?.type) ||
+          (component?.type === 'Exit' && component.portal === true)
+      );
+    if (
+      !hasPointerInteraction &&
+      ((!this.filled && !this.spriteName) || (this.runtimeOpacity ?? this.opacity) <= 0)
+    )
+      return false;
+    if (this.spriteName && this.image?.complete && (this.image.naturalWidth || this.image.width)) {
+      const frame = this.animator?.getCurrentFrame();
+      if (frame && frame.w > 0 && frame.h > 0) {
+        const metrics = this.getSurfaceMetricsAt(x, y, true);
+        if (!metrics) return false;
+
+        if (!QuadObject._quadHitTestCanvas && typeof document !== 'undefined') {
+          QuadObject._quadHitTestCanvas = document.createElement('canvas');
+          QuadObject._quadHitTestCanvas.width = 1;
+          QuadObject._quadHitTestCanvas.height = 1;
+          QuadObject._quadHitTestCtx = QuadObject._quadHitTestCanvas.getContext('2d', {
+            willReadFrequently: true,
+          });
+        }
+        const ctx = QuadObject._quadHitTestCtx;
+        if (ctx) {
+          let u = metrics.u;
+          let v = metrics.v;
+          if (this.textureMode === 'tile') {
+            u /= clampTextureTileScale(
+              this.textureRotation === 90 ? this.tileScaleY : this.tileScaleX
+            );
+            v /= clampTextureTileScale(
+              this.textureRotation === 90 ? this.tileScaleX : this.tileScaleY
+            );
+            u -= Math.floor(u);
+            v -= Math.floor(v);
+          }
+          const texturePoint = mapTexturePoint(
+            { x: u, y: v },
+            this.flipX,
+            this.flipY,
+            this.textureRotation
+          );
+          const offsetX = Math.round(this.textureOffsetX || 0);
+          const offsetY = Math.round(this.textureOffsetY || 0);
+          const sourceX =
+            frame.x +
+            ((((Math.floor(texturePoint.x * frame.w) - offsetX) % frame.w) + frame.w) % frame.w);
+          const sourceY =
+            frame.y +
+            ((((Math.floor(texturePoint.y * frame.h) - offsetY) % frame.h) + frame.h) % frame.h);
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.drawImage(this.image, sourceX, sourceY, 1, 1, 0, 0, 1, 1);
+          return ctx.getImageData(0, 0, 1, 1).data[3] > 10;
+        }
+      }
+    }
 
     return Geometry.isPointInPolygon({ x, y }, this.getVisualVertices());
   }

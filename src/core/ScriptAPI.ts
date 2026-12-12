@@ -25,6 +25,7 @@ export interface CustomTimer {
 export class ScriptAPI {
   public scope: 'scene' | 'global' = 'scene';
   public boundSceneId: string | null = null;
+  public readonly ownerEntity: SceneObject | null;
   public readonly scene: Scene | null;
   private disposed = false;
 
@@ -32,9 +33,14 @@ export class ScriptAPI {
   private nextTimerId: number = 1;
   private game: IGame;
 
-  constructor(game: IGame, scene: Scene | null = game.sceneManager.currentScene) {
+  constructor(
+    game: IGame,
+    scene: Scene | null = game.sceneManager.currentScene,
+    ownerEntity: SceneObject | null = null
+  ) {
     this.game = game;
     this.scene = scene;
+    this.ownerEntity = ownerEntity;
     this.boundSceneId = scene?.id || null;
   }
 

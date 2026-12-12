@@ -622,6 +622,7 @@ export class Entity extends SceneObject {
   private static _hitTestCtx: CanvasRenderingContext2D | null = null;
 
   hitTest(x: number, y: number): boolean {
+    if ((this.runtimeOpacity ?? this.opacity) <= 0) return false;
     return this.hitTestInternal(x, y, false);
   }
 
