@@ -1695,7 +1695,7 @@
       "name": "shadow",
       "type": "Quad",
       "locked": false,
-      "disabled": false,
+      "disabled": true,
       "groupID": null,
       "customName": "",
       "textRedirects": {},
@@ -1703,7 +1703,7 @@
       "interactionParams": {},
       "components": [],
       "layer": 0,
-      "visible": true,
+      "visible": false,
       "hidden": false,
       "parallax": 1,
       "x": 209.87150917971474,
@@ -2819,7 +2819,7 @@
       "components": [
         {
           "type": "Exit",
-          "targetSceneId": "cor2",
+          "targetSceneId": "cor3",
           "targetEntryId": "E1",
           "portal": true,
           "collider": true
@@ -3292,8 +3292,8 @@
       "visible": true,
       "hidden": "lookable",
       "spatial": {
-        "parentNodeId": "clothing",
-        "relation": "in"
+        "parentNodeId": "shoe_cabinet",
+        "relation": "under"
       },
       "parallax": 1,
       "x": 390,
@@ -3741,15 +3741,15 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 262.85911236372544,
-      "y": 244.05406500383646,
-      "width": 120.64743319098585,
-      "height": 289.39080258648636,
+      "x": 1230.8271123637155,
+      "y": 248.08606500384053,
+      "width": 121.24102847519698,
+      "height": 290.8146291128036,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.8151853593985531,
+      "scale": 0.8191961383459255,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -3762,12 +3762,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": false,
+      "flipX": true,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "left",
+      "direction": "right",
       "animSets": {
         "idle": {
           "id": "idle",

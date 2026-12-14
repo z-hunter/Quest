@@ -11,7 +11,7 @@
       "modifiers": {
         "opacity": 0,
         "blur": 0,
-        "brightness": -16.5,
+        "brightness": -28.74,
         "saturation": 0,
         "contrast": 0,
         "hueShift": 0
@@ -1309,8 +1309,8 @@
         "relation": "in"
       },
       "parallax": 0.5193476378603781,
-      "x": -36.981966460954,
-      "y": 45.842454883013794,
+      "x": -34.42363065568122,
+      "y": 45.84187180885706,
       "width": 7.036487374914985,
       "height": 7.036487374914985,
       "baseWidth": 159.25883832165147,
@@ -2325,16 +2325,16 @@
         "parentNodeId": "cor_floor",
         "relation": "on"
       },
-      "parallax": 0.9417076459683471,
-      "x": -126.37720199138194,
-      "y": 136.47600352381764,
-      "width": 29.606808025691176,
-      "height": 70.81628406145052,
+      "parallax": 0.8720818570873811,
+      "x": -55.93872363332781,
+      "y": 96.84757205970496,
+      "width": 15.408418448686122,
+      "height": 36.855271154289774,
       "baseWidth": 148,
       "baseHeight": 354,
       "spriteName": "miles2_ds-idle-down.json",
       "color": "#00ffff",
-      "scale": 0.20004600017358903,
+      "scale": 0.10411093546409542,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "parallax",
@@ -2395,16 +2395,16 @@
         "parentNodeId": "miles",
         "relation": "in"
       },
-      "parallax": 0.941707645810796,
-      "x": -126.37720199138194,
-      "y": 136.47600352381764,
-      "width": 5.501264992397812,
-      "height": 4.262884994109128,
+      "parallax": 0.8720818996968003,
+      "x": -55.93872363332781,
+      "y": 96.84757205970496,
+      "width": 2.863051528343397,
+      "height": 2.218555080404624,
       "baseWidth": 1154.9999999999998,
       "baseHeight": 895,
       "spriteName": "Keys_Plymouth",
       "color": "#AAAAAA",
-      "scale": 0.00476299999341802,
+      "scale": 0.0024788324920722057,
       "refScale": 0.02,
       "modelScale": 0.02,
       "depthSortMode": "y",
@@ -2423,8 +2423,8 @@
       "colliderHeight": 0,
       "surfaceAnchor": {
         "parentNodeId": "cor_floor",
-        "u": 0.42310257799892254,
-        "v": 0.8834152916215922
+        "u": 0.38645332540087923,
+        "v": 0.7441637993936007
       }
     },
     {

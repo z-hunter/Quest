@@ -1117,7 +1117,13 @@ export class TextAssetManager {
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         if (url.includes('%23')) {
-          const content = await readProjectFileExisting(projectPath);
+          let content: string;
+          try {
+            content = await readProjectFileExisting(projectPath);
+          } catch (error) {
+            if (String(error).includes('File not found:')) return null;
+            throw error;
+          }
           const parsed: unknown = JSON.parse(content);
           assertTextAssetData(parsed, `TextAsset(${url})`);
           return parsed;

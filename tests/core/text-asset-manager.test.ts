@@ -208,4 +208,27 @@ describe('TextAssetManager', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('silently treats a missing group-tagged object asset as optional', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        headers: { get: () => 'text/html' },
+      })
+      .mockRejectedValueOnce(
+        new Error('{"error":"File not found: public/text/objects/#missing.json"}')
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+
+    try {
+      const textAssets = new TextAssetManager();
+      await expect(textAssets.readObjectAssetById('#missing')).resolves.toBeNull();
+      expect(error).not.toHaveBeenCalled();
+    } finally {
+      error.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
 });
