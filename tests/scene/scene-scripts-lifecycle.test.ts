@@ -226,6 +226,27 @@ describe('scene script lifecycle', () => {
     expect(manager.getSceneScriptProgress().firstEnteredSceneIds).toEqual(['editor-room']);
   });
 
+  it('defers lifecycle scripts while the requested editor is still loading', () => {
+    const fixture = createSceneFixture('loading-editor-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = { firstEnter: 'lifecycle.loading-editor-enter' };
+    const enter = vi.fn();
+    ScriptRegistry.register('lifecycle.loading-editor-enter', enter);
+    let editorRequested = true;
+    Object.defineProperty(fixture.game, 'isEditorModeRequested', { get: () => editorRequested });
+
+    manager.switchTo('loading-editor-room');
+    manager.activateCurrentSceneScripts();
+    expect(enter).not.toHaveBeenCalled();
+    expect(manager.getSceneScriptProgress().gameStarted).toBe(false);
+
+    editorRequested = false;
+    manager.activateCurrentSceneScripts();
+    expect(enter).toHaveBeenCalledOnce();
+    expect(manager.getSceneScriptProgress().firstEnteredSceneIds).toEqual(['loading-editor-room']);
+  });
+
   it('keeps progress through scene eviction and save restore, including legacy saves', () => {
     const fixture = createSceneFixture('persistent-room');
     fixture.addPlayer();

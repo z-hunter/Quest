@@ -35,7 +35,7 @@ export const SpriteBottomMenu: React.FC = () => {
 
   return (
     <div className="editor-bottom-menu">
-      <button className="e-menu-btn" onClick={() => void game.setEditorMode('scene-editor')}>
+      <button className="e-menu-btn" onClick={() => game.requestEditorMode('scene-editor')}>
         <span className="hotkey-accent">F1</span> Scene
       </button>
       <button className="e-menu-btn" onClick={() => spriteEditor.saveSprite()}>
@@ -47,7 +47,7 @@ export const SpriteBottomMenu: React.FC = () => {
       <button className="e-menu-btn" onClick={() => spriteEditor.newSprite()}>
         <span className="hotkey-accent">F4</span> New
       </button>
-      <button className="e-menu-btn" onClick={() => void game.setEditorMode('game')}>
+      <button className="e-menu-btn" onClick={() => game.requestEditorMode('game')}>
         <span className="hotkey-accent">F5</span> Close
       </button>
       {ctrlPressed && isBrowser ? (

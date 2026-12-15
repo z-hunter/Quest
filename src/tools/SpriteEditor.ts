@@ -121,15 +121,7 @@ export class SpriteEditor {
     const newState = force !== undefined ? force : !this.active;
     this.active = newState;
 
-    const parserInput = this.game.getCommandInput();
-
     if (this.active) {
-      // Disable Parser Input to prevent game commands and focus stealing
-      if (parserInput) {
-        parserInput.blur();
-        parserInput.disabled = true;
-      }
-
       // Ensure checkerboard pattern is ready
       if (!this.checkerboardPattern) {
         this.createCheckerboard();
@@ -149,11 +141,6 @@ export class SpriteEditor {
     } else {
       this.drag = null;
       this.game.canvas.style.cursor = '';
-      // Re-enable Parser
-      if (parserInput) {
-        parserInput.disabled = false;
-        // Optional: focus it back? Maybe not if we just closed editor.
-      }
 
       // Fix: Blur any active inputs to prevent them from swallowing keys after editor unmounts
       if (

@@ -52,20 +52,7 @@ export class EditorUI {
   toggle(): void {
     this.editor.enabled = !this.editor.enabled;
 
-    const parserInput = this.editor.game.getCommandInput();
-    // editor-wrapper might be controlled by React now, but if it exists in index.html/App structure for layout, we toggle it.
-    // CHECK: App.tsx conditionally renders components based on store, so manual class toggling might be redundant
-    // IF the wrapper is the parent of the React roots.
-    // However, based on App.tsx, 'editor-wrapper' logic seems to be legacy or for the parser.
-    // Let's keep the parser logic.
-
     if (this.editor.enabled) {
-      // Block Parser
-      if (parserInput) {
-        parserInput.blur();
-        parserInput.disabled = true;
-      }
-
       // Initial Sync
       const scene = this.editor.game.sceneManager.currentScene;
       if (scene) {
@@ -76,11 +63,6 @@ export class EditorUI {
       // Existing logic selected SCENE.
       this.editor.selectObject('SCENE');
     } else {
-      // Restore Parser
-      if (parserInput) {
-        parserInput.disabled = false;
-      }
-
       // Fix: Blur any active inputs (like filter string) to prevent them from swallowing keys after editor unmounts
       if (
         document.activeElement instanceof HTMLElement &&

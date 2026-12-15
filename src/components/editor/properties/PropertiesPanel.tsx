@@ -1026,7 +1026,7 @@ export const PropertiesPanel: React.FC = () => {
               </button>
             )}
           </div>
-          <button className="e-btn" onClick={() => void game.setEditorMode('game')}>
+          <button className="e-btn" onClick={() => game.requestEditorMode('game')}>
             X
           </button>
         </div>

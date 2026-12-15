@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import settingsStylesUrl from 'scanline-virtual-screen/react/styles.css?url&no-inline';
 import { GameCanvas } from './components/GameCanvas';
 import { UIOverlay } from './components/UIOverlay';
 import { PlayerInventoryPanel } from './components/inventory/PlayerInventoryPanel';
@@ -7,11 +8,36 @@ import { Game, SPRITE_EDITOR_HASH } from './core/Game';
 import './index.css';
 import './editor.css';
 
+let settingsStylesLoad: Promise<void> | undefined;
+
+function loadSettingsStyles(): Promise<void> {
+  // Vite remembers failed CSS preloads. Own this link so a retry can request it again.
+  return (settingsStylesLoad ??= new Promise<void>((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = settingsStylesUrl;
+    link.addEventListener('load', () => resolve(), { once: true });
+    link.addEventListener(
+      'error',
+      () => {
+        link.remove();
+        reject(new Error(`Could not load editor settings styles from ${settingsStylesUrl}`));
+      },
+      { once: true }
+    );
+    document.head.append(link);
+  }).catch((error) => {
+    settingsStylesLoad = undefined;
+    throw error;
+  }));
+}
+
 async function loadScenePanels() {
   const [{ HierarchyPanel }, { PropertiesPanel }, { EditorBottomMenu }] = await Promise.all([
     import('./components/editor/HierarchyPanel'),
     import('./components/editor/PropertiesPanel'),
     import('./components/editor/EditorBottomMenu'),
+    loadSettingsStyles(),
   ]);
   return { HierarchyPanel, PropertiesPanel, EditorBottomMenu };
 }
@@ -47,7 +73,7 @@ function App() {
     if (!game) return;
     const handleHashChange = () => {
       if (window.location.hash === SPRITE_EDITOR_HASH) {
-        void game.setEditorMode('sprite-editor');
+        game.requestEditorMode('sprite-editor');
       } else {
         game.closeSpriteEditor();
       }

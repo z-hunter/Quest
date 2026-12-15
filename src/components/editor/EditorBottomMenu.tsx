@@ -112,7 +112,7 @@ export const EditorBottomMenu: React.FC = () => {
 
     switch (action) {
       case 'F1':
-        void game.setEditorMode('game');
+        game.requestEditorMode('game');
         break; // Close Editor
       case 'F2':
         editor.saveScene(false);
@@ -133,7 +133,7 @@ export const EditorBottomMenu: React.FC = () => {
         editor.newScene();
         break;
       case 'F5':
-        void game.setEditorMode('sprite-editor');
+        game.requestEditorMode('sprite-editor');
         break;
       case 'F9':
         editor.selectObject('SETTINGS');

@@ -384,13 +384,7 @@ export class SceneManager {
     this.syncAssetCacheState();
     this.game.inventoryManager?.handleSceneChange?.();
     StateEventSystem.dispatchSceneStateEvents(this.game, scene, 'scene-load');
-    if (
-      activateScripts &&
-      !this.restoringSavedScenes &&
-      !this.game.editor?.enabled &&
-      !(this.game as any).spriteEditor?.active &&
-      scene.player
-    ) {
+    if (activateScripts && this.canActivateSceneScripts(scene)) {
       this.activateSceneScripts(scene);
       if (this.currentScene !== scene) return;
     }
@@ -403,14 +397,32 @@ export class SceneManager {
   }
 
   activateCurrentSceneScripts(): void {
-    if (
-      !this.restoringSavedScenes &&
-      !this.game.editor?.enabled &&
-      !(this.game as any).spriteEditor?.active &&
-      this.currentScene?.player
-    ) {
-      this.activateSceneScripts(this.currentScene);
-    }
+    const scene = this.currentScene;
+    if (this.canActivateSceneScripts(scene)) this.activateSceneScripts(scene);
+  }
+
+  get hasDeferredSceneScripts(): boolean {
+    const scene = this.currentScene;
+    return (
+      !!scene?.player &&
+      this.isEditorActiveOrRequested() &&
+      (!this.gameStarted ||
+        (!!scene.scripts?.firstEnter &&
+          !this.firstEnteredSceneIds.has(scene.id) &&
+          !this.quarantinedFirstEnterSceneIds.has(scene.id)))
+    );
+  }
+
+  private canActivateSceneScripts(scene: Scene | null): scene is Scene {
+    return !!scene?.player && !this.restoringSavedScenes && !this.isEditorActiveOrRequested();
+  }
+
+  private isEditorActiveOrRequested(): boolean {
+    return !!(
+      this.game.isEditorModeRequested ||
+      this.game.editor?.enabled ||
+      (this.game as any).spriteEditor?.active
+    );
   }
 
   getSceneScriptProgress(): SceneScriptProgress {

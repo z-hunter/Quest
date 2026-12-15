@@ -18,6 +18,7 @@ export interface IGame {
   textAssets: TextAssetManager;
   sceneManager: SceneManager;
   editor: SceneEditor | null;
+  readonly isEditorModeRequested?: boolean;
   saveEditorCheckpoint(): void;
   inventory: Entity[];
   inventoryManager: InventoryManager;

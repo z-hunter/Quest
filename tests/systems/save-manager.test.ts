@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Console } from '../../src/core/Console';
+import { ScriptRegistry } from '../../src/core/ScriptRegistry';
 import { Entity } from '../../src/entities/Entity';
 import { Actor } from '../../src/entities/Actor';
 import { Scene } from '../../src/scene/Scene';
@@ -23,6 +24,8 @@ function createHarness() {
     sceneCacheBudget: 100000,
     gameStarted: false,
     firstEnteredSceneIds: new Set(),
+    activatingFirstEnterSceneIds: new Set(),
+    quarantinedFirstEnterSceneIds: new Set(),
     completedGameStartSceneIds: new Set(),
     restoringSavedScenes: false,
     pendingEntryId: null,
@@ -75,6 +78,45 @@ function createHarness() {
 }
 
 describe('SaveManager', () => {
+  it('blocks saving during deferred scene startup and lets an initialized scene be saved', async () => {
+    const { game, manager } = createHarness();
+    game.isEditorModeRequested = true;
+
+    await expect(game.saveManager.save('pending')).rejects.toThrow(
+      'Cannot save before scene startup.'
+    );
+
+    game.isEditorModeRequested = false;
+    manager.activateCurrentSceneScripts();
+    game.isEditorModeRequested = true;
+
+    expect(game.saveManager.createState('ready').sceneProgress).toMatchObject({
+      gameStarted: true,
+      firstEnteredSceneIds: ['room'],
+    });
+  });
+
+  it('runs startup scripts after restoring a save made before scene startup', () => {
+    const { game, manager, room } = createHarness();
+    const scriptId = 'lifecycle.restore-before-startup';
+    const firstEnter = vi.fn();
+    ScriptRegistry.register(scriptId, firstEnter);
+    room.scripts = { firstEnter: scriptId };
+    const state = game.saveManager.createState('before-startup');
+
+    try {
+      game.saveManager.restoreState(state);
+
+      expect(firstEnter).toHaveBeenCalledOnce();
+      expect(manager.getSceneScriptProgress()).toMatchObject({
+        gameStarted: true,
+        firstEnteredSceneIds: ['room'],
+      });
+    } finally {
+      ScriptRegistry.stop(scriptId);
+    }
+  });
+
   it('round-trips optional scene script progress and restores legacy saves without it', () => {
     const { game, manager } = createHarness();
     const progress = {

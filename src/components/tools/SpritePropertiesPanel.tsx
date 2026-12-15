@@ -36,7 +36,7 @@ export const SpritePropertiesPanel: React.FC = () => {
     >
       <div className="editor-header">
         <span>SPRITE PROPERTIES</span>
-        <button className="e-btn" onClick={() => void game.setEditorMode('game')}>
+        <button className="e-btn" onClick={() => game.requestEditorMode('game')}>
           X
         </button>
       </div>

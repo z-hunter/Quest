@@ -23,7 +23,7 @@ export const SpriteEditorPanel: React.FC = () => {
         <span className="font-bold text-yellow-500">SPRITE EDITOR ({uiScale.toFixed(1)}x)</span>
         <button
           className="e-btn e-btn-red e-btn-small"
-          onClick={() => void game.setEditorMode('game')}
+          onClick={() => game.requestEditorMode('game')}
         >
           [X]
         </button>
@@ -48,7 +48,7 @@ export const SpriteEditorPanel: React.FC = () => {
             <button
               className="e-btn"
               style={{ flex: 1 }}
-              onClick={() => void game.setEditorMode('scene-editor')}
+              onClick={() => game.requestEditorMode('scene-editor')}
             >
               To Scene (F1)
             </button>

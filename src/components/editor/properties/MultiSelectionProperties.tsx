@@ -134,7 +134,7 @@ export const MultiSelectionProperties: React.FC<MultiSelectionPropertiesProps> =
             {propertiesContext.anyExpanded ? '▼' : '▶'}
           </button>
         </div>
-        <button className="e-btn" onClick={() => void game.setEditorMode('game')}>
+        <button className="e-btn" onClick={() => game.requestEditorMode('game')}>
           X
         </button>
       </div>

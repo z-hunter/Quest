@@ -308,8 +308,14 @@ export class Game implements IGame {
     return this.editor?.enabled ? 'scene-editor' : 'game';
   }
 
+  get isEditorModeRequested(): boolean {
+    return this.requestedEditorMode !== 'game';
+  }
+
   setEditorMode(mode: QuestAppMode): void | Promise<void> {
     if (this.destroyed) return;
+    const cancelsOpening =
+      mode === 'game' && this.isEditorModeRequested && this.getEditorMode() === 'game';
     const request = ++this.editorModeRequest;
     this.requestedEditorMode = mode;
 
@@ -320,11 +326,22 @@ export class Game implements IGame {
       return this.loadEditorMode(mode, request);
     }
     this.activateEditorMode(mode);
+    if (cancelsOpening) this.sceneManager.activateCurrentSceneScripts();
+  }
+
+  requestEditorMode(mode: QuestAppMode): void {
+    const opening = this.setEditorMode(mode);
+    void opening?.catch((error) => {
+      console.error(`Could not open ${mode}:`, error);
+      this.showNotification(
+        `Could not open ${mode === 'scene-editor' ? 'Scene Editor' : 'Sprite Editor'}.`
+      );
+    });
   }
 
   closeSpriteEditor(): void {
     if (this.requestedEditorMode === 'sprite-editor') {
-      void this.setEditorMode(this.editor?.enabled ? 'scene-editor' : 'game');
+      this.requestEditorMode(this.editor?.enabled ? 'scene-editor' : 'game');
     }
   }
 
@@ -344,10 +361,8 @@ export class Game implements IGame {
     } catch (error) {
       if (request !== this.editorModeRequest) return;
       this.requestedEditorMode = this.getEditorMode();
-      console.error(`Could not open ${mode}:`, error);
-      this.showNotification(
-        `Could not open ${mode === 'scene-editor' ? 'Scene Editor' : 'Sprite Editor'}.`
-      );
+      if (this.requestedEditorMode === 'game') this.sceneManager.activateCurrentSceneScripts();
+      throw error;
     }
   }
 
@@ -359,11 +374,6 @@ export class Game implements IGame {
     if (mode !== 'scene-editor' && this.editor?.enabled) this.editor.toggle();
     if (mode !== 'sprite-editor' && this.spriteEditor?.active) this.spriteEditor.toggle(false);
 
-    const input = this.getCommandInput();
-    if (input) {
-      if (mode !== 'game') input.blur();
-      input.disabled = mode !== 'game';
-    }
     if (
       mode !== 'sprite-editor' &&
       typeof window !== 'undefined' &&
@@ -382,7 +392,7 @@ export class Game implements IGame {
     if (event.repeat) return;
 
     const mode = event.key === 'F1' ? 'scene-editor' : 'sprite-editor';
-    void this.setEditorMode(this.requestedEditorMode === mode ? 'game' : mode);
+    this.requestEditorMode(this.requestedEditorMode === mode ? 'game' : mode);
   };
 
   loop(timestamp: number): void {
@@ -640,7 +650,7 @@ export class Game implements IGame {
     if (this.editor?.onClick(x, y)) {
       return;
     }
-    if (this.sceneManager.currentScene) {
+    if (!this.sceneManager.hasDeferredSceneScripts && this.sceneManager.currentScene) {
       this.sceneManager.currentScene.onClick(x, y);
     }
   }
@@ -666,6 +676,11 @@ export class Game implements IGame {
   }
 
   async submitGameplayInput(input: string): Promise<void> {
+    if (this.sceneManager.hasDeferredSceneScripts) {
+      this.showNotification('Return to game mode to start playing this scene.');
+      return;
+    }
+
     const preprocessed = this.console.preprocessGameplayInput(input);
     if (!preprocessed) return;
 

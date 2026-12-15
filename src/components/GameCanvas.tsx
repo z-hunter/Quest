@@ -45,8 +45,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
       game.start();
       onGameInit(game);
       if (window.location.hash !== SPRITE_EDITOR_HASH) {
-        if (spriteEditorEnabled) void game.setEditorMode('sprite-editor');
-        else if (enabled) void game.setEditorMode('scene-editor');
+        if (spriteEditorEnabled) game.requestEditorMode('sprite-editor');
+        else if (enabled) game.requestEditorMode('scene-editor');
       }
 
       const savedZoom = game.settings.editor?.viewportZoom;

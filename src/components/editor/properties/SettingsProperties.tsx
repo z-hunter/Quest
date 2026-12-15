@@ -1,6 +1,5 @@
 import React from 'react';
 import { CRTSettingsSection, DisplaySettingsSection } from 'scanline-virtual-screen/react';
-import 'scanline-virtual-screen/react/styles.css';
 import { usePropertiesContext } from './PropertiesContext';
 import { isTauriRuntime } from '../../../platform/fileApi';
 import { useEditorStore } from '../../../store/editorStore';
