@@ -1,7 +1,6 @@
-import React from 'react';
-import { act } from 'react';
+import React, { act } from 'react';
 import { Window } from 'happy-dom';
-import { afterAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 const domWindow = new Window();
 Object.assign(globalThis, {
@@ -17,6 +16,10 @@ Object.assign(globalThis, {
   cancelAnimationFrame: domWindow.cancelAnimationFrame.bind(domWindow),
   IS_REACT_ACT_ENVIRONMENT: true,
 });
+Object.defineProperty(globalThis, 'localStorage', {
+  configurable: true,
+  value: domWindow.localStorage,
+});
 Object.defineProperty(globalThis, 'navigator', {
   configurable: true,
   value: domWindow.navigator,
@@ -26,57 +29,103 @@ const { createRoot } = await import('react-dom/client');
 const { Game } = await import('../../src/core/Game');
 const { useEditorStore } = await import('../../src/store/editorStore');
 const { PropertiesPanel } = await import('../../src/components/editor/properties/PropertiesPanel');
+const { HierarchyPanel } = await import('../../src/components/editor/HierarchyPanel');
 
 afterAll(() => domWindow.happyDOM.close());
 
-describe('PropertiesPanel header dynamic update', () => {
+async function renderActorPanels() {
+  const initialEditorState = useEditorStore.getState();
+  const previousGame = Game.instance;
+  const mockObject: any = {
+    name: 'npc_guard',
+    type: 'Actor',
+    x: 100,
+    y: 200,
+    components: [],
+  };
+
+  const mockScene: any = {
+    id: 'test_scene',
+    entities: [mockObject],
+    walkbox: [],
+    triggerboxes: [],
+    folders: [],
+    camera: { x: 0, y: 0 },
+    getEntityParserNote: vi.fn().mockReturnValue(''),
+  };
+
+  const mockGame: any = {
+    settings: { editor: { uiScale: 1 } },
+    sceneManager: { currentScene: mockScene },
+    editor: {
+      selectedObject: mockObject,
+      saveUndoState: vi.fn(),
+    },
+    textAssets: {
+      readObjectAssetById: vi.fn().mockResolvedValue(null),
+      getResolvedObjectAssetField: vi.fn().mockReturnValue(''),
+      getResolvedObjectField: vi.fn().mockReturnValue(''),
+      getObjectAssetProjectPath: vi.fn().mockReturnValue(''),
+    },
+    showMessage: vi.fn(),
+  };
+
+  Game.instance = mockGame;
+
+  useEditorStore.getState().selectObjects(['Actor:npc_guard'], 'npc_guard', 'Actor');
+
+  const container = document.createElement('div');
+  document.body.appendChild(container);
+  const root = createRoot(container);
+
+  onTestFinished(() => {
+    act(() => root.unmount());
+    container.remove();
+    Game.instance = previousGame;
+    useEditorStore.setState(initialEditorState);
+  });
+  await act(async () => {
+    root.render(
+      React.createElement(
+        React.Fragment,
+        null,
+        React.createElement(PropertiesPanel),
+        React.createElement(HierarchyPanel)
+      )
+    );
+  });
+
+  return { container, mockObject };
+}
+
+describe('PropertiesPanel and hierarchy updates', () => {
+  it('updates lock and disabled indicators immediately without changing the selection', async () => {
+    const { container, mockObject } = await renderActorPanels();
+    const row = () => container.querySelector<HTMLElement>('[data-hierarchy-name="npc_guard"]')!;
+    const opacity = () => row().querySelector('.hierarchy-id-text')!.parentElement!.style.opacity;
+    const toggle = (title: string) =>
+      act(() => {
+        container.querySelector<HTMLInputElement>(`input[title="${title}"]`)!.click();
+      });
+
+    expect(row().textContent).not.toContain('🔒');
+    expect(opacity()).toBe('1');
+    toggle('Alt-L');
+    expect(mockObject.locked).toBe(true);
+    expect(row().textContent).toContain('🔒');
+    toggle('Alt-D');
+    expect(mockObject.disabled).toBe(true);
+    expect(opacity()).toBe('0.5');
+
+    toggle('Alt-L');
+    toggle('Alt-D');
+    expect(row().textContent).not.toContain('🔒');
+    expect(opacity()).toBe('1');
+    expect(useEditorStore.getState().selectedObjectId).toBe('npc_guard');
+  });
+
   it('dynamically updates header title when object id/name is changed', async () => {
-    const mockObject: any = {
-      name: 'npc_guard',
-      type: 'Actor',
-      x: 100,
-      y: 200,
-      components: [],
-    };
-
-    const mockScene: any = {
-      id: 'test_scene',
-      entities: [mockObject],
-      walkbox: [],
-      triggerboxes: [],
-      folders: [],
-      camera: { x: 0, y: 0 },
-      getEntityParserNote: vi.fn().mockReturnValue(''),
-    };
-
-    const mockGame: any = {
-      settings: { editor: { uiScale: 1 } },
-      sceneManager: { currentScene: mockScene },
-      editor: {
-        selectedObject: mockObject,
-        saveUndoState: vi.fn(),
-      },
-      textAssets: {
-        readObjectAssetById: vi.fn().mockResolvedValue(null),
-        getResolvedObjectAssetField: vi.fn().mockReturnValue(''),
-        getResolvedObjectField: vi.fn().mockReturnValue(''),
-        getObjectAssetProjectPath: vi.fn().mockReturnValue(''),
-      },
-      showMessage: vi.fn(),
-    };
-
-    Game.instance = mockGame;
-
-    useEditorStore.getState().selectObjects(['Actor:npc_guard'], 'npc_guard', 'Actor');
-
-    const container = document.createElement('div');
-    document.body.appendChild(container);
-    const root = createRoot(container);
-
-    await act(async () => {
-      root.render(React.createElement(PropertiesPanel));
-    });
-
+    const { container, mockObject } = await renderActorPanels();
     const headerSpan = container.querySelector('.editor-header span');
     expect(headerSpan).not.toBeNull();
     expect(headerSpan?.textContent).toBe('ACTOR: npc_guard');
@@ -112,11 +161,6 @@ describe('PropertiesPanel header dynamic update', () => {
     expect(useEditorStore.getState().selectedObjectId).toBe('npc_soldier');
     expect(useEditorStore.getState().selectedObjectKeys).toEqual(['Actor:npc_soldier']);
     expect(headerSpan?.textContent).toBe('ACTOR: npc_soldier');
-
-    await act(async () => {
-      root.unmount();
-      container.remove();
-    });
   });
 
   it('rejects whitespace-only rename and preserves existing selection and object name', async () => {

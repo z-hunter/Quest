@@ -1,12 +1,11 @@
-import React, { lazy, Suspense, useState, useEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Game } from '../core/Game';
 import { useEditorStore } from '../store/editorStore';
 import { ConsoleOverlay } from './ConsoleOverlay';
 import { InventoryEntityCanvas } from './inventory/InventoryEntityCanvas';
 
-const FileBrowser = lazy(() =>
-  import('./FileBrowser').then(({ FileBrowser }) => ({ default: FileBrowser }))
-);
+type FileBrowserComponent = typeof import('./FileBrowser').FileBrowser;
+type FileBrowserProps = React.ComponentProps<FileBrowserComponent>;
 
 interface UIOverlayProps {
   game: Game | null;
@@ -14,15 +13,8 @@ interface UIOverlayProps {
 
 export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
   const [message, setMessage] = useState<{ id: number; text: string } | null>(null);
-  const [fileBrowser, setFileBrowser] = useState<{
-    open: boolean;
-    mode: 'save' | 'load';
-    dir: string;
-    onConfirm: (f: string) => void;
-    extension?: string;
-    title?: string;
-    onCancel?: () => void;
-  } | null>(null);
+  const [FileBrowser, setFileBrowserComponent] = useState<FileBrowserComponent | null>(null);
+  const [fileBrowserProps, setFileBrowserProps] = useState<FileBrowserProps | null>(null);
   const [choiceDialog, setChoiceDialog] = useState<{
     title: string;
     message: string;
@@ -48,15 +40,63 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
       // Bind Game callbacks to React state
       game.onMessage = (text) => setMessage({ id: Date.now(), text });
 
-      // Bind File Browser Request
-      game.onRequestFileBrowser = (mode, dir, onConfirm, extension, title, onCancel) => {
-        setFileBrowser({ open: true, mode, dir, onConfirm, extension, title, onCancel });
-      };
       game.onRequestChoiceDialog = (title, dialogMessage, options, onResolve) => {
         setChoiceDialog({ title, message: dialogMessage, options, onResolve });
       };
     }
   }, [game]);
+
+  useEffect(() => {
+    if (!game) return;
+    let activeDialog: FileBrowserProps | null = null;
+    game.onRequestFileBrowser = (mode, directory, onConfirm, extension, title, onCancel) => {
+      // Replacing a pending Save As dialog would leave its caller waiting forever.
+      if (activeDialog) {
+        onCancel?.();
+        return;
+      }
+      activeDialog = {
+        mode,
+        directory,
+        extension,
+        title,
+        onConfirm(filename) {
+          activeDialog = null;
+          setFileBrowserProps(null);
+          onConfirm(filename);
+        },
+        onCancel() {
+          activeDialog = null;
+          setFileBrowserProps(null);
+          onCancel?.();
+        },
+      };
+      setFileBrowserProps(activeDialog);
+    };
+    return () => {
+      game.onRequestFileBrowser = null;
+      activeDialog?.onCancel();
+    };
+  }, [game]);
+
+  useEffect(() => {
+    if (!fileBrowserProps || FileBrowser) return;
+    let cancelled = false;
+    import('./FileBrowser').then(
+      (module) => {
+        if (!cancelled) setFileBrowserComponent(() => module.FileBrowser);
+      },
+      (error) => {
+        if (cancelled) return;
+        console.error('Could not load file browser:', error);
+        fileBrowserProps.onCancel();
+        game?.showNotification('Could not open the file browser. Please try again.');
+      }
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [fileBrowserProps, FileBrowser, game]);
 
   useEffect(() => {
     if (!game) return;
@@ -105,7 +145,7 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
     const shouldLockCommandFocus = () => {
       return (
         !input.disabled &&
-        !fileBrowser &&
+        !fileBrowserProps &&
         !choiceDialog &&
         !isConsoleModal &&
         (!editorEnabled || isConsoleOpen)
@@ -143,7 +183,7 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
       window.removeEventListener('focusin', scheduleRestoreCommandFocus, true);
       input.removeEventListener('blur', scheduleRestoreCommandFocus);
     };
-  }, [game, editorEnabled, isConsoleOpen, isConsoleModal, fileBrowser, choiceDialog]);
+  }, [game, editorEnabled, isConsoleOpen, isConsoleModal, fileBrowserProps, choiceDialog]);
 
   useEffect(() => {
     if (message) {
@@ -153,20 +193,6 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
       return () => clearTimeout(timer);
     }
   }, [message]);
-
-  const handleBrowserConfirm = (filename: string) => {
-    if (fileBrowser) {
-      fileBrowser.onConfirm(filename);
-      setFileBrowser(null);
-    }
-  };
-
-  const handleBrowserCancel = () => {
-    if (fileBrowser?.onCancel) {
-      fileBrowser.onCancel();
-    }
-    setFileBrowser(null);
-  };
 
   const handleChoiceResolve = React.useCallback((choiceId: string | null) => {
     setChoiceDialog((currentDialog) => {
@@ -406,7 +432,7 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
       )}
 
       {/* File Browser Modal */}
-      {fileBrowser && fileBrowser.open && (
+      {fileBrowserProps && (
         <div
           style={{
             pointerEvents: 'auto',
@@ -418,16 +444,11 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
             height: '100%',
           }}
         >
-          <Suspense fallback={<div className="file-browser-modal" aria-hidden="true" />}>
-            <FileBrowser
-              mode={fileBrowser.mode}
-              directory={fileBrowser.dir}
-              onConfirm={handleBrowserConfirm}
-              onCancel={handleBrowserCancel}
-              extension={fileBrowser.extension}
-              title={fileBrowser.title}
-            />
-          </Suspense>
+          {FileBrowser ? (
+            <FileBrowser {...fileBrowserProps} />
+          ) : (
+            <div className="file-browser-modal" aria-hidden="true" />
+          )}
         </div>
       )}
 

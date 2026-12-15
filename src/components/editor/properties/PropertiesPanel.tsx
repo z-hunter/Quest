@@ -787,6 +787,8 @@ export const PropertiesPanel: React.FC = () => {
           const newKey = `${selectedObjectType}:${normalizedName}`;
           useEditorStore.getState().selectObjects([newKey], normalizedName, selectedObjectType);
         }
+      }
+      if (field === 'name' || field === 'locked' || field === 'disabled') {
         incrementHierarchyVersion();
       }
       if (field === 'isPlayer') {
