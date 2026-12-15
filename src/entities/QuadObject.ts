@@ -3,6 +3,7 @@ import { SceneObject } from './SceneObject';
 import type { IGame } from '../core/IGame';
 import { ComponentSystem } from '../systems/ComponentSystem';
 import { Geometry } from '../utils/Geometry';
+import { rasterizeQuadTexture } from '../graphics/QuadTextureRaster';
 
 export interface QuadVertexBinding {
   targetName: string;
@@ -460,6 +461,7 @@ export interface QuadTextureMeshCell {
 const MAX_TEXTURE_REPEATS = 32;
 const MAX_TEXTURE_TRIANGLES = 32;
 const MAX_STRONG_PERSPECTIVE_TEXTURE_TRIANGLES = 64;
+const MAX_HQ_TEXTURE_TRIANGLES = 128;
 const DEFAULT_TEXTURE_MESH_ERROR = 0.75;
 let textureLayerCanvas: HTMLCanvasElement | null = null;
 
@@ -585,7 +587,8 @@ function chooseTextureMeshSubdivisions(
   mapPoint: QuadTexturePointMapper,
   repeatsX: number,
   repeatsY: number,
-  maxError: number
+  maxError: number,
+  hqTexture: boolean
 ): { x: number; y: number } {
   let subdivisionsX = 1;
   let subdivisionsY = 1;
@@ -600,6 +603,9 @@ function chooseTextureMeshSubdivisions(
   const breaks = getBreaks(subdivisionsX, subdivisionsY);
   let error = getMeshApproximationError(mapPoint, breaks.u, breaks.v);
   let triangleLimit = MAX_TEXTURE_TRIANGLES;
+  const maxTriangleLimit = hqTexture
+    ? MAX_HQ_TEXTURE_TRIANGLES
+    : MAX_STRONG_PERSPECTIVE_TEXTURE_TRIANGLES;
 
   while (error > maxError) {
     const candidates = [
@@ -607,8 +613,8 @@ function chooseTextureMeshSubdivisions(
       { x: subdivisionsX, y: subdivisionsY + 1 },
     ].filter((candidate) => triangleCount(candidate.x, candidate.y) <= triangleLimit);
     if (candidates.length === 0) {
-      if (triangleLimit === MAX_TEXTURE_TRIANGLES) {
-        triangleLimit = MAX_STRONG_PERSPECTIVE_TEXTURE_TRIANGLES;
+      if (triangleLimit < maxTriangleLimit) {
+        triangleLimit = Math.min(triangleLimit * 2, maxTriangleLimit);
         continue;
       }
       break;
@@ -648,7 +654,8 @@ export function buildQuadTextureMesh(
   perspectiveAmount: number = 1,
   maxError: number = DEFAULT_TEXTURE_MESH_ERROR,
   authoredCompactness?: number,
-  stabilityOverride?: number
+  stabilityOverride?: number,
+  hqTexture: boolean = false
 ): QuadTextureMeshCell[] {
   const repeatsX = mode === 'tile' ? 1 / clampTextureTileScale(tileScaleX) : 1;
   const repeatsY = mode === 'tile' ? 1 / clampTextureTileScale(tileScaleY) : 1;
@@ -682,7 +689,13 @@ export function buildQuadTextureMesh(
     row.set(v, point);
     return point;
   };
-  const subdivisions = chooseTextureMeshSubdivisions(mapPoint, repeatsX, repeatsY, maxError);
+  const subdivisions = chooseTextureMeshSubdivisions(
+    mapPoint,
+    repeatsX,
+    repeatsY,
+    maxError,
+    hqTexture
+  );
   const uBreaks = buildTextureAxisBreaks(repeatsX, subdivisions.x);
   const vBreaks = buildTextureAxisBreaks(repeatsY, subdivisions.y);
   const cells: QuadTextureMeshCell[] = [];
@@ -990,6 +1003,10 @@ export class QuadObject extends Entity {
   textureMode: QuadTextureMode = 'stretch';
   tileScaleX: number = 1.0;
   tileScaleY: number = 1.0;
+  hqTexture: boolean = false;
+  separateTextureFiltering = true;
+  farTextureBlurStart = 8;
+  farTextureBlur = 0;
 
   // Fill Props
   filled: boolean = true;
@@ -1024,6 +1041,10 @@ export class QuadObject extends Entity {
     'textureMode',
     'tileScaleX',
     'tileScaleY',
+    'hqTexture',
+    'separateTextureFiltering',
+    'farTextureBlurStart',
+    'farTextureBlur',
     'perspective',
     'perspectiveAmount',
     'color',
@@ -1102,7 +1123,7 @@ export class QuadObject extends Entity {
     }
     textureCtx.save();
     clipToQuad(textureCtx, clipVerts);
-    if (flatTexture) {
+    if (flatTexture && !this.hqTexture) {
       drawAffineTexture(textureCtx, this.image, frame, v0, v1, v2, v3, this.flipX, this.flipY);
       textureCtx.restore();
       if (needsTextureLayer) this.drawTextureLayer(ctx, screenVerts, blendMode);
@@ -1115,6 +1136,42 @@ export class QuadObject extends Entity {
     const maxError = 0.75 / screenScale;
     const compactness = this.getAuthoredProjectiveCompactness();
     const stability = this.getPerspectiveStabilityOverride(screenVerts);
+    if (
+      this.hqTexture &&
+      matrix &&
+      perspectiveAmount === 1 &&
+      (stability ?? getProjectiveStability(v0, v1, v2, v3, compactness)) === 1
+    ) {
+      const points = [v0, v1, v2, v3].map(({ x, y }) => ({
+        x: matrix.a * x + matrix.c * y + matrix.e,
+        y: matrix.b * x + matrix.d * y + matrix.f,
+      })) as [QuadPoint, QuadPoint, QuadPoint, QuadPoint];
+      const homography = createQuadHomography(...points);
+      const raster =
+        homography &&
+        rasterizeQuadTexture({
+          source: this.image,
+          frame,
+          homography,
+          screenVerts: points,
+          width: textureCtx.canvas.width,
+          height: textureCtx.canvas.height,
+          repeatsX: isStretch ? 1 : 1 / clampTextureTileScale(this.tileScaleX),
+          repeatsY: isStretch ? 1 : 1 / clampTextureTileScale(this.tileScaleY),
+          flipX: this.flipX,
+          flipY: this.flipY,
+          separateFiltering: this.separateTextureFiltering,
+          farBlurStart: this.farTextureBlurStart,
+          farBlur: this.farTextureBlur,
+        });
+      if (raster) {
+        textureCtx.setTransform(1, 0, 0, 1, 0, 0);
+        textureCtx.drawImage(raster.canvas, raster.rect.x, raster.rect.y);
+        textureCtx.restore();
+        if (needsTextureLayer) this.drawTextureLayer(ctx, screenVerts, blendMode);
+        return true;
+      }
+    }
     const meshKey = [
       screenScale,
       mode,
@@ -1122,6 +1179,7 @@ export class QuadObject extends Entity {
       this.tileScaleY,
       perspectiveAmount,
       maxError,
+      this.hqTexture,
       compactness,
       stability,
       ...screenVerts.flatMap((point) => [point.x, point.y]),
@@ -1149,7 +1207,8 @@ export class QuadObject extends Entity {
         perspectiveAmount,
         maxError,
         compactness,
-        stability
+        stability,
+        this.hqTexture
       );
       if (frameId !== undefined) this.textureMeshCache = { frameId, key: meshKey, mesh };
       if (profile) {

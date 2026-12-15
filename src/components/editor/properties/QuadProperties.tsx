@@ -427,6 +427,67 @@ export const QuadProperties: React.FC<QuadPropertiesProps> = ({
                 />
               </div>
 
+              <div className="e-row">
+                <label
+                  className="e-label"
+                  title="Uses exact CPU texture mapping with full Surface Perspective and a convex Quad."
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', marginBottom: 0 }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={quad.hqTexture}
+                    onChange={(e) => handleChange('hqTexture', e.target.checked)}
+                  />
+                  HQ Texture
+                </label>
+              </div>
+
+              {quad.hqTexture && (
+                <>
+                  <div className="e-row">
+                    <label className="e-label" title="Off restores the previous shared mip level.">
+                      <input
+                        type="checkbox"
+                        checked={quad.separateTextureFiltering}
+                        onChange={(e) => handleChange('separateTextureFiltering', e.target.checked)}
+                      />{' '}
+                      Separate U/V Filtering
+                    </label>
+                  </div>
+                  <div
+                    className="e-row"
+                    style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '5px' }}
+                  >
+                    <label
+                      className="e-label"
+                      title="Minimum texels per screen pixel before extra blur."
+                    >
+                      Far Blur Start
+                      <input
+                        type="number"
+                        className="e-input"
+                        min={1}
+                        step={1}
+                        value={quad.farTextureBlurStart}
+                        onChange={(e) => handleChange('farTextureBlurStart', e.target.value, true)}
+                      />
+                    </label>
+                    <label className="e-label" title="Extra mip levels. Zero disables extra blur.">
+                      Far Blur Strength
+                      <input
+                        type="number"
+                        className="e-input"
+                        min={0}
+                        max={4}
+                        step={1}
+                        value={quad.farTextureBlur}
+                        onChange={(e) => handleChange('farTextureBlur', e.target.value, true)}
+                      />
+                    </label>
+                  </div>
+                </>
+              )}
+
               {quad.textureMode === 'tile' && (
                 <div
                   className="e-row"

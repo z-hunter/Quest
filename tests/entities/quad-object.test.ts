@@ -341,6 +341,7 @@ describe('QuadObject', () => {
     quad.textureMode = 'tile';
     quad.tileScaleX = 0.5;
     quad.tileScaleY = 0.25;
+    quad.hqTexture = true;
     quad.filled = true;
     quad.checkerboard = true;
     quad.secondColor = '#ff0000';
@@ -355,6 +356,7 @@ describe('QuadObject', () => {
     expect(json.textureMode).toBe('tile');
     expect(json.tileScaleX).toBe(0.5);
     expect(json.tileScaleY).toBe(0.25);
+    expect(json.hqTexture).toBe(true);
     expect(json.gridPerspective).toBeUndefined();
     expect(json.texturePerspective).toBeUndefined();
     expect(json.checkerboard).toBe(true);
@@ -374,6 +376,7 @@ describe('QuadObject', () => {
     expect(loadedQuad.textureMode).toBe('tile');
     expect(loadedQuad.tileScaleX).toBe(0.5);
     expect(loadedQuad.tileScaleY).toBe(0.25);
+    expect(loadedQuad.hqTexture).toBe(true);
     expect(loadedQuad.gridPerspective).toBeUndefined();
     expect(loadedQuad.texturePerspective).toBeUndefined();
     expect(loadedQuad.checkerboard).toBe(true);
@@ -388,6 +391,9 @@ describe('QuadObject', () => {
     const legacyQuad = QuadObject.fromJSON(fixture.game, legacyJson);
     expect(legacyQuad.perspective).toBe(false);
     expect(legacyQuad.perspectiveAmount).toBe(1.5);
+    const oldTextureSettings = { ...json };
+    delete oldTextureSettings.hqTexture;
+    expect(QuadObject.fromJSON(fixture.game, oldTextureSettings).hqTexture).toBe(false);
   });
 
   it('draws checkerboard pattern when Retro Grid, filled, and checkerboard are active', () => {
@@ -455,6 +461,30 @@ describe('QuadObject', () => {
 
     expect(mesh.length).toBeGreaterThan(16);
     expect(mesh.length).toBeLessThanOrEqual(32);
+  });
+
+  it('uses the higher texture triangle budget only when HQ Texture is enabled', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 160, y: 0 },
+      { x: 120, y: 160 },
+      { x: 40, y: 160 },
+    ] as const;
+    const standard = buildQuadTextureMesh(...points, 'stretch', 1, 1, 1, 0.001);
+    const highQuality = buildQuadTextureMesh(
+      ...points,
+      'stretch',
+      1,
+      1,
+      1,
+      0.001,
+      undefined,
+      undefined,
+      true
+    );
+
+    expect(highQuality.length).toBeGreaterThan(standard.length);
+    expect(highQuality.length).toBeLessThanOrEqual(64);
   });
 
   it('renders the active sprite frame as texture instead of the fill and keeps the grid on top', () => {
