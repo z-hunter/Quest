@@ -480,9 +480,9 @@ export class ActorPlanExecutor {
     const normalizedTargetId = String(targetId || '').trim();
     const scene = this.getActorScene(actor);
     const target = scene?.getObjectByName(normalizedTargetId);
-    const exit = target?.components?.find((component: any) => component?.type === 'Exit') as
-      | { portal?: boolean; collider?: boolean }
-      | undefined;
+    const exit = target?.components?.find(
+      (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+    ) as { portal?: boolean; collider?: boolean } | undefined;
     if (!scene || !target || !exit) {
       return this.completeAction(actor.name, {
         status: 'failed',

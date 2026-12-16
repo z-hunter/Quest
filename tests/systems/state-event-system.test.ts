@@ -60,6 +60,56 @@ describe('StateEventSystem', () => {
     expect(on).toHaveBeenCalledTimes(1);
   });
 
+  it('synchronizes matching State values in both directions across a valid portal pair', () => {
+    const fixture = createSceneFixture('a');
+    const otherScene = fixture.addScene('b');
+    const a = fixture.addEntity('door-a', {
+      components: [
+        { type: 'Portal', targetSceneId: 'b', targetPortalId: 'door-b' },
+        { type: 'State', id: 'open', valueType: 'boolean', initialValue: false },
+      ] as any,
+    });
+    const b = new Entity(fixture.game as any, 0, 0, 10, 10, 'door-b');
+    b.components = [
+      { type: 'Portal', targetSceneId: 'a', targetPortalId: 'door-a' },
+      { type: 'State', id: 'open', valueType: 'boolean', initialValue: false },
+    ] as any;
+    otherScene.addEntity(b);
+
+    StateEventSystem.setState(fixture.game as any, a, 'open', true);
+    expect(ComponentSystem.getStateValue(b, 'open')).toBe(true);
+    StateEventSystem.setState(fixture.game as any, b, 'open', false);
+    expect(ComponentSystem.getStateValue(a, 'open')).toBe(false);
+  });
+
+  it('updates a linked unloaded scene without loading it', () => {
+    const fixture = createSceneFixture('a');
+    const a = fixture.addEntity('door-a', {
+      components: [
+        { type: 'Portal', targetSceneId: 'b', targetPortalId: 'door-b' },
+        { type: 'State', id: 'open', valueType: 'boolean', initialValue: false },
+      ] as any,
+    });
+    const target = {
+      name: 'door-b',
+      components: [
+        { type: 'Portal', targetSceneId: 'a', targetPortalId: 'door-a' },
+        { type: 'State', id: 'open', valueType: 'boolean', initialValue: false },
+      ],
+    };
+    fixture.game.sceneManager.sceneRegistry.set('b', {
+      id: 'b',
+      path: 'b.json',
+      name: 'b',
+      title: 'b',
+      sourceData: { entities: [target] },
+      lastIndexed: 0,
+    });
+    StateEventSystem.setState(fixture.game as any, a, 'open', true);
+    expect(ComponentSystem.getStateValue(target as any, 'open')).toBe(true);
+    expect(fixture.game.sceneManager.scenes.has('b')).toBe(false);
+  });
+
   it('does not dispatch events when the value did not change', () => {
     const fixture = createSceneFixture();
     const handler = vi.fn();

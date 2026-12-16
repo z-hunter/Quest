@@ -56,6 +56,49 @@ export class StateEventSystem {
       };
     }
 
+    if ('scene' in entity && source !== 'portal-sync') {
+      const portal = entity.components?.find((item: any) => item.type === 'Portal') as any;
+      const scene = entity.scene;
+      const targetSceneId = portal?.targetSceneId?.trim() || scene?.id;
+      if (portal && targetSceneId) {
+        const sync = () => {
+          const targetScene = game.sceneManager?.scenes.get(targetSceneId);
+          const rawScene = game.sceneManager?.sceneRegistry.get(targetSceneId)?.sourceData;
+          const target =
+            targetScene?.getObjectByName(portal.targetPortalId) ||
+            (rawScene &&
+              [
+                ...(rawScene.entities || []),
+                ...(rawScene.triggerboxes || []),
+                ...(rawScene.walkbox || []),
+              ].find((item: any) => item.name === portal.targetPortalId));
+          const reverse = target?.components?.find((item: any) => item.type === 'Portal') as any;
+          const targetState = ComponentSystem.getStateComponent(target, component.id);
+          if (
+            target &&
+            target !== entity &&
+            reverse?.targetPortalId === entity.name &&
+            (reverse.targetSceneId?.trim() || targetSceneId) === scene?.id &&
+            targetState?.valueType === component.valueType
+          ) {
+            const currentValue = ComponentSystem.getStateValue(entity, component.id);
+            if (currentValue !== undefined) {
+              if (targetScene)
+                this.setState(game, target, component.id, currentValue, 'portal-sync');
+              else ComponentSystem.setStateValue(target, component.id, currentValue);
+            }
+          }
+        };
+        if (
+          game.sceneManager?.scenes.has(targetSceneId) ||
+          game.sceneManager?.sceneRegistry.get(targetSceneId)?.sourceData
+        )
+          sync();
+        else if (game.sceneManager?.waitForSceneRegistry)
+          void game.sceneManager.waitForSceneRegistry().then(sync);
+      }
+    }
+
     const dispatchedScripts = this.dispatchStateEvents(game, entity, component.id, {
       stateId: component.id,
       previousValue,

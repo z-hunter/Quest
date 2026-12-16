@@ -1580,6 +1580,63 @@ describe('NpcPuppetMaster', () => {
     expect(context.entities.find((entity) => entity.id === door.name)?.exit).toEqual({
       targetSceneId: targetScene.id,
       targetEntryId: entry.name,
+      targetObjectId: entry.name,
+      targetX: 100,
+      targetY: 100,
+      entryX: 100,
+      entryY: 100,
+      targetSceneTitle: 'Corridor',
+      portal: true,
+      collider: false,
+    });
+
+    const targetPortal = fixture.addEntity('target_portal', {
+      title: 'Linked arch',
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: fixture.scene.id,
+          targetPortalId: 'blue_portal',
+          entryOffsetX: 11,
+          entryOffsetY: -2,
+          entryParallax: 0.17,
+        },
+      ],
+    });
+    fixture.scene.removeEntity(targetPortal);
+    targetScene.addEntity(targetPortal);
+    targetPortal.x = 110;
+    targetPortal.y = 70;
+    fixture.addEntity('blue_portal', {
+      title: 'Blue arch',
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: targetScene.id,
+          targetPortalId: targetPortal.name,
+          portal: true,
+          collider: false,
+          depthTolerance: 0.3,
+          entryOffsetX: 4,
+          entryOffsetY: 6,
+          entryParallax: 0.55,
+        },
+      ],
+    });
+    expect(
+      new NpcWorldModelBuilder(fixture.game)
+        .buildStaticEntityProjection(fixture.scene)
+        .find((entity) => entity.id === 'blue_portal')?.exit
+    ).toEqual({
+      targetSceneId: targetScene.id,
+      targetPortalId: targetPortal.name,
+      targetObjectId: targetPortal.name,
+      targetX: 110,
+      targetY: 70,
+      entryX: 121,
+      entryY: 68,
+      entryParallax: 0.17,
+      depthTolerance: 0.3,
       targetSceneTitle: 'Corridor',
       portal: true,
       collider: false,
@@ -1611,9 +1668,25 @@ describe('NpcPuppetMaster', () => {
       expect.objectContaining({ status: 'ok', code: 'npc_memory_updated' }),
     ]);
     expect(ComponentSystem.getNpcComponent(npc)?.memory).toEqual(['Reached the corridor.']);
+
+    fixture.game.sceneManager.sceneRegistry.get(targetScene.id)!.sourceData = targetScene.toJSON();
+    fixture.game.sceneManager.scenes.delete(targetScene.id);
+    expect(
+      new NpcWorldModelBuilder(fixture.game)
+        .buildStaticEntityProjection(fixture.scene)
+        .find((entity) => entity.id === 'blue_portal')?.exit
+    ).toEqual(
+      expect.objectContaining({
+        targetX: 110,
+        targetY: 70,
+        entryX: 121,
+        entryY: 68,
+        entryParallax: 0.17,
+      })
+    );
   });
 
-  it('omits a navigation-only Exit from PM context and NPC known-entity memory', () => {
+  it('projects an untitled ordinary Exit into PM context without adding it to NPC memory', () => {
     const fixture = createSceneFixture();
     fixture.addPlayer('Hero');
     const npc = addNpc(fixture, 'guard');
@@ -1633,10 +1706,10 @@ describe('NpcPuppetMaster', () => {
     const context = world.npcs.find((entry) => entry.id === npc.name);
     const component = ComponentSystem.getNpcComponent(npc);
 
-    expect(builder.buildStaticEntityProjection(fixture.scene)).not.toContainEqual(
-      expect.objectContaining({ id: serviceLink.name })
+    expect(builder.buildStaticEntityProjection(fixture.scene)).toContainEqual(
+      expect.objectContaining({ id: serviceLink.name, title: serviceLink.name })
     );
-    expect(context?.entities.some((entity) => entity.id === serviceLink.name)).toBe(false);
+    expect(context?.entities.some((entity) => entity.id === serviceLink.name)).toBe(true);
     expect(context?.knownEntities.some((entity) => entity.id === serviceLink.name)).toBe(false);
     expect(component?.knownEntities?.[serviceLink.name]).toBeUndefined();
   });

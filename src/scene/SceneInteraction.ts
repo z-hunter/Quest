@@ -234,7 +234,7 @@ function canActivateOnClick(obj: SceneObject): boolean {
   return obj.components.some(
     (component: any) =>
       ['Subtrigger', 'Subscene', 'Switch'].includes(component?.type) ||
-      (component?.type === 'Exit' && component?.portal)
+      ((component?.type === 'Exit' || component?.type === 'Portal') && component?.portal)
   );
 }
 
@@ -370,7 +370,7 @@ function getHoverCursorForObject(scene: Scene, obj: SceneObject): HoverCursor | 
       return 'eye';
     }
 
-    const exitComp = obj.components.find((c) => c.type === 'Exit') as any;
+    const exitComp = obj.components.find((c) => c.type === 'Exit' || c.type === 'Portal') as any;
     if (exitComp && exitComp.portal) {
       return 'back';
     }
@@ -493,7 +493,8 @@ function activateOrApproachPlayer(scene: Scene, obj: SceneObject): boolean {
   const player = scene.player;
   const autoApproach = obj.components?.some(
     (component: any) =>
-      component?.type === 'Subscene' || (component?.type === 'Exit' && component?.portal === true)
+      component?.type === 'Subscene' ||
+      ((component?.type === 'Exit' || component?.type === 'Portal') && component?.portal === true)
   );
   if (!player || !autoApproach) {
     return activateSceneObject(scene, obj, 0, player ?? undefined);

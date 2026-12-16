@@ -1,4 +1,5 @@
 import { Scene } from './Scene';
+import { getPortalEntrySurfaceCandidates } from './portalEntrySurface';
 import type { IGame } from '../core/IGame';
 import { Entity } from '../entities/Entity';
 import { Actor } from '../entities/Actor';
@@ -6,11 +7,13 @@ import type { SceneObject } from '../entities/SceneObject';
 import { Walkbox } from '../entities/Walkbox';
 import { Triggerbox } from '../entities/Triggerbox';
 import type { EntryTrigger } from '../entities/TriggerComponents';
+import type { PortalComponent } from '../systems/ComponentSystem';
 import { QuadObject } from '../entities/QuadObject';
 import { Box3DObject } from '../entities/Box3DObject';
 import { listProjectFiles } from '../platform/fileApi';
 import { Folder } from '../entities/Folder';
 import { SoundManager } from '../systems/SoundManager';
+import { stopPortalSoundsOutside } from '../systems/PortalSound';
 import { ScriptRegistry } from '../core/ScriptRegistry';
 import { StateEventSystem } from '../systems/StateEventSystem';
 import { ScriptEventSystem } from '../systems/ScriptEventSystem';
@@ -18,7 +21,7 @@ import { assertSceneData } from '../contracts/runtimeSchemas';
 import type { SceneLogData } from './SceneLog';
 import { traceNavigation } from '../systems/navigation/navigationDebug';
 import { SceneSpatialValidator } from './SceneSpatialValidator';
-import { toWorldPosition } from '../utils/Parallax';
+import { toVisualPosition, toWorldPosition } from '../utils/Parallax';
 import {
   ThreeDParallaxSystem,
   type ThreeDParallaxComponent,
@@ -131,6 +134,9 @@ export class SceneManager {
   private sceneCacheMeta: Map<string, CachedSceneEntry>;
   private sceneTextPreloads: Map<string, Promise<void>>;
   private sceneCacheBudget: number;
+  private portalSceneIds = new Set<string>();
+  private portalLoading = new Set<string>();
+  private registryReady: Promise<void>;
   private gameStarted = false;
   private startingGame = false;
   private firstEnteredSceneIds = new Set<string>();
@@ -161,7 +167,7 @@ export class SceneManager {
         `, image cache budget: ${this.bytesToMb(memoryProfile.imageCacheBudgetBytes)}MB`
     );
 
-    void this.refreshSceneRegistry();
+    this.registryReady = this.refreshSceneRegistry();
   }
 
   addScene(scene: Scene): void {
@@ -223,6 +229,7 @@ export class SceneManager {
     const index = scene.entities.indexOf(entity);
     if (index === -1) return;
     scene.entities.splice(index, 1);
+    if (entity instanceof Actor) scene.forgetActorMovement(entity);
     scene.forgetHiddenEntityReveal(entity.name);
     scene.subsceneEntities.delete(entity);
     if (scene.player === entity) {
@@ -279,14 +286,26 @@ export class SceneManager {
     const entryComp = entryObj.components?.find((c) => c.type === 'Entry') as
       | EntryTrigger
       | undefined;
-    if (!entryComp) return null;
+    const portal = entryObj.components?.find((c) => c.type === 'Portal') as
+      | PortalComponent
+      | undefined;
+    if (!entryComp && !portal) return null;
 
     let targetX: number | null = null;
     let targetY: number | null = null;
     let targetParallax = entryObj.parallax;
     let entrySurface: QuadObject | null = null;
 
-    if (entryObj instanceof QuadObject && entryObj.vertices.length >= 4) {
+    const portalPlacement = portal
+      ? this.resolvePortalSurfacePlacement(scene, actor, entryObj, portal)
+      : null;
+    if (portalPlacement) {
+      targetX = portalPlacement.x;
+      targetY = portalPlacement.y;
+      targetParallax = portalPlacement.parallax;
+      entrySurface = portalPlacement.surface;
+      if (entrySurface) actor.spatial = { parentNodeId: entrySurface.name, relation: 'on' };
+    } else if (entryObj instanceof QuadObject && entryObj.vertices.length >= 4) {
       const placement = this.resolveQuadEntryPlacement(scene, actor, entryObj);
       targetX = placement.x;
       targetY = placement.y;
@@ -315,7 +334,16 @@ export class SceneManager {
     }
 
     if (targetX === null || targetY === null) return entryObj;
-    actor.layer = entryObj.layer;
+    if (portal && !portalPlacement) {
+      targetX =
+        Number(typeof (entryObj as any).x === 'number' ? (entryObj as any).x : targetX) +
+        (portal.entryOffsetX ?? 0);
+      targetY =
+        Number(typeof (entryObj as any).y === 'number' ? (entryObj as any).y : targetY) +
+        (portal.entryOffsetY ?? 0);
+      targetParallax = portal.entryParallax ?? entryObj.parallax;
+    }
+    actor.layer = portal?.entryLayer ?? entryObj.layer;
     actor.parallax = targetParallax;
     ThreeDParallaxSystem.clearTargetBinding(actor);
     const refreshSurfaceParallax = () => {
@@ -343,10 +371,46 @@ export class SceneManager {
       if (scene.isWalkable(actor.x, actor.y, actor)) break;
       walkableTarget = this.resolveEntryPlacementPosition(scene, actor, actor.x, actor.y);
     }
-    if (entryComp.direction && typeof (actor as any).setDirection === 'function') {
-      (actor as any).setDirection(entryComp.direction);
+    const direction = portal?.entryDirection ?? entryComp?.direction;
+    if (direction && typeof (actor as any).setDirection === 'function') {
+      (actor as any).setDirection(direction);
     }
     return entryObj;
+  }
+
+  private resolvePortalSurfacePlacement(
+    scene: Scene,
+    actor: Actor,
+    entry: SceneObject,
+    portal: PortalComponent
+  ): QuadEntryPlacement | null {
+    const surface = scene.getNearestSpatialQuadWithComponent(entry, '3d-parallax');
+    const walkbox = surface?.components.find((component) => component.type === 'WalkBox');
+    if (
+      !surface ||
+      !walkbox ||
+      walkbox.mode === 'Subtract' ||
+      !('x' in entry) ||
+      !('y' in entry) ||
+      typeof entry.x !== 'number' ||
+      typeof entry.y !== 'number'
+    )
+      return null;
+    const desiredP = portal.entryParallax ?? entry.parallax;
+    const visual = toVisualPosition(
+      { x: entry.x + (portal.entryOffsetX ?? 0), y: entry.y + (portal.entryOffsetY ?? 0) },
+      scene.camera,
+      desiredP
+    );
+    const candidates = getPortalEntrySurfaceCandidates(surface, visual, desiredP);
+    for (const candidate of candidates) {
+      const parallax = surface.getParallaxAtGrid(candidate.u, candidate.v);
+      const collider = actor.getProjectedSurfaceCollider(scene, { surface, ...candidate });
+      const world = toWorldPosition(collider, scene.camera, parallax);
+      if (scene.isWalkable(world.x, world.y, actor, false, collider))
+        return { ...world, parallax, surface };
+    }
+    return null;
   }
 
   private resolveQuadEntryPlacement(
@@ -450,6 +514,7 @@ export class SceneManager {
     activateScripts = true
   ): void {
     this.currentScene = scene;
+    stopPortalSoundsOutside(scene);
     this.pendingSceneEnter = null;
     this.sceneEnterDispatchedFor = null;
     SoundManager.getInstance().setEnvironment(scene.soundEnv);
@@ -457,6 +522,7 @@ export class SceneManager {
       scene.clearParserRecentTurns();
     }
     this.touchScene(scene.id);
+    this.preloadPortalScenes(scene);
     this.pinCurrentScene();
     this.syncAssetCacheState();
     this.game.inventoryManager?.handleSceneChange?.();
@@ -1018,6 +1084,10 @@ export class SceneManager {
     return results;
   }
 
+  updateAuthoredSceneData(sceneId: string, data: unknown): void {
+    this.authoredSceneData.set(sceneId, JSON.parse(JSON.stringify(data)));
+  }
+
   getSaveSceneSources(): Array<{
     id: string;
     path: string;
@@ -1422,6 +1492,52 @@ export class SceneManager {
     return newScene;
   }
 
+  private preloadPortalScenes(scene: Scene): void {
+    this.portalSceneIds = new Set(
+      scene.getAllSceneObjects().flatMap((object) =>
+        object.components
+          .filter((component) => component.type === 'Portal')
+          .map((component) => (component.type === 'Portal' ? component.targetSceneId?.trim() : ''))
+          .filter((id): id is string => !!id && id !== scene.id)
+      )
+    );
+    if (!this.portalSceneIds.size) return;
+    void this.registryReady.then(() => {
+      const targets = [...this.portalSceneIds];
+      const loadNext = () => {
+        if (this.disposed || this.currentScene !== scene) return;
+        const id = targets.shift();
+        if (!id) return;
+        this.ensureSceneLoaded(id);
+        this.pinCurrentScene();
+        this.evictScenesIfNeeded();
+        if (targets.length) globalThis.setTimeout(loadNext, 0);
+      };
+      if (this.currentScene === scene) globalThis.setTimeout(loadNext, 0);
+    });
+  }
+
+  async loadPortalScene(sceneId: string): Promise<Scene | null> {
+    await this.registryReady;
+    await new Promise<void>((resolve) => globalThis.setTimeout(resolve, 0));
+    if (this.disposed) return null;
+    this.portalLoading.add(sceneId);
+    try {
+      return this.ensureSceneLoaded(sceneId);
+    } finally {
+      this.portalLoading.delete(sceneId);
+    }
+  }
+
+  releasePortalScene(): void {
+    this.pinCurrentScene();
+    this.evictScenesIfNeeded();
+  }
+
+  waitForSceneRegistry(): Promise<void> {
+    return this.registryReady;
+  }
+
   private ensureSceneLoaded(sceneId: string): Scene | null {
     const cached = this.scenes.get(sceneId);
     if (cached) return cached;
@@ -1431,7 +1547,7 @@ export class SceneManager {
 
     const scene = this.instantiateScene(sceneId, descriptor.sourceData, descriptor.path);
     const runtime = this.sceneRuntimeSnapshots.get(sceneId);
-    this.cacheScene(scene, false);
+    this.cacheScene(scene, this.portalSceneIds.has(sceneId) || this.portalLoading.has(sceneId));
     if (runtime) this.restoreSceneRuntimeSnapshot(sceneId, runtime);
     const textPreload = this.game.textAssets
       .preloadScene(scene)
@@ -1480,7 +1596,7 @@ export class SceneManager {
 
   private pinCurrentScene(): void {
     for (const [sceneId, entry] of this.sceneCacheMeta.entries()) {
-      entry.pinned = this.currentScene?.id === sceneId;
+      entry.pinned = this.currentScene?.id === sceneId || this.portalSceneIds.has(sceneId);
     }
     this.syncAssetCacheState();
   }

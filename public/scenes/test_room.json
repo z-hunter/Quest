@@ -2818,11 +2818,19 @@
       "interactionParams": {},
       "components": [
         {
-          "type": "Exit",
+          "type": "Portal",
           "targetSceneId": "cor3",
-          "targetEntryId": "E1",
+          "targetPortalId": "door_miles_flat",
+          "collider": true,
           "portal": true,
-          "collider": true
+          "depthTolerance": 0.15,
+          "entryOffsetX": -129,
+          "entryOffsetY": 269,
+          "entryParallax": 1,
+          "entryLayer": 0,
+          "entryDirection": "left",
+          "exitSound": "",
+          "entrySound": ""
         }
       ],
       "layer": 0,
@@ -3292,7 +3300,7 @@
       "visible": true,
       "hidden": "lookable",
       "spatial": {
-        "parentNodeId": "shoe_cabinet",
+        "parentNodeId": "Desk",
         "relation": "under"
       },
       "parallax": 1,
@@ -3741,15 +3749,15 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1230.8271123637155,
-      "y": 248.08606500384053,
-      "width": 121.24102847519698,
-      "height": 290.8146291128036,
+      "x": 1281.695550365546,
+      "y": 232.9437021278854,
+      "width": 119.01175387326953,
+      "height": 285.46738260142354,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.8191961383459255,
+      "scale": 0.804133472116686,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",

@@ -125,6 +125,173 @@ describe('Scene Transitions (Exit/Entry)', () => {
     expect(actor.direction).toBe('right');
   });
 
+  it('transitions through reciprocal Portals using destination offsets and overrides', () => {
+    const fixture = createSceneFixture();
+    const source = fixture.scene;
+    const destination = fixture.addScene('portal-destination');
+    const manager = new SceneManager(fixture.game);
+    fixture.game.sceneManager = manager;
+    manager.currentScene = source;
+    manager.scenes.set(source.id, source);
+    manager.scenes.set(destination.id, destination);
+    const portalA = fixture.addTriggerbox('PortalA', {
+      scene: source,
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: destination.id,
+          targetPortalId: 'PortalB',
+        },
+      ],
+    });
+    const portalB = fixture.addTriggerbox('PortalB', {
+      scene: destination,
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: source.id,
+          targetPortalId: 'PortalA',
+          entryOffsetX: 7,
+          entryOffsetY: -3,
+          entryParallax: 0.4,
+          entryLayer: 5,
+          entryDirection: 'left',
+        },
+      ],
+    });
+    portalB.poly = [
+      { x: 100, y: 200 },
+      { x: 120, y: 200 },
+      { x: 120, y: 220 },
+      { x: 100, y: 220 },
+    ];
+    const actor = fixture.addPlayer('PortalHero', 10, 10);
+    source.player = actor;
+
+    source.activateObject(portalA, 0, actor);
+
+    expect(actor.scene).toBe(destination);
+    expect(actor.x).toBe(117);
+    expect(actor.y).toBe(207);
+    expect(actor.parallax).toBe(0.4);
+    expect(actor.layer).toBe(5);
+    expect(actor.direction).toBe('left');
+    expect(manager.currentScene).toBe(destination);
+  });
+
+  it('waits in the background for an unloaded target Portal before transferring the Actor', async () => {
+    const fixture = createSceneFixture();
+    const source = fixture.scene;
+    const destination = fixture.addScene('deferred-target');
+    const manager = new SceneManager(fixture.game);
+    fixture.game.sceneManager = manager;
+    manager.currentScene = source;
+    manager.scenes.set(source.id, source);
+    const portalA = fixture.addTriggerbox('A', {
+      scene: source,
+      components: [{ type: 'Portal', targetSceneId: destination.id, targetPortalId: 'B' }],
+    });
+    fixture.addTriggerbox('B', {
+      scene: destination,
+      components: [{ type: 'Portal', targetSceneId: source.id, targetPortalId: 'A' }],
+    });
+    const actor = fixture.addPlayer('hero', 10, 10);
+    source.player = actor;
+    let finish!: (scene: typeof destination) => void;
+    const load = vi.spyOn(manager, 'loadPortalScene').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        })
+    );
+    vi.spyOn(manager, 'releasePortalScene').mockImplementation(() => {});
+    source.activateObject(portalA, 0, actor);
+    source.activateObject(portalA, 0, actor);
+    expect(actor.scene).toBe(source);
+    expect(load).toHaveBeenCalledOnce();
+    manager.scenes.set(destination.id, destination);
+    finish(destination);
+    await Promise.resolve();
+    expect(actor.scene).toBe(destination);
+  });
+
+  it('places a Portal arrival on its 3d floor with matching depth and scale', () => {
+    const fixture = createSceneFixture();
+    const manager = new SceneManager(fixture.game);
+    fixture.game.sceneManager = manager;
+    const source = fixture.scene;
+    manager.currentScene = source;
+    manager.scenes.set(source.id, source);
+    const destination = fixture.addScene('portal-depth');
+    manager.scenes.set(destination.id, destination);
+    const floor = new QuadObject(fixture.game, 'floor');
+    floor.vertices = [
+      { x: -100, y: -100, p: 0.5 },
+      { x: 200, y: -100, p: 0.5 },
+      { x: 200, y: 200, p: 1 },
+      { x: -100, y: 200, p: 1 },
+    ];
+    floor.components = [
+      { type: 'WalkBox', mode: 'Add' },
+      { type: '3d-parallax' },
+      { type: 'Depth scaling controller', min: 0.1, max: 1 },
+    ];
+    destination.addEntity(floor);
+    const entry = new QuadObject(fixture.game, 'portal-b');
+    entry.x = 40;
+    entry.y = 40;
+    entry.spatial = { parentNodeId: floor.name, relation: 'on' };
+    entry.components = [
+      {
+        type: 'Portal',
+        targetSceneId: source.id,
+        targetPortalId: 'portal-a',
+        entryOffsetX: 5,
+        entryOffsetY: 5,
+        entryParallax: 0.65,
+      },
+    ];
+    destination.addEntity(entry);
+    const actor = new Actor(fixture.game, 0, 0, 10, 10, 'hero');
+    source.addEntity(actor);
+    manager.transferActorToScene(actor, destination.id, {
+      targetEntryId: entry.name,
+      activateScene: false,
+    });
+    expect(actor.spatial.parentNodeId).toBe('floor');
+    expect(actor.parallax).toBeCloseTo(0.65, 4);
+    const binding = (actor as any).__surfaceParallaxBinding;
+    expect(binding).toBeDefined();
+    expect(actor.scale).toBeCloseTo(actor.modelScale * destination.getDepthScaleFor(actor));
+    const oldP = actor.parallax;
+    destination.update(16);
+    actor.x += 1;
+    destination.update(16);
+    expect(Math.abs(actor.parallax - oldP)).toBeLessThan(0.05);
+    expect(actor.scale).toBeCloseTo(actor.modelScale * destination.getDepthScaleFor(actor));
+  });
+
+  it('does not transition through a self-linked Portal', () => {
+    const fixture = createSceneFixture();
+    const scene = fixture.scene;
+    const portal = fixture.addTriggerbox('SelfPortal', {
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: scene.id,
+          targetPortalId: 'SelfPortal',
+        },
+      ],
+    });
+    const actor = fixture.addPlayer('Hero', 1, 1);
+
+    scene.activateObject(portal, 0, actor);
+
+    expect(actor.scene).toBe(scene);
+    expect(actor.x).toBe(1);
+    expect(actor.y).toBe(1);
+  });
+
   it('supports same-scene transition when targetSceneId is empty', () => {
     const fixture = createSceneFixture();
     const scene = fixture.scene;

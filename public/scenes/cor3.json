@@ -727,7 +727,7 @@
       "farTextureBlur": 0,
       "perspective": true,
       "perspectiveAmount": 1,
-      "color": "#52779aff",
+      "color": "#30504f",
       "sortMode": "ignore",
       "opacity": 1,
       "blendMode": "source-over",
@@ -1309,8 +1309,8 @@
         "relation": "in"
       },
       "parallax": 0.5193476378603781,
-      "x": -37.04001036839712,
-      "y": 45.8673907300789,
+      "x": -34.780625713289666,
+      "y": 45.809605054349255,
       "width": 7.036487374914985,
       "height": 7.036487374914985,
       "baseWidth": 159.25883832165147,
@@ -2111,16 +2111,28 @@
       "interactionParams": {},
       "components": [
         {
-          "type": "Exit",
+          "type": "Portal",
           "targetSceneId": "test_room",
-          "targetEntryId": "E1",
+          "targetPortalId": "door",
+          "collider": true,
           "portal": true,
-          "collider": false
+          "depthTolerance": 0.15,
+          "entryOffsetX": 39,
+          "entryOffsetY": -43,
+          "entryParallax": 0.675,
+          "entryLayer": 1,
+          "entryDirection": "right",
+          "exitSound": "",
+          "entrySound": ""
         }
       ],
       "layer": 1,
       "visible": true,
       "hidden": false,
+      "spatial": {
+        "parentNodeId": "cor_floor",
+        "relation": "on"
+      },
       "parallax": 1,
       "x": -81.20469999014558,
       "y": 104.419275270597,
@@ -2128,9 +2140,9 @@
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -43,
-          "y": 27,
-          "p": 0.5192247184026202
+          "x": -42.95899700738824,
+          "y": 26.443696682998247,
+          "p": 0.512
         },
         {
           "x": -39,
@@ -2143,9 +2155,9 @@
           "p": 0.5115203090540144
         },
         {
-          "x": -43,
-          "y": 51,
-          "p": 0.5192005150900239
+          "x": -42.95913437028493,
+          "y": 50.44556033806816,
+          "p": 0.512
         }
       ],
       "spriteName": null,
@@ -2466,16 +2478,16 @@
         "parentNodeId": "cor_floor",
         "relation": "on"
       },
-      "parallax": 0.9833318584661589,
-      "x": -191.64359558222253,
-      "y": 248.59560894731365,
-      "width": 74.71502420280365,
-      "height": 178.7102605931925,
+      "parallax": 0.6745971433147472,
+      "x": -41.46833023078785,
+      "y": 61.80798732033283,
+      "width": 7.280587164984479,
+      "height": 17.463570564658717,
       "baseWidth": 148,
-      "baseHeight": 354,
-      "spriteName": "miles2_ds-idle-down.json",
+      "baseHeight": 355,
+      "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.5048312446135381,
+      "scale": 0.0491931565201654,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -2488,12 +2500,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": false,
+      "flipX": true,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "down",
+      "direction": "right",
       "animSets": {
         "idle": {
           "id": "idle",
@@ -2520,13 +2532,13 @@
     "y": 79.7063032465191,
     "zoom": 1.1740027234485186
   },
-  "autoCenter": true,
+  "autoCenter": false,
   "cameraSpeed": 2.5,
   "camDeadzoneX": 30,
   "camDeadzoneY": 70,
   "box3dPerspective": 1,
   "opticalZoom": true,
-  "autoZoom": true,
+  "autoZoom": false,
   "autoZoomMinHeight": 89.02,
   "autoZoomMaxHeight": 95.91,
   "autoZoomMin": 0.34,

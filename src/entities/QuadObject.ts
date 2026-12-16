@@ -1698,7 +1698,8 @@ export class QuadObject extends Entity {
       this.components?.some(
         (component) =>
           ['Subtrigger', 'Subscene', 'Switch'].includes(component?.type) ||
-          (component?.type === 'Exit' && component.portal === true)
+          ((component?.type === 'Exit' || component?.type === 'Portal') &&
+            component.portal === true)
       );
     if (
       !hasPointerInteraction &&

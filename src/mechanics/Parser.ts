@@ -4269,9 +4269,9 @@ export class Parser {
 
     const normalizedDestination = cleanTarget.trim().toUpperCase();
     const destinationExit = this.getScopeCandidates(['visible']).find((candidate) => {
-      const exit = candidate.components?.find((component: any) => component?.type === 'Exit') as
-        | { targetSceneId?: string }
-        | undefined;
+      const exit = candidate.components?.find(
+        (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+      ) as { targetSceneId?: string } | undefined;
       if (!exit) return false;
       const targetSceneId = String(exit.targetSceneId || '')
         .trim()
@@ -4330,7 +4330,9 @@ export class Parser {
 
   private resolveQuitTarget(rawTarget: string | null): GameActionOutcome {
     const exits = this.getScopeCandidates(['visible']).filter((candidate) =>
-      candidate.components?.some((component: any) => component?.type === 'Exit')
+      candidate.components?.some(
+        (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+      )
     );
     if (!rawTarget) {
       if (exits.length === 1) return this.game.goToEntity(exits[0], { traverseExit: true });

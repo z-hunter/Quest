@@ -339,6 +339,15 @@ export class Game implements IGame {
           if (obj && obj.x !== undefined && obj.y !== undefined) {
             return { x: obj.x, y: obj.y, parallax: obj.parallax !== undefined ? obj.parallax : 1 };
           }
+          if (obj?.poly?.length) {
+            const x =
+              obj.poly.reduce((sum: number, point: { x: number }) => sum + point.x, 0) /
+              obj.poly.length;
+            const y =
+              obj.poly.reduce((sum: number, point: { y: number }) => sum + point.y, 0) /
+              obj.poly.length;
+            return { x, y, parallax: obj.parallax ?? 1 };
+          }
           return null;
         }
       );

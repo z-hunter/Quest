@@ -16,6 +16,7 @@ import { ShadowSystem, type ShadowComponent } from './ShadowSystem';
 
 import { BackfaceSystem, type BackfaceComponent } from './BackfaceSystem';
 import { traceNavigation } from './navigation/navigationDebug';
+import { playPortalSound } from './PortalSound';
 import type { VisualModComponent } from './VisualModTypes';
 
 export interface SubsceneComponent {
@@ -69,6 +70,22 @@ const DEFAULT_DEPTH_TOLERANCE = 0.15;
 export interface EntryComponent {
   type: 'Entry';
   direction?: 'up' | 'down' | 'left' | 'right';
+}
+
+export interface PortalComponent {
+  type: 'Portal';
+  targetSceneId: string;
+  targetPortalId: string;
+  collider?: boolean;
+  portal?: boolean;
+  depthTolerance?: number;
+  entryOffsetX?: number;
+  entryOffsetY?: number;
+  entryParallax?: number;
+  entryLayer?: number;
+  entryDirection?: 'up' | 'down' | 'left' | 'right';
+  exitSound?: string;
+  entrySound?: string;
 }
 
 export interface ItemComponent {
@@ -167,6 +184,7 @@ export type AnyComponent = (
   | BlockerComponent
   | SubtriggerComponent
   | ExitComponent
+  | PortalComponent
   | EntryComponent
   | ItemComponent
   | ActorComponent
@@ -185,6 +203,7 @@ export type AnyComponent = (
 import type { IGame } from '../core/IGame';
 
 export class ComponentSystem {
+  private static pendingPortalActors = new WeakSet<Actor>();
   static isNavigationOnlyExit(object: SceneObject | null | undefined): boolean {
     return !!object?.components?.some(
       (component: any) => component?.type === 'Exit' && component.navigationOnly === true
@@ -592,8 +611,8 @@ export class ComponentSystem {
     if (!entity.components) return false;
 
     for (const comp of entity.components) {
-      if (comp.type === 'Exit') {
-        return this.handleExit(entity, comp as ExitComponent, scene, activator);
+      if (comp.type === 'Exit' || comp.type === 'Portal') {
+        return this.handleExit(entity, comp, scene, activator);
       } else if (comp.type === 'Subtrigger') {
         return this.handleSubtrigger(entity, comp as SubtriggerComponent, scene, depth, activator);
       } else if (comp.type === 'Subscene') {
@@ -607,7 +626,7 @@ export class ComponentSystem {
 
   private static handleExit(
     exitObject: SceneObject,
-    exit: ExitComponent,
+    exit: ExitComponent | PortalComponent,
     scene: ActivationSceneContext,
     activator?: Actor
   ): boolean {
@@ -615,6 +634,38 @@ export class ComponentSystem {
     const sceneManager = scene.game?.sceneManager;
     const targetSceneId = exit.targetSceneId?.trim() || scene.id;
     if (!sceneManager || !targetSceneId) return false;
+    if (exit.type === 'Portal') {
+      if (!sceneManager.scenes.has(targetSceneId) && activator && sceneManager.loadPortalScene) {
+        if (!this.pendingPortalActors.has(activator)) {
+          this.pendingPortalActors.add(activator);
+          void sceneManager
+            .loadPortalScene(targetSceneId)
+            .then((targetScene) => {
+              if (targetScene && activator.scene === scene)
+                this.handleExit(exitObject, exit, scene, activator);
+            })
+            .catch((error) => console.error('[Portal] Failed to load target scene:', error))
+            .finally(() => {
+              this.pendingPortalActors.delete(activator);
+              sceneManager.releasePortalScene();
+            });
+        }
+        return true;
+      }
+      const target = sceneManager.scenes.get(targetSceneId)?.getObjectByName(exit.targetPortalId);
+      const reverse = target?.components?.find((component: any) => component.type === 'Portal') as
+        | PortalComponent
+        | undefined;
+      if (
+        !target ||
+        target === exitObject ||
+        !reverse ||
+        reverse.targetPortalId !== exitObject.name ||
+        (reverse.targetSceneId?.trim() || targetSceneId) !== scene.id
+      )
+        return false;
+    }
+    const targetEntryId = exit.type === 'Portal' ? exit.targetPortalId : exit.targetEntryId;
     if (!sceneManager.scenes.has(targetSceneId) && !sceneManager.sceneRegistry.has(targetSceneId)) {
       return false;
     }
@@ -625,7 +676,7 @@ export class ComponentSystem {
         exitId: exitObject.name,
         sourceSceneId: scene.id,
         targetSceneId,
-        targetEntryId: exit.targetEntryId?.trim() || null,
+        targetEntryId: targetEntryId?.trim() || null,
         navigationOnly: ComponentSystem.isNavigationOnlyExit(exitObject),
         actorPosition: { x: activator.x, y: activator.y },
       });
@@ -644,10 +695,21 @@ export class ComponentSystem {
           exitId: exitObject.name,
         });
       }
-      sceneManager.transferActorToScene(activator, targetSceneId, {
-        targetEntryId: exit.targetEntryId?.trim() || null,
+      const playerLeaving =
+        activator === sceneManager.currentScene?.player && targetSceneId !== scene.id;
+      if (exit.type === 'Portal' && !playerLeaving)
+        playPortalSound(scene as any, exitObject, exit.exitSound);
+      const destination = sceneManager.transferActorToScene(activator, targetSceneId, {
+        targetEntryId: targetEntryId?.trim() || null,
         activateScene: activator === sceneManager.currentScene?.player,
       });
+      if (exit.type === 'Portal' && destination) {
+        const target = destination.getObjectByName(exit.targetPortalId);
+        const targetPortal = target?.components?.find((item: any) => item.type === 'Portal') as
+          | PortalComponent
+          | undefined;
+        if (target && targetPortal) playPortalSound(destination, target, targetPortal.entrySound);
+      }
       return true;
     }
 
@@ -666,16 +728,17 @@ export class ComponentSystem {
         !obj.disabled &&
         obj.components?.some(
           (component) =>
-            component.type === 'Exit' && (component as ExitComponent).collider !== false
+            (component.type === 'Exit' || component.type === 'Portal') &&
+            component.collider !== false
         )
     );
     if (exitObjects.length === 0) return;
 
     for (const actor of actors) {
       for (const exitObject of exitObjects) {
-        const exit = exitObject.components?.find((component) => component.type === 'Exit') as
-          | ExitComponent
-          | undefined;
+        const exit = exitObject.components?.find(
+          (component) => component.type === 'Exit' || component.type === 'Portal'
+        ) as ExitComponent | PortalComponent | undefined;
         if (exit && !this.isWithinExitDepth(exitObject, actor, scene, exit)) continue;
         if (!this.exitObjectIntersectsActor(exitObject, actor, scene)) continue;
         scene.activateObject(exitObject, 0, actor);
@@ -842,14 +905,14 @@ export class ComponentSystem {
   }
 
   static getDepthTolerance(target: SceneObject): number {
-    const exit = target.components?.find((component) => component.type === 'Exit') as
-      | ExitComponent
-      | undefined;
+    const exit = target.components?.find(
+      (component) => component.type === 'Exit' || component.type === 'Portal'
+    ) as ExitComponent | PortalComponent | undefined;
     const value = Number(exit?.depthTolerance);
     return Number.isFinite(value) && value >= 0 ? value : DEFAULT_DEPTH_TOLERANCE;
   }
 
-  private static getExitDepthTolerance(exit: ExitComponent): number {
+  private static getExitDepthTolerance(exit: ExitComponent | PortalComponent): number {
     const value = Number(exit.depthTolerance);
     return Number.isFinite(value) && value >= 0 ? value : DEFAULT_DEPTH_TOLERANCE;
   }
@@ -888,7 +951,7 @@ export class ComponentSystem {
     exitObject: SceneObject,
     actor: Actor,
     scene: ActivationSceneContext,
-    exit: ExitComponent
+    exit: ExitComponent | PortalComponent
   ): boolean {
     const actorParallax = Number.isFinite(actor.parallax) ? actor.parallax : 1;
     const targetParallax = this.getTargetParallaxAtVisualPoint(

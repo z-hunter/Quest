@@ -69,6 +69,94 @@ function getIconUrl(type: string): string | undefined {
   return mod?.default;
 }
 
+// Kept local to the editor file; exported only so its link rules can be tested.
+// eslint-disable-next-line react-refresh/only-export-components
+export function setPortalPair(
+  sourceSceneId: string,
+  sourcePortalId: string,
+  sourceObject: any,
+  source: any,
+  targetSceneId: string,
+  targetPortalId: string,
+  targetObject: any,
+  target: any
+): { error?: string; warnings: string[]; copiedStates: number; alreadyPaired?: boolean } {
+  const normalizeSceneId = (value: string) =>
+    value
+      .trim()
+      .replace(/\.json$/i, '')
+      .replace(/\//g, '\\');
+  const conflictsWith = (portal: any, sceneId: string, portalId: string, ownSceneId: string) => {
+    const linkedSceneId = portal.targetSceneId?.trim();
+    const linkedPortalId = portal.targetPortalId?.trim();
+    if (!linkedSceneId && !linkedPortalId) return false;
+    if (linkedSceneId && normalizeSceneId(linkedSceneId) !== sceneId) return true;
+    if (linkedPortalId && linkedPortalId !== portalId) return true;
+    return !linkedSceneId && normalizeSceneId(ownSceneId) !== sceneId;
+  };
+  const pointsTo = (portal: any, sceneId: string, portalId: string, ownSceneId: string) =>
+    normalizeSceneId(portal.targetSceneId?.trim() || ownSceneId) === sceneId &&
+    portal.targetPortalId?.trim() === portalId;
+
+  if (sourceSceneId === targetSceneId && sourcePortalId === targetPortalId) {
+    return { error: 'A Portal cannot target itself.', warnings: [], copiedStates: 0 };
+  }
+  if (conflictsWith(source, targetSceneId, targetPortalId, sourceSceneId)) {
+    return {
+      error: 'This Portal is already linked to another Portal.',
+      warnings: [],
+      copiedStates: 0,
+    };
+  }
+  if (conflictsWith(target, sourceSceneId, sourcePortalId, targetSceneId)) {
+    return {
+      error: 'The target Portal is already linked to another Portal.',
+      warnings: [],
+      copiedStates: 0,
+    };
+  }
+  const alreadyPaired =
+    pointsTo(source, targetSceneId, targetPortalId, sourceSceneId) &&
+    pointsTo(target, sourceSceneId, sourcePortalId, targetSceneId);
+
+  const sourceStates = (sourceObject.components || []).filter(
+    (item: any) => item?.type === 'State'
+  );
+  const targetStates = (targetObject.components || []).filter(
+    (item: any) => item?.type === 'State'
+  );
+  const warnings: string[] = [];
+  let copiedStates = 0;
+  for (const state of sourceStates) {
+    const counterparts = targetStates.filter((item: any) => item.id === state.id);
+    const counterpart = counterparts.find((item: any) => item.valueType === state.valueType);
+    if (!counterpart) {
+      warnings.push(
+        counterparts.length
+          ? `State "${state.id}" has a different type on the target Portal.`
+          : `Target Portal has no State "${state.id}".`
+      );
+    } else {
+      if (!alreadyPaired) {
+        counterpart.initialValue = state.initialValue;
+        counterpart.value = state.value === undefined ? state.initialValue : state.value;
+        copiedStates++;
+      }
+    }
+  }
+  for (const state of targetStates) {
+    if (!sourceStates.some((item: any) => item.id === state.id)) {
+      warnings.push(`Source Portal has no State "${state.id}".`);
+    }
+  }
+
+  source.targetSceneId = targetSceneId;
+  source.targetPortalId = targetPortalId;
+  target.targetSceneId = sourceSceneId;
+  target.targetPortalId = sourcePortalId;
+  return { warnings, copiedStates, alreadyPaired };
+}
+
 export const SectionComponents: React.FC = () => {
   const { game, obj, selectedObjectType, setSectionRef, incrementObjectVersion } =
     usePropertiesContext<SceneObject>();
@@ -125,6 +213,115 @@ export const SectionComponents: React.FC = () => {
     if (valueType === 'string') return '';
     if (valueType === 'number') return 0;
     return false;
+  };
+  const portalField = (
+    comp: any,
+    key: string,
+    label: string,
+    value: string | number,
+    type: 'text' | 'number' = 'text',
+    step?: string
+  ) => (
+    <div className="e-row" key={key}>
+      <label className="e-label" style={{ fontSize: '10px' }}>
+        {label}
+      </label>
+      <input
+        type={type}
+        step={step}
+        className="e-input"
+        value={value}
+        onChange={(event) => {
+          if (type === 'number') {
+            const parsed = Number(event.target.value);
+            if (Number.isFinite(parsed)) comp[key] = parsed;
+          } else {
+            comp[key] = event.target.value;
+          }
+          incrementObjectVersion();
+        }}
+      />
+    </div>
+  );
+  const checkSetPortal = (comp: any) => {
+    const manager = game.sceneManager;
+    const sourceScene = manager.currentScene;
+    const sourcePortalId = String(o.name || '').trim();
+    const targetPortalId = String(comp.targetPortalId || '').trim();
+    const normalizeSceneId = (value: string) =>
+      value
+        .trim()
+        .replace(/\.json$/i, '')
+        .replace(/\//g, '\\');
+    const targetSceneId = normalizeSceneId(comp.targetSceneId || sourceScene?.id || '');
+    if (!sourceScene || !sourcePortalId || !targetPortalId || !targetSceneId) {
+      game.onMessage?.(
+        'Portal CHECK/SET failed: current scene and target scene/Portal are required.'
+      );
+      return;
+    }
+
+    const sourceSceneId = normalizeSceneId(sourceScene.id);
+    const targetScene =
+      manager.scenes.get(targetSceneId) || (sourceSceneId === targetSceneId ? sourceScene : null);
+    const descriptor = manager.sceneRegistry.get(targetSceneId);
+    if (!targetScene && !descriptor) {
+      game.onMessage?.(`Portal CHECK/SET failed: scene "${targetSceneId}" was not found.`);
+      return;
+    }
+    const sourceData = descriptor?.sourceData;
+    const targetObject =
+      targetScene?.getObjectByName(targetPortalId) ||
+      (sourceData &&
+        [
+          ...(sourceData.entities || []),
+          ...(sourceData.triggerboxes || []),
+          ...(sourceData.walkbox || []),
+        ].find((item: any) => String(item.name || '').trim() === targetPortalId));
+    if (!targetObject) {
+      game.onMessage?.(
+        `Portal CHECK/SET failed: Portal "${targetPortalId}" was not found in "${targetSceneId}".`
+      );
+      return;
+    }
+    const target = targetObject.components?.find((item: any) => item?.type === 'Portal');
+    if (!target) {
+      game.onMessage?.(`Portal CHECK/SET failed: "${targetPortalId}" is not a Portal.`);
+      return;
+    }
+
+    game.editor?.saveUndoState();
+    const result = setPortalPair(
+      sourceSceneId,
+      sourcePortalId,
+      o,
+      comp,
+      targetSceneId,
+      targetPortalId,
+      targetObject,
+      target
+    );
+    if (result.error) {
+      game.onMessage?.(`Portal CHECK/SET failed: ${result.error}`);
+      return;
+    }
+    if (targetScene && descriptor) descriptor.sourceData = targetScene.toJSON();
+    comp.targetSceneId = targetSceneId;
+    game.editor?.persistenceManager.stagePortalLink(
+      sourceSceneId,
+      sourcePortalId,
+      targetSceneId,
+      targetPortalId
+    );
+    incrementObjectVersion();
+    const warnings = result.warnings.length ? ` Warnings: ${result.warnings.join(' ')}` : '';
+    game.onMessage?.(
+      `Portal link set: ${sourceSceneId}/${sourcePortalId} ↔ ${targetSceneId}/${targetPortalId}. ` +
+        (result.alreadyPaired
+          ? 'Existing pair checked; State values were not copied. '
+          : `Seeded ${result.copiedStates} matching State component(s). `) +
+        `Save this scene to persist both sides of the link.${warnings}`
+    );
   };
   const normalizeStateValue = (value: unknown, valueType: string): string | number | boolean => {
     if (valueType === 'string') return typeof value === 'string' ? value : String(value ?? '');
@@ -328,6 +525,7 @@ export const SectionComponents: React.FC = () => {
                     { value: 'Switch', label: 'Switch' },
                     { value: 'Blocker', label: 'Blocker' },
                     { value: 'Exit', label: 'Exit (Transition)' },
+                    { value: 'Portal', label: 'Portal (Linked Transition)' },
                     { value: 'Entry', label: 'Entry (Spawn Point)' },
                     ...(selectedObjectType === 'Static' || selectedObjectType === 'Entity'
                       ? [{ value: 'Actor', label: 'Actor' }]
@@ -383,6 +581,22 @@ export const SectionComponents: React.FC = () => {
                 o.components.unshift({ type: 'Subtrigger', target: '' });
               } else if (type === 'Exit') {
                 o.components.unshift({ type: 'Exit', targetSceneId: '', targetEntryId: '' });
+              } else if (type === 'Portal') {
+                o.components.unshift({
+                  type: 'Portal',
+                  targetSceneId: '',
+                  targetPortalId: '',
+                  collider: true,
+                  portal: true,
+                  depthTolerance: 0.15,
+                  entryOffsetX: 0,
+                  entryOffsetY: 0,
+                  entryParallax: 1,
+                  entryLayer: o.layer ?? 0,
+                  entryDirection: 'down',
+                  exitSound: '',
+                  entrySound: '',
+                });
               } else if (type === 'Entry') {
                 o.components.unshift({ type: 'Entry', direction: 'down' });
               } else if (type === 'Item') {
@@ -1417,7 +1631,7 @@ export const SectionComponents: React.FC = () => {
                           incrementObjectVersion();
                         }}
                       />
-                      Portal
+                      Activator
                     </label>
                   </div>
                 </div>
@@ -1496,6 +1710,134 @@ export const SectionComponents: React.FC = () => {
                     }}
                   >
                     Check
+                  </button>
+                </div>
+              </>
+            )}
+
+            {comp.type === 'Portal' && (
+              <>
+                <div className="e-row">
+                  <div
+                    style={{
+                      fontSize: '10px',
+                      color: 'var(--ui-label-color)',
+                      fontStyle: 'italic',
+                      marginBottom: '4px',
+                    }}
+                  >
+                    Two-way transition and landing point.
+                  </div>
+                </div>
+                {portalField(comp, 'targetSceneId', 'Target Scene ID', comp.targetSceneId || '')}
+                {portalField(
+                  comp,
+                  'targetPortalId',
+                  'Target Portal ID (Object Name)',
+                  comp.targetPortalId || ''
+                )}
+                {portalField(
+                  comp,
+                  'depthTolerance',
+                  'Maximum P difference',
+                  comp.depthTolerance ?? 0.15,
+                  'number',
+                  '0.01'
+                )}
+                {portalField(
+                  comp,
+                  'entryOffsetX',
+                  'Entry Offset X',
+                  comp.entryOffsetX ?? 0,
+                  'number',
+                  '1'
+                )}
+                {portalField(
+                  comp,
+                  'entryOffsetY',
+                  'Entry Offset Y',
+                  comp.entryOffsetY ?? 0,
+                  'number',
+                  '1'
+                )}
+                {portalField(
+                  comp,
+                  'entryParallax',
+                  'Entry Parallax (P)',
+                  comp.entryParallax ?? 1,
+                  'number',
+                  '0.01'
+                )}
+                {portalField(
+                  comp,
+                  'entryLayer',
+                  'Entry Layer',
+                  comp.entryLayer ?? o.layer ?? 0,
+                  'number',
+                  '1'
+                )}
+                <div className="e-row">
+                  <label className="e-label" style={{ fontSize: '10px' }}>
+                    Entry Direction
+                  </label>
+                  <Select
+                    value={comp.entryDirection || 'down'}
+                    onChange={(value) => {
+                      comp.entryDirection = value as 'up' | 'down' | 'left' | 'right';
+                      incrementObjectVersion();
+                    }}
+                    options={directionOptions}
+                    style={{ width: '100%' }}
+                  />
+                </div>
+                {portalField(comp, 'exitSound', 'Exit Sound', comp.exitSound || '')}
+                {portalField(comp, 'entrySound', 'Entry Sound', comp.entrySound || '')}
+                <div className="e-row">
+                  <label className="e-label" style={{ fontSize: '10px' }}>
+                    Trigger Options
+                  </label>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: '8px',
+                      fontSize: '10px',
+                      color: 'var(--ui-label-color)',
+                    }}
+                  >
+                    {(['collider', 'portal'] as const).map((field) => (
+                      <label
+                        key={field}
+                        className="e-label"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '4px',
+                          fontWeight: 'normal',
+                          marginBottom: 0,
+                        }}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={
+                            field === 'collider' ? comp.collider !== false : comp.portal !== false
+                          }
+                          onChange={(event) => {
+                            comp[field] = event.target.checked;
+                            incrementObjectVersion();
+                          }}
+                        />
+                        {field === 'collider' ? 'Collider' : 'Activator'}
+                      </label>
+                    ))}
+                  </div>
+                </div>
+                <div className="e-row">
+                  <button
+                    className="e-button"
+                    style={{ marginTop: '4px' }}
+                    onClick={() => checkSetPortal(comp)}
+                  >
+                    CHECK / SET
                   </button>
                 </div>
               </>

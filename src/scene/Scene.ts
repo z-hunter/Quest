@@ -249,7 +249,9 @@ export class Scene {
     if (!this._physicalExitsCache) {
       this._physicalExitsCache = this.triggerboxes.filter((tb) => {
         if (tb.disabled || !tb.poly || tb.poly.length < 3) return false;
-        const exit = tb.components?.find((c: any) => c.type === 'Exit') as any;
+        const exit = tb.components?.find(
+          (c: any) => c.type === 'Exit' || c.type === 'Portal'
+        ) as any;
         return exit && !ComponentSystem.isNavigationOnlyExit(tb as any);
       });
     }
@@ -1678,6 +1680,10 @@ export class Scene {
       }
       this.dropAnimations = nextAnimations;
     }
+  }
+
+  forgetActorMovement(actor: Actor): void {
+    this.actorsMoving.delete(actor);
   }
 
   /**

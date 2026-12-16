@@ -244,9 +244,17 @@ export type NpcActorContext = {
     exit?: {
       targetSceneId: string;
       targetEntryId?: string;
+      targetPortalId?: string;
+      targetObjectId?: string;
+      targetX?: number;
+      targetY?: number;
+      entryX?: number;
+      entryY?: number;
+      entryParallax?: number;
       targetSceneTitle?: string;
       portal: boolean;
       collider: boolean;
+      depthTolerance?: number;
     };
   }>;
 };
@@ -260,9 +268,17 @@ export type NpcStaticEntityContext = {
   exit?: {
     targetSceneId: string;
     targetEntryId?: string;
+    targetPortalId?: string;
+    targetObjectId?: string;
+    targetX?: number;
+    targetY?: number;
+    entryX?: number;
+    entryY?: number;
+    entryParallax?: number;
     targetSceneTitle?: string;
     portal: boolean;
     collider: boolean;
+    depthTolerance?: number;
   };
   inspection?: string[];
   switch?: {

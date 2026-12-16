@@ -3,12 +3,90 @@ import { Entity } from '../../entities/Entity';
 import { SceneObject } from '../../entities/SceneObject';
 import { SceneSpatialValidator } from '../../scene/SceneSpatialValidator';
 import { useEditorStore } from '../../store/editorStore';
-import { saveProjectFile } from '../../platform/fileApi';
+import { readProjectFileExisting, saveProjectFile } from '../../platform/fileApi';
 
 export class EditorPersistenceManager {
   private editor: SceneEditor;
   private trackedSceneRef: object | null = null;
   private pendingSceneSave: Promise<boolean> | null = null;
+  private pendingPortalLinks = new Map<
+    string,
+    { sourceSceneId: string; sourceId: string; targetSceneId: string; targetId: string }
+  >();
+
+  stagePortalLink(
+    sourceSceneId: string,
+    sourceId: string,
+    targetSceneId: string,
+    targetId: string
+  ): void {
+    if (sourceSceneId === targetSceneId) return;
+    this.pendingPortalLinks.set(`${sourceSceneId}/${sourceId}`, {
+      sourceSceneId,
+      sourceId,
+      targetSceneId,
+      targetId,
+    });
+  }
+
+  private async savePortalLinks(sourceScene: any): Promise<void> {
+    for (const [key, link] of this.pendingPortalLinks) {
+      if (link.sourceSceneId !== sourceScene.id) continue;
+      const source = sourceScene.getObjectByName(link.sourceId);
+      const portal = source?.components?.find((item: any) => item.type === 'Portal');
+      if (
+        !portal ||
+        portal.targetSceneId !== link.targetSceneId ||
+        portal.targetPortalId !== link.targetId
+      ) {
+        this.pendingPortalLinks.delete(key);
+        continue;
+      }
+      const manager = this.editor.game.sceneManager;
+      const descriptor = manager.sceneRegistry.get(link.targetSceneId);
+      if (!descriptor?.path)
+        throw new Error(`Portal target scene ${link.targetSceneId} has no file path.`);
+      const path = `public/scenes/${descriptor.path.replace(/\\/g, '/')}`;
+      const data = JSON.parse(await readProjectFileExisting(path));
+      const object = [
+        ...(data.entities || []),
+        ...(data.triggerboxes || []),
+        ...(data.walkbox || []),
+      ].find((item: any) => item.name === link.targetId);
+      const target = object?.components?.find((item: any) => item.type === 'Portal');
+      if (!target)
+        throw new Error(`Portal target ${link.targetId} is missing in ${link.targetSceneId}.`);
+      const previousScene = target.targetSceneId?.trim() || link.targetSceneId;
+      if (
+        target.targetPortalId?.trim() &&
+        (target.targetPortalId.trim() !== link.sourceId || previousScene !== link.sourceSceneId)
+      ) {
+        throw new Error(`Portal target ${link.targetId} is linked to another Portal on disk.`);
+      }
+      target.targetSceneId = link.sourceSceneId;
+      target.targetPortalId = link.sourceId;
+      const liveTarget =
+        manager.scenes.get(link.targetSceneId)?.getObjectByName(link.targetId) ||
+        [
+          ...(descriptor.sourceData?.entities || []),
+          ...(descriptor.sourceData?.triggerboxes || []),
+          ...(descriptor.sourceData?.walkbox || []),
+        ].find((item: any) => item.name === link.targetId);
+      for (const state of object.components.filter((item: any) => item.type === 'State')) {
+        const live = liveTarget?.components?.find(
+          (item: any) =>
+            item.type === 'State' && item.id === state.id && item.valueType === state.valueType
+        );
+        if (live) {
+          state.initialValue = live.initialValue;
+          state.value = live.value;
+        }
+      }
+      await saveProjectFile(path, JSON.stringify(data, null, 2));
+      manager.updateAuthoredSceneData?.(link.targetSceneId, data);
+      this.pendingPortalLinks.delete(key);
+    }
+  }
 
   constructor(editor: SceneEditor) {
     this.editor = editor;
@@ -171,6 +249,7 @@ export class EditorPersistenceManager {
     const filePath = `public/scenes/${normalizedPath}.json`;
 
     try {
+      await this.savePortalLinks(scene);
       await saveProjectFile(filePath, json);
       this.editor.game.sceneManager.syncSceneRegistration(scene, previousSceneId, data);
       await this.editor.game.textAssets.carrySceneAssetIfNeeded(previousSceneId, scene);

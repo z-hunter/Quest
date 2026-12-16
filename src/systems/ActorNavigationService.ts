@@ -6,7 +6,7 @@ import { getInactiveSubsceneAncestors } from '../scene/SceneTextLayer';
 import { Geometry } from '../utils/Geometry';
 import { toVisualPosition, toWorldPosition } from '../utils/Parallax';
 import { ComponentSystem } from './ComponentSystem';
-import type { ExitComponent } from './ComponentSystem';
+import type { ExitComponent, PortalComponent } from './ComponentSystem';
 import { traceNavigation } from './navigation/navigationDebug';
 import type {
   NavigationActorProfile,
@@ -641,11 +641,12 @@ export class ActorNavigationService {
     const exits = this.sortLocalTeleportExits(actor, this.getLocalTeleportExits(scene));
 
     for (const exitObject of exits) {
-      const entryPoint = this.getLocalTeleportEntryPoint(actor, exitObject);
-      if (!entryPoint) continue;
+      const entryPlacement = this.getLocalTeleportEntryPoint(actor, exitObject);
+      if (!entryPlacement) continue;
+      const entryPoint = entryPlacement.point;
       const firstLeg = this.planWalkingApproach(actor, exitObject);
       if (firstLeg.status === 'unreachable' || !firstLeg.point) continue;
-      const probe = this.createActorProbe(actor, entryPoint);
+      const probe = this.createActorProbe(actor, entryPoint, entryPlacement.parallax);
       const destinationCandidates = [...candidates]
         .sort(
           (a, b) =>
@@ -701,8 +702,9 @@ export class ActorNavigationService {
     let best: ActorLocalTeleportPlan | null = null;
 
     for (const exitObject of exits) {
-      const entryPoint = this.getLocalTeleportEntryPoint(actor, exitObject);
-      if (!entryPoint) continue;
+      const entryPlacement = this.getLocalTeleportEntryPoint(actor, exitObject);
+      if (!entryPlacement) continue;
+      const entryPoint = entryPlacement.point;
 
       const exitPoint = this.getObjectCenter(exitObject) || { x: actor.x, y: actor.y };
       const maxRadius = this.getMaxApproachRadius(actor, exitObject);
@@ -714,7 +716,7 @@ export class ActorNavigationService {
 
       const firstLeg = this.planWalkingApproach(actor, exitObject);
       if (firstLeg.status === 'unreachable' || !firstLeg.point) continue;
-      const probe = this.createActorProbe(actor, entryPoint);
+      const probe = this.createActorProbe(actor, entryPoint, entryPlacement.parallax);
       const distanceFromEntryToTarget = Math.hypot(
         target.x - entryPoint.x,
         target.y - entryPoint.y
@@ -735,17 +737,42 @@ export class ActorNavigationService {
   }
 
   private getLocalTeleportExits(scene: {
+    id: string;
     entities: SceneObject[];
     triggerboxes: SceneObject[];
+    getObjectByName(name: string): SceneObject | undefined;
   }): SceneObject[] {
     return [...scene.entities, ...scene.triggerboxes].filter((object) => {
-      const exit = object.components?.find(
+      const component = object.components?.find(
         (component: { type: string }) => component.type === 'Exit'
       ) as ExitComponent | undefined;
+      const portal = object.components?.find(
+        (component: { type: string }) => component.type === 'Portal'
+      ) as PortalComponent | undefined;
+      const portalSceneId = portal?.targetSceneId?.trim().replace(/\.json$/i, '');
+      const localPortal = portal && (!portalSceneId || portalSceneId === scene.id);
       return (
-        !object.disabled && !!exit && !exit.targetSceneId?.trim() && !!exit.targetEntryId?.trim()
+        !object.disabled &&
+        ((!!component && !component.targetSceneId?.trim() && !!component.targetEntryId?.trim()) ||
+          (!!localPortal && !!portal && !!this.getMutualPortalTarget(scene, object, portal)))
       );
     });
+  }
+
+  private getMutualPortalTarget(
+    scene: { id: string; getObjectByName(name: string): SceneObject | undefined },
+    source: SceneObject,
+    portal: PortalComponent
+  ): SceneObject | null {
+    const target = scene.getObjectByName(portal.targetPortalId?.trim() || '');
+    const targetPortal = target?.components?.find(
+      (component: { type: string }) => component.type === 'Portal'
+    ) as PortalComponent | undefined;
+    const targetSceneId = targetPortal?.targetSceneId?.trim().replace(/\.json$/i, '');
+    return targetPortal?.targetPortalId?.trim() === source.name &&
+      (!targetSceneId || targetSceneId === scene.id)
+      ? target || null
+      : null;
   }
 
   private sortLocalTeleportExits(actor: Actor, exits: SceneObject[]): SceneObject[] {
@@ -765,9 +792,38 @@ export class ActorNavigationService {
   private getLocalTeleportEntryPoint(
     actor: Actor,
     exitObject: SceneObject
-  ): { x: number; y: number } | null {
+  ): { point: { x: number; y: number }; parallax?: number } | null {
     const scene = actor.scene || this.game.sceneManager.currentScene;
     if (!scene) return null;
+    const portal = exitObject.components?.find(
+      (component: { type: string }) => component.type === 'Portal'
+    ) as PortalComponent | undefined;
+    if (portal) {
+      const targetSceneId = portal.targetSceneId?.trim().replace(/\.json$/i, '');
+      if (targetSceneId && targetSceneId !== scene.id) return null;
+      const target = this.getMutualPortalTarget(scene, exitObject, portal);
+      if (!target) return null;
+      const targetPoint =
+        'x' in target &&
+        'y' in target &&
+        typeof target.x === 'number' &&
+        typeof target.y === 'number'
+          ? { x: target.x, y: target.y }
+          : this.getObjectCenter(target);
+      if (!targetPoint) return null;
+      const targetPortal = target.components?.find(
+        (component: { type: string }) => component.type === 'Portal'
+      ) as PortalComponent | undefined;
+      if (!targetPortal) return null;
+      const point = {
+        x: targetPoint.x + (targetPortal.entryOffsetX || 0),
+        y: targetPoint.y + (targetPortal.entryOffsetY || 0),
+      };
+      const probe = this.createActorProbe(actor, point, targetPortal.entryParallax);
+      return scene.isWalkable(point.x, point.y, probe)
+        ? { point, parallax: targetPortal.entryParallax }
+        : null;
+    }
     const exit = exitObject.components?.find(
       (component: { type: string }) => component.type === 'Exit'
     ) as ExitComponent | undefined;
@@ -789,7 +845,7 @@ export class ActorNavigationService {
             rawEntryPoint.y
           )
         : rawEntryPoint;
-    return scene.isWalkable(entryPoint.x, entryPoint.y, actor) ? entryPoint : null;
+    return scene.isWalkable(entryPoint.x, entryPoint.y, actor) ? { point: entryPoint } : null;
   }
 
   private createActorProbe(

@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ScriptRegistry } from '../../src/core/ScriptRegistry';
 import { Actor } from '../../src/entities/Actor';
+import { SceneManager } from '../../src/scene/SceneManager';
 import {
   buildScriptEventAddOptions,
   formatInteractionLabel,
@@ -54,5 +55,36 @@ describe('On Actor Move script event', () => {
     moving = true;
     fixture.scene.update(16);
     expect(calls).toHaveLength(2);
+  });
+
+  it('dispatches again after the Actor leaves and returns to a scene', () => {
+    const fixture = createSceneFixture('cor3');
+    const source = fixture.scene;
+    const destination = fixture.addScene('test_room');
+    const manager = new SceneManager(fixture.game);
+    fixture.game.sceneManager = manager;
+    manager.currentScene = source;
+    manager.scenes.set(source.id, source);
+    manager.scenes.set(destination.id, destination);
+
+    const host = fixture.addEntity('Occluder');
+    host.interactions = { onactormove: SCRIPT_ID };
+    const actor = fixture.addPlayer('Hero');
+    const calls: any[] = [];
+    ScriptRegistry.register(SCRIPT_ID, (context) => calls.push(context));
+
+    const moving = true;
+    vi.spyOn(actor, 'update').mockImplementation(() => {
+      if (moving) actor.x += 1;
+    });
+    source.update(16);
+    expect(calls).toHaveLength(1);
+
+    manager.transferActorToScene(actor, destination.id);
+    manager.transferActorToScene(actor, source.id);
+    source.update(16);
+
+    expect(calls).toHaveLength(2);
+    expect(calls[1].args.actor).toBe(actor);
   });
 });
