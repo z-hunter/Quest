@@ -1172,16 +1172,30 @@ export class ComponentSystem {
 
     const toShow = scene.resolveTarget(targetStrShow || '');
     const toHide = scene.resolveTarget(targetStrHide || '');
+    const inventory = game?.inventoryManager;
+    let inventoryChanged = false;
+    const setDisabled = (target: SceneObject, disabled: boolean) => {
+      if (target.disabled === disabled) return;
+      target.disabled = disabled;
+      if (target instanceof Entity && inventory?.isEntityInInventory(target)) {
+        inventoryChanged = true;
+      }
+    };
 
     toShow.forEach((target) => {
-      target.disabled = false;
+      setDisabled(target, false);
       if (scene.activeSubscene && scene.subsceneEntities) scene.subsceneEntities.add(target);
     });
 
     toHide.forEach((target) => {
       if (target === entity) return;
-      target.disabled = true;
+      setDisabled(target, true);
       if (scene.activeSubscene && scene.subsceneEntities) scene.subsceneEntities.delete(target);
     });
+
+    if (inventoryChanged) {
+      inventory.reconcileInventoryPreview();
+      inventory.notifyInventoryUiChange();
+    }
   }
 }

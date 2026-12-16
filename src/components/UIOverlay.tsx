@@ -24,7 +24,6 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
 
   // Console History State
   const [historyIndex, setHistoryIndex] = useState<number>(-1);
-  const [, forceInventoryRefresh] = useState(0);
   const suppressCommandFocusUntilRef = React.useRef(0);
 
   // Editor Store State
@@ -115,12 +114,14 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
     }
   }, [game]);
 
-  useEffect(() => {
-    if (!game) return;
-    return game.subscribeInventoryUi(() => forceInventoryRefresh((value) => value + 1));
-  }, [game]);
-
-  const previewEntity = game?.getInventoryPreviewEntity() || null;
+  const subscribeInventory = React.useCallback(
+    (onChange: () => void) => game?.subscribeInventoryUi(onChange) ?? (() => {}),
+    [game]
+  );
+  const previewEntity = React.useSyncExternalStore(
+    subscribeInventory,
+    () => game?.getInventoryPreviewEntity() ?? null
+  );
 
   useEffect(() => {
     if (!game) return;

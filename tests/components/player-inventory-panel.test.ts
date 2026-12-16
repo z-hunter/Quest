@@ -34,6 +34,7 @@ describe('PlayerInventoryPanel', () => {
     const clearIntervalSpy = vi.spyOn(domWindow, 'clearInterval').mockImplementation(() => {});
     const game = {
       inventory,
+      inventoryManager: { notifyInventoryUiChange: () => notifyInventoryUi() },
       getInventoryPreviewEntity: () => previewEntity,
       subscribeInventoryUi: (listener: () => void) => {
         notifyInventoryUi = listener;
