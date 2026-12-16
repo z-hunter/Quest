@@ -3898,6 +3898,94 @@ describe('NpcPuppetMaster', () => {
     );
   });
 
+  it('projects scene commands only in their scene with evaluated state conditions', () => {
+    const fixture = createSceneFixture('test_room');
+    fixture.addPlayer('Hero', 5, 5);
+    const npc = addNpc(fixture, 'guard');
+    fixture.scene.components = [
+      { type: 'State', id: 'Light', valueType: 'boolean', initialValue: false, value: false },
+    ];
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_room_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: ['test_room'],
+        plan: [
+          { type: 'requireSceneState', stateId: 'Light', operator: 'eq', value: false },
+          { type: 'setSceneState', stateId: 'Light', value: true },
+        ],
+      },
+    ]);
+
+    const builder = new NpcWorldModelBuilder(fixture.game);
+    const context = builder
+      .build(fixture.scene)
+      .npcs.find((candidate) => candidate.id === npc.name);
+    const command = context?.sceneCommands?.find(
+      (candidate) => candidate.id === 'turn_room_light_on'
+    );
+    const otherScene = fixture.addScene('other_room');
+
+    expect(command).toEqual(
+      expect.objectContaining({
+        available: true,
+        executable: true,
+        preconditions: [
+          expect.objectContaining({
+            type: 'state',
+            sceneId: 'test_room',
+            stateId: 'Light',
+            actualValue: false,
+            expectedValue: false,
+            satisfied: true,
+          }),
+        ],
+      })
+    );
+    expect(fixture.game.actorCommands.getAffordancesForScene(otherScene, npc)).toEqual([]);
+
+    fixture.game.actorCommands.executeCommand(npc, 'turn_room_light_on');
+    const updated = builder
+      .build(fixture.scene)
+      .npcs.find((candidate) => candidate.id === npc.name)
+      ?.sceneCommands?.find((candidate) => candidate.id === 'turn_room_light_on');
+    expect(updated).toEqual(expect.objectContaining({ executable: false }));
+  });
+
+  it('accepts and executes an authored scene COMMAND step for an NPC', async () => {
+    vi.useFakeTimers();
+    const fixture = createSceneFixture('test_room');
+    const npc = addNpc(fixture, 'guard');
+    fixture.scene.components = [
+      { type: 'State', id: 'Light', valueType: 'boolean', initialValue: false, value: false },
+    ];
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_room_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: ['test_room'],
+        plan: [
+          { type: 'requireSceneState', stateId: 'Light', operator: 'eq', value: false },
+          { type: 'setSceneState', stateId: 'Light', value: true },
+        ],
+      },
+    ]);
+    const provider = new MockProvider(
+      JSON.stringify({
+        kind: 'pm_response',
+        plans: [{ npcId: npc.name, steps: [{ type: 'COMMAND', commandId: 'turn_room_light_on' }] }],
+      })
+    );
+    const pm = new NpcPuppetMaster(fixture.game, provider);
+
+    const plans = await pm.processNpc(fixture.scene, npc.name);
+
+    expect(plans[0].steps).toEqual([{ type: 'COMMAND', commandId: 'turn_room_light_on' }]);
+    expect(ComponentSystem.getStateValue(fixture.scene, 'Light')).toBe(true);
+  });
+
   it('accepts and executes TAKE from a held nested inventory before PUT replacement', async () => {
     vi.useFakeTimers();
     const fixture = createSceneFixture();

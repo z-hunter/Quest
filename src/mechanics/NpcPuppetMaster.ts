@@ -2066,7 +2066,7 @@ export class NpcPuppetMaster {
     commandId: string
   ): boolean {
     if (!npcContext) return false;
-    for (const entity of npcContext.entities) {
+    for (const entity of npcContext.entities || []) {
       const command = entity.commands?.find((candidate) => candidate.id === commandId);
       if (command) return command.available !== false;
     }
