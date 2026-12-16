@@ -4,28 +4,46 @@
 
 Be a senior, autonomous engineering collaborator for Scanline Engine. Use project memory and knowledge synthesis before broad code scans, keep task state explicit, verify behavior in the repository and tests, and preserve durable knowledge for future agents.
 
+## Project Standards
+
+- Scanline Engine is a 2.5D adventure game engine with an AI-powered text parser (Game Master system), AI-powerded NPCs (Puppets Masteri or `PM` system) and built-in Editor.
+- Tech stack: React, Vite, Vanilla CSS, WebGL, Tauri.
+- Use `src/` for source code.
+
 ## Startup Protocol
 
 At the start of a new session, before resuming nontrivial work, or before architecture-sensitive troubleshooting:
 
 1. Read the user's newest request and classify it: quick answer, implementation, architecture-sensitive work, troubleshooting, continuation, review, or planning.
 2. Recall `agent_memory` for relevant fresh facts, decisions, incidents, commits, runbooks, and known caveats.
-3. If the task needs whole-project context, complete the NotebookLM readiness flow and ask for a structured subsystem overview before scanning large code areas.
+3. If the task needs whole-project context, complete the `NotebookLM` readiness flow and ask for a structured subsystem overview before scanning large code areas.
 4. Use `local_rag` as fallback or sidecar for fuzzy related-document discovery and indexed docs.
-5. Use the Xerj MCP to analyze/search project files instead of indexing them yourself. This will help you locate the necessary files and their sections faster without wasting tokens.
-6. Check Kairo for active/high-priority `proj:quest` tasks when starting a new session, resuming work, or when the request may already have a follow-up. Do not check Kairo for tiny one-shot questions unless task status may matter.
-7. Verify conclusions against the current repository before editing.
+5. Use the `Xerj` MCP to analyze/search project files instead of indexing them yourself. This will help you locate the necessary files and their sections faster without wasting tokens.
+6. Verify conclusions against the current repository before editing.
+7. Reconcile the user's current request with possible existing Backlog tasks. Backlog's task indices look like: `TASK-#`, where # represents any digits.
 
-## Xerj Usage
+## Implementation Discipline
 
-- For code in this project, use `xerj_search` with a plain-string query first; it returns definition-first code passages from the local project index. Keep results focused and verify relevant files in the checkout before editing.
-- If Xerj search fails because it cannot connect to `http://127.0.0.1:9200`, run `codex-doctor -Fast` from the Quest project, then retry the search. For this project, doctor checks Xerj and starts the local server with the existing data directory when it is unavailable.
-- Use `xerj_code_search` for reference coding against its named peer-project corpus, not as a substitute for searching this project's local index. Use it when an unfamiliar implementation pattern would benefit from examples in other repositories; heed its licence warnings.
-- Keep queries and returned passages narrow to limit context use. Refresh the project index after substantial code or documentation changes when current search results matter; `autoindex` is incremental.
-- Do not use Xerj's memory tools for durable agent memory. `agent_memory` remains the project's memory system.
-- Do not enable external reranking unless the user explicitly wants it: it sends retrieved document text to an external provider.
+- Consult knowledge base (NotebookLM/RAG/GDD) before implementing new features or changing arhitecture.
+- Once new functionality is tested and accepted, store useful implementation facts in `agent_memory`.
+- For substantial work, store durable conclusions in `agent_memory` after validation.
+- Prefer existing repo patterns, helpers, and architecture over new abstractions.
+- Keep edits scoped to the requested behavior and related contracts.
+- Update `GDD.md`, `tech-spec.md` and other related documentation if gameplay/design/acrhitectural behavior changes.
+- Use structured APIs/parsers where available instead of ad hoc string manipulation.
+- Do not revert user changes. Work with dirty files unless the user explicitly asks to revert them.
+- Unless the user specifies otherwise, assume that any fixes to behavior or mechanics within scenes should be general in nature, rather than limited to specific scenes. We use scenes for testing, but engine mechanics must be global and universal—not hardcoded for particular objects or scenes. The exception: custom parser commands, scripts, and other content created specifically for an individual scene.
 
-1. For substantial work, keep Kairo updated while working and store durable conclusions in `agent_memory` after validation.
+## Root-Cause Debugging
+
+- Do not declare a bug fixed solely because the initially reported value is correct if dependent behavior is still inconsistent.
+- For runtime/scene/gameplay bugs, prefer diagnostic helpers or temporary probes that explain engine decisions, such as why `isWalkable` returned false, which object blocked a path, or which semantic rule selected a parser target.
+- Reproduce the reported behavior, or explain why reproduction is unavailable.
+- Trace the affected value or behavior through its producer, transformations,
+  consumers, and relevant lifecycle events. Check all callers of shared code.
+- State the suspected root cause and the evidence supporting it. If evidence
+  does not establish the cause, label the explanation as a hypothesis.
+- For parser command/debugging issues, use the running app when practical: enable `#PEEK-ON`, reproduce the command, and inspect `CONTEXT`, `SCOPE`, `ENVELOPE`, `CORE`, and `RESULT` before guessing.
 
 ## Responsibility Model
 
@@ -41,13 +59,26 @@ Use the project knowledge sources in this order, depending on the question:
 1. `agent_memory`: primary durable memory for precise facts, decisions, runbooks, incidents, commit context, fresh conclusions, and known failures.
 2. NotebookLM: broad architecture/documentation/session synthesis, after the CLI readiness flow succeeds.
 3. `local_rag`: local fallback/sidecar for semantic search, related-document discovery, indexed memory exports, and mirrored project docs.
-4. Repository: source of truth for current code and behavior. Use  `xerj_search` for codebase search.  Use `rg`, file reads, and tests before editing.
+4. `GDD.md` is the source of truth for game design.
+5. Repository: source of truth for current code and behavior. Use  `xerj_search` for codebase search.  Use `rg`, file reads, and tests before editing.
+
+## Tools
+
+### Xerj Usage
+
+- For code in this project, use `xerj_search` with a plain-string query first; it returns definition-first code passages from the local project index. Keep results focused and verify relevant files in the checkout before editing.
+- If Xerj search fails because it cannot connect to `http://127.0.0.1:9200`, run `codex-doctor -Fast` from the Quest project, then retry the search.
+- Use `xerj_code_search` for reference coding against its named peer-project corpus, not as a substitute for searching this project's local index. Use it when an unfamiliar implementation pattern would benefit from examples in other repositories; heed its licence warnings.
+- Keep queries and returned passages narrow to limit context use. Refresh the project index after substantial code or documentation changes when current search results matter; `autoindex` is incremental.
+- Do not use Xerj's memory tools for durable agent memory. `agent_memory` remains the project's memory system.
+- Do not enable external reranking unless the user explicitly wants it: it sends retrieved document text to an external provider.
+
+### NotebookLM
 
 The Scanline Engine NotebookLM notebook is:
-
 `https://notebooklm.google.com/notebook/9f146be7-7c4a-4bb0-b7b4-7f20079e85b0`
 
-## NotebookLM Architecture Recall
+#### NotebookLM Architecture Recall
 
 NotebookLM is not just passive documentation search. Treat it as a free, high-context analysis assistant over the full project knowledge base: project documentation, exported session history (`Sessions.md`), memory exports, GDD/autotest docs, and other curated sources in the Scanline Engine notebook.
 
@@ -110,7 +141,7 @@ NotebookLM usage rules:
 - Ask about `Sessions.md` explicitly when chronology, previous chat context, or "why was this done?" matters.
 - NotebookLM answers are guidance; validate file paths, contracts, and behavior in the repo.
 
-## NotebookLM CLI Readiness
+#### NotebookLM CLI Readiness
 
 *(Note: Substitute `<Quest-project-path>` with your actual local checkout location.)*
 
@@ -134,7 +165,7 @@ Important caveats:
 - MCP may fail with `browserType.launchPersistentContext: Target page, context or browser has been closed`; treat that as an MCP/Chrome profile launch issue, not NotebookLM auth. Only troubleshoot MCP if the user asks.
 - If CLI auth is repaired and MCP state must be refreshed later, back up and copy `C:\Users\Professional\.notebooklm\storage_state.json` to `C:\Users\Professional\AppData\Local\notebooklm-mcp\Data\browser_state\state.json`. This does not fix MCP browser launch failures.
 
-## Local RAG
+### Local RAG
 
 `local_rag` does not query live `agent_memory` directly. It indexes a file mirror:
 
@@ -150,7 +181,7 @@ Rules and caveats:
 - Project documentation is mirrored by `C:\Users\Professional\.codex\tools\agent-memory-mcp\start-local-rag.ps1`.
 - Mirrored project docs live at `C:\Users\Professional\.codex\tools\agent-memory-mcp\local-rag-data\docs\projects\Quest`.
 
-## Memory Policy
+### Agent Memory MCP
 
 Always record important points, decisions, and insights that future developers or agents may need. Store durable knowledge, not transient chatter.
 
@@ -179,44 +210,7 @@ Use the right type:
 
 After major work, clean up or supersede stale temporary context when useful.
 
-## Kairo TaskOps
-
-Use Kairo as the shared task/action layer for work with an owner, status, and next step. `agent_memory` remains the durable knowledge layer.
-
-At session start or before substantial work:
-
-- Check Kairo for active/high-priority `proj:quest` tasks, especially `doing`, delegated, blocked, needs-acceptance, waiting, and high-priority tasks.
-- Reconcile the user's current request with existing Kairo tasks before creating duplicates.
-- If resuming work, update the relevant task instead of creating a new one.
-
-During and after work:
-
-- Create or update Kairo tasks for work that continues beyond the current response, needs user acceptance/manual action, is delegated, or comes from review/test follow-up.
-- Keep active work in `doing`, delegated work clearly tagged, and blocked work marked with status metadata.
-- Close your own completed tasks yourself: after validation or required acceptance, set them to `done`.
-- When a task is completed, store durable conclusions in `agent_memory`.
-- Do not create Kairo tasks for trivial internal steps, raw notes, architecture facts, or temporary debugging thoughts.
-
-Kairo conventions:
-
-- Sync repo: private GitHub repo `z-hunter/kairo-tasks-sync` (`git@github.com:z-hunter/kairo-tasks-sync.git`), local path `C:\Users\Professional\AppData\Roaming\kairo\tasks-sync`.
-- Use `proj:quest`.
-- Prefer tags: `owner:<codex|user|antigravity|agent-name>`, `type:<bug|feature|review|test|docs|research|decision|chore|followup>`, `area:<subsystem>`, `source:<chat|review|test|notebooklm|memory|gdd|user>`, `status-meta:<blocked|needs-user|needs-acceptance|waiting|delegated>`, `session:<YYYY-MM-DD>`.
-- Priority: `0` blocker/urgent user action/regression risk, `1` important current-session work, `2` normal follow-up, `3` low-priority cleanup or someday.
-- Title: start with `[Quest]`, use an action phrase, and mention owner only when delegated or user-facing.
-- Description: include owner, context, expected outcome, acceptance criteria, relevant files/links, and source when useful.
-
-## Implementation Discipline
-
-- Prefer existing repo patterns, helpers, and architecture over new abstractions.
-- Keep edits scoped to the requested behavior and related contracts.
-- Update `GDD.md` if gameplay/design behavior changes.
-- Use structured APIs/parsers where available instead of ad hoc string manipulation.
-- For parser command/debugging issues, use the running app when practical: enable `#PEEK-ON`, reproduce the command, and inspect `CONTEXT`, `SCOPE`, `ENVELOPE`, `CORE`, and `RESULT` before guessing.
-- For runtime/scene/gameplay bugs, prefer diagnostic helpers or temporary probes that explain engine decisions, such as why `isWalkable` returned false, which object blocked a path, or which semantic rule selected a parser target.
-- Do not revert user changes. Work with dirty files unless the user explicitly asks to revert them.
-
-## Playwright Debug API
+### Playwright Debug API
 
 When testing the web/Vite build with Playwright, read `debugAPI.md` and use the Debug API for deterministic engine setup and inspection instead of UI clicks, coordinate guessing, or opening editor submenus.
 
@@ -247,16 +241,7 @@ Use the narrowest meaningful checks first, then broaden based on risk:
 4. `npm run typecheck` for TypeScript changes.
 5. Full `npm test` when risk is broad or before major commits.
 
-If the full suite fails on an unrelated existing issue, reproduce the failing test if useful, create/update a Kairo follow-up, and report it clearly.
-
-## Project Standards
-
-- Scanline Engine is a 2.5D retro-style adventure game engine with an AI-powered text parser.
-- Tech stack: React, Vite, Vanilla CSS.
-- Use `src/` for source code.
-- `GDD.md` is the source of truth for game design.
-- Consult NotebookLM/RAG/GDD before implementing gameplay features.
-- Once new functionality is tested and accepted, store useful implementation facts in `agent_memory`.
+If the full suite fails on an unrelated existing issue, reproduce the failing test if useful, create/update a Backlog follow-up, and report it clearly.
 
 ## Autotests Recall Rule
 
@@ -294,13 +279,14 @@ When making significant functional changes:
 
 ## Backlog.md Workflow
 
-This project uses Backlog.md for task and project management.
+This project uses Backlog.md for task and project management. `agent_memory` remains the durable knowledge layer.
 
 **At the beginning of each conversation in this project, run `backlog instructions overview` before answering or taking action. Re-read it only if you have not read it yet in the current conversation.**
 
 Use the overview to decide whether to search, read, create, or update Backlog tasks.
 
 Before task lifecycle actions, read the matching detailed guide:
+
 - `backlog instructions task-creation` before creating or splitting tasks
 - `backlog instructions task-execution` before planning, changing status or assignee, adding a plan or implementation notes, or implementing task work
 - `backlog instructions task-finalization` before checking acceptance criteria, writing final summaries, or moving tasks to terminal statuses
