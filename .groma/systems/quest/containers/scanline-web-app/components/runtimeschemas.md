@@ -8,4 +8,5 @@ groma:
   code:
     - scanner: typescript
       file: src/contracts/runtimeSchemas.ts
+description: Validates runtime data at scene, parser, model-response, and save boundaries.
 ---

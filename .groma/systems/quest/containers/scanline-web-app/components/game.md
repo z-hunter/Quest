@@ -8,4 +8,16 @@ groma:
   code:
     - scanner: typescript
       file: src/core/Game.ts
+description: Coordinates the runtime and provides parser, NPC, world, navigation, and semantic APIs.
 ---
+
+Game constructs the player Parser and NPC Puppet Master with the selected LLM provider, owns scene and runtime services, and schedules NPC work in response to scene events, player speech, and world changes. It also exposes deterministic action APIs that delegate to GameSemanticAPI and other gameplay systems.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | Processes player commands | Parser API |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/systems/GameSemanticAPI.ts](../../../../../../src/systems/GameSemanticAPI.ts) | Provides actor-aware game actions | Semantic API |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | Schedules NPC reactions | Runtime event callbacks |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/llm/createLlmProvider.ts](../../../../../../src/mechanics/llm/createLlmProvider.ts) | Selects model provider | Provider factory |

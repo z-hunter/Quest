@@ -3,12 +3,15 @@ type: Groma Group
 title: Assets and project integration
 groma:
   id: scanline-web-app-assets-and-project-integration
+description: Loads typed runtime data and bridges game code to project files and display settings.
 ---
+
+Asset and text managers load project content. The platform file adapter uses Vite development endpoints in browser mode and Tauri commands in the desktop shell. Runtime schemas validate data at key boundaries.
 
 ## Members
 
 - [AssetLoader](../systems/quest/containers/scanline-web-app/components/assetloader.md "assetloader")
-- [FileApi](../systems/quest/containers/scanline-web-app/components/fileapi.md "fileapi")
+- [Platform file adapter](../systems/quest/containers/scanline-web-app/components/fileapi.md "fileapi")
 - [RuntimeSchemas](../systems/quest/containers/scanline-web-app/components/runtimeschemas.md "runtimeschemas")
 - [TextAssetManager](../systems/quest/containers/scanline-web-app/components/textassetmanager.md "textassetmanager")
 - [DisplaySettings](../systems/quest/containers/scanline-web-app/components/displaysettings.md "displaysettings")

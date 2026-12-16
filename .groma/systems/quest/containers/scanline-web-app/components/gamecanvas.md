@@ -12,3 +12,9 @@ groma:
       file: src/components/GameCanvas.tsx
       symbol: GameCanvas
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/components/GameCanvas.tsx](../../../../../../src/components/GameCanvas.tsx) | [src/hooks/useGame.ts](../../../../../../src/hooks/useGame.ts) | Initializes game instance | React hook |

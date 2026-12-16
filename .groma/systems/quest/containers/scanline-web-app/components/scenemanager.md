@@ -8,4 +8,5 @@ groma:
   code:
     - scanner: typescript
       file: src/scene/SceneManager.ts
+description: Loads scenes and coordinates active-scene changes and cross-scene transfers.
 ---

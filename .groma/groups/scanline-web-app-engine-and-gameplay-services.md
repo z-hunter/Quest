@@ -3,7 +3,10 @@ type: Groma Group
 title: Engine and gameplay services
 groma:
   id: scanline-web-app-engine-and-gameplay-services
+description: Owns the game loop, actor movement, world queries, state, inventory, saves, and audio/visual systems.
 ---
+
+Game coordinates runtime services and player input. Navigation combines world queries with path planning, including a worker path for background route work. State events, inventory, save snapshots, scripts, sound, shadows, and visual modifications implement shared gameplay behavior.
 
 ## Members
 
@@ -18,7 +21,7 @@ groma:
 - [NavigationDebug](../systems/quest/containers/scanline-web-app/components/navigationdebug.md "navigationdebug")
 - [NavigationPlanner](../systems/quest/containers/scanline-web-app/components/navigationplanner.md "navigationplanner")
 - [Navigation worker](../systems/quest/containers/scanline-web-app/components/navigation-worker.md "navigation-worker")
-- [GameSemanticAPI](../systems/quest/containers/scanline-web-app/components/gamesemanticapi.md "gamesemanticapi")
+- [Actor-aware game semantics](../systems/quest/containers/scanline-web-app/components/gamesemanticapi.md "gamesemanticapi")
 - [InventoryManager](../systems/quest/containers/scanline-web-app/components/inventorymanager.md "inventorymanager")
 - [SaveManager](../systems/quest/containers/scanline-web-app/components/savemanager.md "savemanager")
 - [SaveState](../systems/quest/containers/scanline-web-app/components/savestate.md "savestate")

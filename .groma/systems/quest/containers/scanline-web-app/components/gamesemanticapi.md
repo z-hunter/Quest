@@ -1,6 +1,6 @@
 ---
 type: C4 Component
-title: GameSemanticAPI
+title: Actor-aware game semantics
 status: stable
 groma:
   id: gamesemanticapi
@@ -8,4 +8,5 @@ groma:
   code:
     - scanner: typescript
       file: src/systems/GameSemanticAPI.ts
+description: Implements actor-aware semantic game operations used by player commands and NPC actions.
 ---

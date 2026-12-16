@@ -3,7 +3,10 @@ type: Groma Group
 title: Shared interface controls
 groma:
   id: scanline-web-app-shared-interface-controls
+description: Reusable file-selection and form controls shared by editor workflows.
 ---
+
+Common controls include the file browser used by the game UI and Vetool, plus small filtering and selection widgets.
 
 ## Members
 

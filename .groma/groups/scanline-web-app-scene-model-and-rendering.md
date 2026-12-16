@@ -3,7 +3,10 @@ type: Groma Group
 title: Scene model and rendering
 groma:
   id: scanline-web-app-scene-model-and-rendering
+description: Models scenes, spatial objects, camera interaction, and their Canvas rendering.
 ---
+
+Scene data and entities carry geometry, hierarchy, and gameplay affordances. Scene management handles loading and transitions; the text layer projects scene structure for parser-facing use, while renderer and raster helpers turn scene objects into the visible game.
 
 ## Members
 

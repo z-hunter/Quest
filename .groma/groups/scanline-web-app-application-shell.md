@@ -3,12 +3,15 @@ type: Groma Group
 title: Application shell
 groma:
   id: scanline-web-app-application-shell
+description: Composes the browser user experience and connects React UI to the engine.
 ---
+
+App mounts the central game surface and conditionally exposes inventory, scene editor, and sprite editor panels. GameCanvas owns initialization of the game instance; overlays and hooks connect runtime state to the UI.
 
 ## Members
 
-- [App](../systems/quest/containers/scanline-web-app/components/app.md "app")
-- [Main](../systems/quest/containers/scanline-web-app/components/quest-src-main.md "quest-src-main")
+- [React application shell](../systems/quest/containers/scanline-web-app/components/app.md "app")
+- [Browser application entry](../systems/quest/containers/scanline-web-app/components/quest-src-main.md "quest-src-main")
 - [GameCanvas](../systems/quest/containers/scanline-web-app/components/gamecanvas.md "gamecanvas")
 - [UIOverlay](../systems/quest/containers/scanline-web-app/components/uioverlay.md "uioverlay")
 - [Console](../systems/quest/containers/scanline-web-app/components/console.md "console")

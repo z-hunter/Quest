@@ -11,6 +11,7 @@ groma:
     - scanner: typescript
       file: src/components/FileBrowser.tsx
       symbol: FileBrowser
+description: Provides project-file browsing and selection to UI workflows.
 ---
 
 ## Derived relationships

@@ -10,3 +10,10 @@ groma:
       file: src/mechanics/llm/AnthropicProvider.ts
       symbol: AnthropicProvider
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/mechanics/llm/AnthropicProvider.ts](../../../../../../src/mechanics/llm/AnthropicProvider.ts) | [src/platform/llmApi.ts](../../../../../../src/platform/llmApi.ts) | Sends Anthropic requests | Platform LLM adapter |
+| [src/mechanics/llm/AnthropicProvider.ts](../../../../../../src/mechanics/llm/AnthropicProvider.ts) | [src/mechanics/llm/ILlmProvider.ts](../../../../../../src/mechanics/llm/ILlmProvider.ts) | Implements provider contract | TypeScript interface |

@@ -3,7 +3,10 @@ type: Groma Group
 title: Editors and authoring tools
 groma:
   id: scanline-web-app-editors-and-authoring-tools
+description: Provides scene and sprite editing workflows, selection, properties, persistence, and undo.
 ---
+
+React panels expose hierarchy, object properties, scene controls, and sprite editing. Editor managers handle selection, transforms, snapping, undo, and persistence while working against the game instance.
 
 ## Members
 

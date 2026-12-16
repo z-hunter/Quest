@@ -3,7 +3,10 @@ type: Groma Group
 title: Parser and NPC interaction
 groma:
   id: scanline-web-app-parser-and-npc-interaction
+description: 'Contains two distinct input paths: the player parser cascade and the event-driven NPC Puppet Master planner.'
 ---
+
+Player commands are resolved sequentially by Parser: deterministic handling, NLP fallback, then optional LLM interpretation. The Puppet Master uses a separate NPC world model and scheduler, with a local SLM fast path for eligible single-NPC calls and the shared LLM provider as fallback. Both paths produce structured actions that deterministic runtime APIs validate and execute. The NPC path does not send its structured plans through the player's text parser.
 
 ## Members
 
@@ -13,11 +16,11 @@ groma:
 - [AnthropicProvider](../systems/quest/containers/scanline-web-app/components/anthropicprovider.md "anthropicprovider")
 - [CreateLlmProvider](../systems/quest/containers/scanline-web-app/components/createllmprovider.md "createllmprovider")
 - [ILlmProvider](../systems/quest/containers/scanline-web-app/components/illmprovider.md "illmprovider")
-- [LlmApi](../systems/quest/containers/scanline-web-app/components/llmapi.md "llmapi")
+- [LLM request adapter](../systems/quest/containers/scanline-web-app/components/llmapi.md "llmapi")
 - [LlmCascade](../systems/quest/containers/scanline-web-app/components/llmcascade.md "llmcascade")
 - [LlmJson](../systems/quest/containers/scanline-web-app/components/llmjson.md "llmjson")
 - [NlpCascade](../systems/quest/containers/scanline-web-app/components/nlpcascade.md "nlpcascade")
-- [NpcPuppetMaster](../systems/quest/containers/scanline-web-app/components/npcpuppetmaster.md "npcpuppetmaster")
+- [NPC Puppet Master](../systems/quest/containers/scanline-web-app/components/npcpuppetmaster.md "npcpuppetmaster")
 - [NpcState](../systems/quest/containers/scanline-web-app/components/npcstate.md "npcstate")
 - [NpcTypes](../systems/quest/containers/scanline-web-app/components/npctypes.md "npctypes")
 - [NpcWorldModelBuilder](../systems/quest/containers/scanline-web-app/components/npcworldmodelbuilder.md "npcworldmodelbuilder")

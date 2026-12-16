@@ -8,4 +8,5 @@ groma:
   code:
     - scanner: typescript
       file: src/graphics/SceneRenderer.ts
+description: Draws the active scene and its entities to the game Canvas.
 ---

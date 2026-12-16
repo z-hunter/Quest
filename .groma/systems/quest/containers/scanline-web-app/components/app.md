@@ -1,6 +1,6 @@
 ---
 type: C4 Component
-title: App
+title: React application shell
 status: stable
 groma:
   id: app
@@ -12,3 +12,9 @@ groma:
       file: src/App.tsx
       symbol: App
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/App.tsx](../../../../../../src/App.tsx) | [src/components/GameCanvas.tsx](../../../../../../src/components/GameCanvas.tsx) | Displays game surface | React |

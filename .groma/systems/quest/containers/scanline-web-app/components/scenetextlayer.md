@@ -8,4 +8,5 @@ groma:
   code:
     - scanner: typescript
       file: src/scene/SceneTextLayer.ts
+description: Projects the spatial scene hierarchy into titled semantic entries for text interaction.
 ---

@@ -678,7 +678,7 @@
       "vertices": [
         {
           "x": -290,
-          "y": -30,
+          "y": -46,
           "p": 0.61
         },
         {
@@ -980,7 +980,7 @@
       "tileScaleX": 0.5,
       "tileScaleY": 0.98,
       "affineTexture": false,
-      "separateTextureFiltering": false,
+      "separateTextureFiltering": true,
       "farTextureBlurStart": 8,
       "farTextureBlur": 0,
       "perspective": true,
@@ -1308,16 +1308,16 @@
         "parentNodeId": "cor_floor",
         "relation": "in"
       },
-      "parallax": 0.5193476378603781,
-      "x": -34.780625713289666,
-      "y": 45.809605054349255,
-      "width": 7.036487374914985,
-      "height": 7.036487374914985,
+      "parallax": 0.5193437087383473,
+      "x": -36.69320435062235,
+      "y": 45.842199348646325,
+      "width": 7.036268721345279,
+      "height": 7.036268721345279,
       "baseWidth": 159.25883832165147,
       "baseHeight": 159.25883832165147,
       "spriteName": "office-plant",
       "color": "#AAAAAA",
-      "scale": 0.044182711923991,
+      "scale": 0.04418133897934309,
       "refScale": 1,
       "modelScale": 1,
       "depthSortMode": "parallax",
@@ -1336,8 +1336,8 @@
       "colliderHeight": 26.033488415544774,
       "surfaceAnchor": {
         "parentNodeId": "cor_floor",
-        "u": 0.16577969643101417,
-        "v": 0.038695275720756324
+        "u": 0.21645014396956247,
+        "v": 0.03868741747669488
       }
     },
     {
@@ -2435,6 +2435,103 @@
       "colliderHeight": 0
     },
     {
+      "name": "Quad_37",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -357.8855278185059,
+      "y": 11.701338378774224,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -290,
+          "y": -46,
+          "p": 0.61,
+          "binding": {
+            "targetName": "Quad_307",
+            "type": "vertex",
+            "index": 0
+          }
+        },
+        {
+          "x": -176,
+          "y": -46,
+          "p": 0.61,
+          "binding": {
+            "targetName": "Quad_1",
+            "type": "vertex",
+            "index": 1
+          }
+        },
+        {
+          "x": -99,
+          "y": -15,
+          "p": 0.55,
+          "binding": {
+            "targetName": "Quad_660",
+            "type": "vertex",
+            "index": 0
+          }
+        },
+        {
+          "x": -186,
+          "y": -15,
+          "p": 0.55,
+          "binding": {
+            "targetName": "Quad_902",
+            "type": "vertex",
+            "index": 0
+          }
+        }
+      ],
+      "spriteName": "corr_ceiling",
+      "flipX": false,
+      "flipY": false,
+      "textureRotation": 0,
+      "textureMode": "tile",
+      "textureOffsetX": 0,
+      "textureOffsetY": 0,
+      "tileScaleX": 0.5,
+      "tileScaleY": 2.2,
+      "affineTexture": false,
+      "separateTextureFiltering": true,
+      "farTextureBlurStart": 8,
+      "farTextureBlur": 0,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": true,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 0.9,
+      "contrast": 1.25,
+      "hueShift": -111,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
       "name": "miles",
       "type": "Actor",
       "locked": false,
@@ -2478,16 +2575,16 @@
         "parentNodeId": "cor_floor",
         "relation": "on"
       },
-      "parallax": 0.6745971433147472,
-      "x": -41.46833023078785,
-      "y": 61.80798732033283,
-      "width": 7.280587164984479,
-      "height": 17.463570564658717,
+      "parallax": 0.9609685966488711,
+      "x": -153.50470575610098,
+      "y": 164.9039253612175,
+      "width": 40.794493419693275,
+      "height": 97.85165651345346,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.0491931565201654,
+      "scale": 0.2756384690519816,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -2500,12 +2597,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": true,
+      "flipX": false,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "right",
+      "direction": "left",
       "animSets": {
         "idle": {
           "id": "idle",
@@ -2532,13 +2629,13 @@
     "y": 79.7063032465191,
     "zoom": 1.1740027234485186
   },
-  "autoCenter": false,
+  "autoCenter": true,
   "cameraSpeed": 2.5,
   "camDeadzoneX": 30,
   "camDeadzoneY": 70,
   "box3dPerspective": 1,
   "opticalZoom": true,
-  "autoZoom": false,
+  "autoZoom": true,
   "autoZoomMinHeight": 89.02,
   "autoZoomMaxHeight": 95.91,
   "autoZoomMin": 0.34,

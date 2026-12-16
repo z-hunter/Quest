@@ -9,4 +9,15 @@ groma:
     - scanner: typescript
       file: src/mechanics/NpcWorldModelBuilder.ts
       symbol: NpcWorldModelBuilder
+description: Builds NPC-specific world context, perception, memory, objectives, inventory, and command affordances.
 ---
+
+Projects the current scene into actor-specific context for Puppet Master planning. It reads actor perception and known entities through ActorWorldQuery, queries available commands through ActorCommandExecutor, and includes NPC state held by ComponentSystem.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/systems/ActorWorldQuery.ts](../../../../../../src/systems/ActorWorldQuery.ts) | Builds actor perception | World query API |
+| [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/mechanics/ActorCommandExecutor.ts](../../../../../../src/mechanics/ActorCommandExecutor.ts) | Collects command affordances | Actor command API |
+| [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/systems/ComponentSystem.ts](../../../../../../src/systems/ComponentSystem.ts) | Reads NPC memory and components | Component system |

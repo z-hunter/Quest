@@ -1,6 +1,6 @@
 ---
 type: C4 Component
-title: Vetool sprite authoring utility
+title: Vetool UI
 status: stable
 groma:
   id: vetool
@@ -15,4 +15,11 @@ groma:
 description: Lets authors mark animation regions on video and export sprite-sheet data.
 ---
 
-A second Vite entry point (vetool.html) mounts VetoolApp from src/vetool.tsx. Authors scrub video, define sprite regions and frame timing, then export sprite-sheet data. It shares the main app's file browser and platform file adapter.
+Vetool is built as a separate HTML entry in the Vite project. It lets authors inspect video frame-by-frame, define and adjust regions for animation frames, and save/export sprite-sheet data through the shared project-file interface.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/vetool.tsx](../../../../../../src/vetool.tsx) | [src/components/FileBrowser.tsx](../../../../../../src/components/FileBrowser.tsx) | Browses project files | React |
+| [src/vetool.tsx](../../../../../../src/vetool.tsx) | [src/platform/fileApi.ts](../../../../../../src/platform/fileApi.ts) | Reads and writes project data | Platform adapter |

@@ -9,4 +9,14 @@ groma:
     - scanner: typescript
       file: src/mechanics/ParserWorldModelBuilder.ts
       symbol: ParserWorldModelBuilder
+description: Projects scene and actor-scoped runtime facts into parser context and target scope.
 ---
+
+Builds the player-facing semantic context consumed by the parser cascades. It uses the scene text projection and actor world queries to apply visibility and interaction scope; it does not own the spatial hierarchy.
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/mechanics/ParserWorldModelBuilder.ts](../../../../../../src/mechanics/ParserWorldModelBuilder.ts) | [src/scene/SceneTextLayer.ts](../../../../../../src/scene/SceneTextLayer.ts) | Builds semantic scene context | Scene text projection |
+| [src/mechanics/ParserWorldModelBuilder.ts](../../../../../../src/mechanics/ParserWorldModelBuilder.ts) | [src/systems/ActorWorldQuery.ts](../../../../../../src/systems/ActorWorldQuery.ts) | Applies player visibility scope | World query API |

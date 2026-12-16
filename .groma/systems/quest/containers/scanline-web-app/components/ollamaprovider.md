@@ -9,3 +9,10 @@ groma:
     - scanner: typescript
       file: src/mechanics/llm/OllamaProvider.ts
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/mechanics/llm/OllamaProvider.ts](../../../../../../src/mechanics/llm/OllamaProvider.ts) | [src/platform/llmApi.ts](../../../../../../src/platform/llmApi.ts) | Sends Ollama requests | Platform LLM adapter |
+| [src/mechanics/llm/OllamaProvider.ts](../../../../../../src/mechanics/llm/OllamaProvider.ts) | [src/mechanics/llm/ILlmProvider.ts](../../../../../../src/mechanics/llm/ILlmProvider.ts) | Implements provider contract | TypeScript interface |
