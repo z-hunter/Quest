@@ -8,7 +8,7 @@ import { Triggerbox } from '../entities/Triggerbox';
 import type { EntryTrigger } from '../entities/TriggerComponents';
 import { QuadObject } from '../entities/QuadObject';
 import { Box3DObject } from '../entities/Box3DObject';
-import { listProjectFiles } from '../platform/fileApi';
+import { isTauriRuntime, listProjectFiles } from '../platform/fileApi';
 import { Folder } from '../entities/Folder';
 import { SoundManager } from '../systems/SoundManager';
 import { ScriptRegistry } from '../core/ScriptRegistry';
@@ -155,7 +155,7 @@ export class SceneManager {
         `, image cache budget: ${this.bytesToMb(memoryProfile.imageCacheBudgetBytes)}MB`
     );
 
-    void this.refreshSceneRegistry();
+    if (import.meta.env.DEV || isTauriRuntime()) void this.refreshSceneRegistry();
   }
 
   addScene(scene: Scene): void {
@@ -692,24 +692,17 @@ export class SceneManager {
   }
 
   private async preloadSwitchSounds(scene: Scene): Promise<void> {
-    const promises: Promise<void>[] = [];
-    const allObjects = [...scene.entities, ...scene.triggerboxes];
+    const sounds = new Set<string>();
     const soundManager = SoundManager.getInstance();
-
-    allObjects.forEach((obj) => {
-      if (obj.components) {
-        obj.components.forEach((comp: any) => {
-          if (comp.type === 'Switch') {
-            if (comp.sound1)
-              promises.push(soundManager.loadSound(comp.sound1, `/sounds/${comp.sound1}`));
-            if (comp.sound2)
-              promises.push(soundManager.loadSound(comp.sound2, `/sounds/${comp.sound2}`));
-          }
-        });
+    for (const obj of [...scene.entities, ...scene.triggerboxes]) {
+      for (const comp of obj.components ?? []) {
+        if (comp.type !== 'Switch') continue;
+        if (comp.sound1) sounds.add(comp.sound1);
+        if (comp.sound2) sounds.add(comp.sound2);
       }
-    });
+    }
 
-    await Promise.all(promises);
+    await Promise.all([...sounds].map((name) => soundManager.loadSound(name, `/sounds/${name}`)));
   }
 
   syncSceneRegistration(
