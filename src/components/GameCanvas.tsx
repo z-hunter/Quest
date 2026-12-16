@@ -1,7 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Game, SPRITE_EDITOR_HASH } from '../core/Game';
-import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from '../core/Resolution';
-import { getQuestScreenMode } from '../core/displaySettings';
+import {
+  GAME_DESIGN_HEIGHT,
+  GAME_DESIGN_WIDTH,
+  getGameDesignResolution,
+  subscribeGameDesignResolution,
+} from '../core/Resolution';
 import { useEditorStore } from '../store/editorStore';
 
 interface GameCanvasProps {
@@ -23,7 +27,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
     height: GAME_DESIGN_HEIGHT,
     scale: 1,
   });
-  const objectVersion = useEditorStore((state) => state.objectVersion);
 
   useEffect(() => {
     if (
@@ -68,9 +71,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
       const { clientWidth, clientHeight } = shellRef.current;
       if (clientWidth <= 0 || clientHeight <= 0) return;
 
-      const mode = getQuestScreenMode(gameRef.current.settings.screenProfile.virtualScreen.modeId);
-      const designWidth = mode.width ?? GAME_DESIGN_WIDTH;
-      const designHeight = mode.height ?? GAME_DESIGN_HEIGHT;
+      const { width: designWidth, height: designHeight } = getGameDesignResolution();
       const fitScale = Math.min(clientWidth / designWidth, clientHeight / designHeight);
       const requestedScale = zoomMode === 'fit' ? fitScale : Number.parseFloat(zoomMode);
       const appliedScale = zoomMode === 'fit' ? fitScale : Math.min(fitScale, requestedScale);
@@ -131,7 +132,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
     });
     const t = window.setTimeout(() => handleResize(), 75);
 
-    // Listen for window resize
+    // The logical resolution can change without resizing the container.
+    const unsubscribeResolution = subscribeGameDesignResolution(handleResize);
     window.addEventListener('resize', handleResize);
 
     // Also use ResizeObserver for container changes
@@ -147,6 +149,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
     }
 
     return () => {
+      unsubscribeResolution();
       window.removeEventListener('resize', handleResize);
       resizeObserver.disconnect();
       window.cancelAnimationFrame(raf1);
@@ -154,11 +157,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
       window.clearTimeout(t);
     };
   }, [handleResize]);
-
-  // Screen profile edits can change the design resolution without resizing the container.
-  useEffect(() => {
-    handleResize();
-  }, [handleResize, objectVersion]);
 
   useEffect(() => {
     if (gameRef.current?.settings.editor) {

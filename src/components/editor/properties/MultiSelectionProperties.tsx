@@ -282,7 +282,6 @@ export const MultiSelectionProperties: React.FC<MultiSelectionPropertiesProps> =
                       group.offsetY,
                       group.scale
                     );
-                    incrementObjectVersion();
                   }}
                 />
               </div>
@@ -301,7 +300,6 @@ export const MultiSelectionProperties: React.FC<MultiSelectionPropertiesProps> =
                       isNaN(y) ? 0 : y,
                       group.scale
                     );
-                    incrementObjectVersion();
                   }}
                 />
               </div>
@@ -328,7 +326,6 @@ export const MultiSelectionProperties: React.FC<MultiSelectionPropertiesProps> =
                       group.offsetY,
                       s
                     );
-                    incrementObjectVersion();
                   }}
                 />
               </div>
