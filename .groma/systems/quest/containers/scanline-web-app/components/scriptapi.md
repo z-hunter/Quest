@@ -9,3 +9,9 @@ groma:
     - scanner: typescript
       file: src/core/ScriptAPI.ts
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/core/ScriptAPI.ts](../../../../../../src/core/ScriptAPI.ts) | [src/systems/SoundManager.ts](../../../../../../src/systems/SoundManager.ts) | Controls scripted audio | Script audio API |

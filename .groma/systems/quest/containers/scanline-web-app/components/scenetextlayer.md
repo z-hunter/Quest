@@ -8,5 +8,7 @@ groma:
   code:
     - scanner: typescript
       file: src/scene/SceneTextLayer.ts
-description: Projects the spatial scene hierarchy into titled semantic entries for text interaction.
+description: Projects scene hierarchy and spatial access into semantic world context.
 ---
+
+Projects the scene hierarchy, visibility, access, and subscene state into a semantic view shared by player parsing, NPC perception, and actor-aware game actions. It exposes authored spatial relationships to language-facing systems without owning scene geometry or command execution.

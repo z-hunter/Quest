@@ -6,7 +6,7 @@ groma:
 description: Loads typed runtime data and bridges game code to project files and display settings.
 ---
 
-Asset and text managers load project content. The platform file adapter uses Vite development endpoints in browser mode and Tauri commands in the desktop shell. Runtime schemas validate data at key boundaries.
+TextAssetManager loads file-backed authored content separately from scene and prefab structures, resolving object and group fields used by runtime, parser, and NPC context. The platform file adapter uses Vite development endpoints in browser mode and Tauri commands in the desktop shell; runtime schemas validate data at key boundaries.
 
 ## Members
 

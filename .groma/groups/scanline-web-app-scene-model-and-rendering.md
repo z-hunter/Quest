@@ -6,7 +6,7 @@ groma:
 description: Models scenes, spatial objects, camera interaction, and their Canvas rendering.
 ---
 
-Scene data and entities carry geometry, hierarchy, and gameplay affordances. Scene management handles loading and transitions; the text layer projects scene structure for parser-facing use, while renderer and raster helpers turn scene objects into the visible game.
+Scene data carries entity hierarchy and spatial affordances. SceneTextLayer provides a semantic projection of spatial state used by parser, NPC perception, and actor-aware actions. Box3D surfaces bridge into managed Quads and 3D parallax; SceneRenderer and SceneInteraction handle drawing and picking.
 
 ## Members
 
@@ -34,3 +34,4 @@ Scene data and entities carry geometry, hierarchy, and gameplay affordances. Sce
 - [QuadTextureRaster](../systems/quest/containers/scanline-web-app/components/quadtextureraster.md "quadtextureraster")
 - [SceneRenderer](../systems/quest/containers/scanline-web-app/components/scenerenderer.md "scenerenderer")
 - [StaticImageCache](../systems/quest/containers/scanline-web-app/components/staticimagecache.md "staticimagecache")
+- [ThreeDParallaxSystem](../systems/quest/containers/scanline-web-app/components/threedparallaxsystem.md "threedparallaxsystem")

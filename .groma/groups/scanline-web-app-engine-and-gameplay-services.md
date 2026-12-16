@@ -3,10 +3,10 @@ type: Groma Group
 title: Engine and gameplay services
 groma:
   id: scanline-web-app-engine-and-gameplay-services
-description: Owns the game loop, actor movement, world queries, state, inventory, saves, and audio/visual systems.
+description: Owns runtime coordination, navigation, world queries, state, inventory, saves, scripting, and visual effects.
 ---
 
-Game coordinates runtime services and player input. Navigation combines world queries with path planning, including a worker path for background route work. State events, inventory, save snapshots, scripts, sound, shadows, and visual modifications implement shared gameplay behavior.
+Game coordinates runtime services and player input. Navigation combines world queries with path planning, including background worker execution. State events, inventory, save snapshots, scripts, shadows, and visual modifications implement shared gameplay behavior; audio playback and portal sounds are documented as a separate group.
 
 ## Members
 
@@ -31,10 +31,7 @@ Game coordinates runtime services and player input. Navigation combines world qu
 - [ScriptAPI](../systems/quest/containers/scanline-web-app/components/scriptapi.md "scriptapi")
 - [ComponentSystem](../systems/quest/containers/scanline-web-app/components/componentsystem.md "componentsystem")
 - [BackfaceSystem](../systems/quest/containers/scanline-web-app/components/backfacesystem.md "backfacesystem")
-- [PortalSound](../systems/quest/containers/scanline-web-app/components/portalsound.md "portalsound")
 - [ShadowSystem](../systems/quest/containers/scanline-web-app/components/shadowsystem.md "shadowsystem")
-- [SoundManager](../systems/quest/containers/scanline-web-app/components/soundmanager.md "soundmanager")
-- [ThreeDParallaxSystem](../systems/quest/containers/scanline-web-app/components/threedparallaxsystem.md "threedparallaxsystem")
 - [VisualModSystem](../systems/quest/containers/scanline-web-app/components/visualmodsystem.md "visualmodsystem")
 - [VisualModTypes](../systems/quest/containers/scanline-web-app/components/visualmodtypes.md "visualmodtypes")
 - [Types](../systems/quest/containers/scanline-web-app/components/types.md "types")
