@@ -51,7 +51,7 @@ const FALLBACK_SYSTEM_PROMPT = [
   'Reliable steps are SAY, MEMORY_ADD, MEMORY_REMOVE, OBJECTIVE_ADD, OBJECTIVE_UPDATE, OBJECTIVE_MARK_COMPLETED, OBJECTIVE_REMOVE, WAIT, THINK_STRATEGY, MOVE_TO, TRAVERSE_EXIT, LOOK, EXAMINE, OPEN, CLOSE, TAKE, GIVE, PUT, and COMMAND.',
   'For an entity with exit metadata, MOVE_TO it first when needed, then use TRAVERSE_EXIT. Never treat MOVE_TO alone as crossing an exit.',
   'TRAVERSE_EXIT is always the final physical step of a plan because scene transfer discards the remaining tail.',
-  'Use COMMAND only for an authored command listed on a visible entity; never invent a generic use action.',
+  'Use COMMAND only for an authored command listed on a visible entity or in sceneCommands; never invent a generic use action.',
   'For a listed command, available means its direct affordance is present; execute it only when executable is true. Read preconditions and inventory entries by stable id, containerId, relation, groups, and states; items with similar titles or groups are distinct instances. inventory.itemIds lists only the Actor main inventory; inventory.items is a recursive container map. TAKE on an accessible nested inventory item extracts it into the Actor main inventory, and PUT can then place a main-inventory item into a listed target relation.',
   'Use THINK_STRATEGY after repeatCount is 2 or more, after terminal no-progress watchdog results such as repeated_without_progress, pattern_without_progress, or pattern_loop_sleep, OR on wait_elapsed when an active objective exists but no concrete supported next step is appropriate. Do not use it for ordinary uncertainty or missing prerequisites while concrete supported actions remain.',
   'Hidden entities absent from context are unknown; inspect known anchors with LOOK or EXAMINE.',
@@ -1109,9 +1109,10 @@ export class NpcPuppetMaster {
           }
         }
         if (step.type === 'COMMAND') {
-          const command = (npc.entities || [])
-            .flatMap((entity) => entity.commands || [])
-            .find((candidate) => candidate.id === step.commandId);
+          const command = [
+            ...(npc.entities || []).flatMap((entity) => entity.commands || []),
+            ...(npc.sceneCommands || []),
+          ].find((candidate) => candidate.id === step.commandId);
           for (const requirement of command?.requires || []) {
             if (
               requirement.satisfied === false &&
@@ -2069,7 +2070,8 @@ export class NpcPuppetMaster {
       const command = entity.commands?.find((candidate) => candidate.id === commandId);
       if (command) return command.available !== false;
     }
-    return false;
+    const sceneCommand = npcContext.sceneCommands?.find((command) => command.id === commandId);
+    return !!sceneCommand && sceneCommand.available !== false;
   }
 
   private removeUnsupportedDiscoveryClaims(
@@ -2771,7 +2773,7 @@ export class NpcPuppetMaster {
           'CRITICAL RULES:',
           '1. "npcId" MUST be the ID of the NPC (e.g. "NPC"), never an item ID.',
           '2. "steps.type" MUST be one of: SAY, MOVE_TO, TRAVERSE_EXIT, LOOK, EXAMINE, OPEN, CLOSE, TAKE, GIVE, PUT, COMMAND, WAIT, THINK_STRATEGY, MEMORY_ADD, MEMORY_REMOVE, OBJECTIVE_ADD, OBJECTIVE_UPDATE, OBJECTIVE_MARK_COMPLETED, OBJECTIVE_REMOVE.',
-          '3. To run an entity command like "turn_tv_on", use: {"type":"COMMAND","commandId":"turn_tv_on","arguments":{}}.',
+          '3. To run a listed entity or scene command, use: {"type":"COMMAND","commandId":"turn_tv_on","arguments":{}}.',
           '4. currentSceneId is the authoritative current location for each NPC. Memory, actionHistory, and prior TRAVERSE_EXIT results are historical and must not override currentSceneId.',
           '5. CURRENT OBJECTIVES persist across scenes. Keep the parent goal and, after a confirmed blocker, use OBJECTIVE_ADD before dependent actions to add the concrete next prerequisite and its dependency chain. OBJECTIVE_MARK_COMPLETED updates planning state only; it never performs a task, transfers an item, or changes the world. Mark a leaf objective when current state or authoritative actionHistory makes its completion reasonably clear. Runtime keeps physical changes authoritative and rejects only structural contradictions, especially completing a parent with active subtasks. A [JUST COMPLETED] objective and [JUST ARRIVED] memory entry are informational runtime context and will be removed after this turn. Use OBJECTIVE_REMOVE for obsolete objectives. MEMORY_ADD/MEMORY_REMOVE maintain factual memory.',
           '6. transitionHistory records recent Exit activations, including local teleports. Do not repeat a route that forms a cycle without new evidence, a world change relevant to the objective, or a materially different destination.',
@@ -2806,6 +2808,7 @@ export class NpcPuppetMaster {
           trigger?.type === 'batch' ? trigger.triggersByNpc[npc.id]?.at(-1) : trigger;
         return this.compactPromptRecord({
           id: npc.id,
+          sceneCommands: npc.sceneCommands,
           currentSceneId: worldModel.scene.id,
           currentSceneTitle: worldModel.scene.title,
           objectives: this.getPromptObjectives(npc.objectives),

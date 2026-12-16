@@ -219,6 +219,7 @@ export class NpcWorldModelBuilder {
 
     return compactRecord<NpcActorContext>({
       id: npc.name,
+      sceneCommands: this.game.actorCommands.getAffordancesForScene(scene, npc),
       title,
       lore: this.game.textAssets.getResolvedObjectField(npc, 'lore') || undefined,
       objectives,

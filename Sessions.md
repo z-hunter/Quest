@@ -5194,3 +5194,50 @@ At the start of this wrap-up, the current `main` checkout was clean. The session
 
 - Extend the benchmark to representative larger/static and moving-camera scenes, separate cold-build from warm-hit cost, and report repeated distributions rather than short blocks.
 - Investigate safe caching for ordinary external sprite URLs, then verify exact output and invalidation behavior before broadening that path.
+## Session Entry - 2026-12-14 16:34 Europe/Bucharest
+
+### Goal
+
+Wrap up the recent Script Events and cor3 investigation work, recording the diagnosis and validation for the next session.
+
+### Implemented and findings
+
+- Restored the disabled-object Script Event contract: disabled objects skip `On Scene Enter` and `OnActorMove`; object-owned running script timers are disposed when `ScriptRegistry.update` observes that the owner was disabled. The `window_near_parallax_fade` script no longer disables its own object, since that would prevent later movement events from making it visible again.
+- Diagnosed `cor3.city_view2`: its Script Event parameter was `0,99`. The parameter parser treats commas as argument separators, so the one-parameter fade script received two numbers and ScriptRegistry rejected the invocation. Changed the scene value to `0.99`.
+- Confirmed that the Static editor/runtime category is not the cause. The scene serializes the object as `Entity`; the loader creates an `Entity` instance, which `window_near_parallax_fade` supports alongside `QuadObject`.
+- Added regression coverage for disabled event/timer behavior and for a Static `Entity` fading with a single decimal threshold.
+
+### Validation
+
+- `npm run typecheck` passed.
+- Focused script/event tests passed: most recent cor3-related run was 5 tests across `window-near-parallax-fade` and `actor-move-events`; the disabled-object change also passed the 16-test lifecycle/event run.
+- `git diff --check` passed. No manual browser/editor verification was performed for cor3.
+
+### Commits and remaining work
+
+- No commits were created during these changes.
+- Earlier unrelated user worktree changes in scene/assets and `Box3DObject.ts`/`QuadObject.ts` were left untouched. Review current `git status` before staging or committing.
+- No parser, gameplay mechanics, or GDD contracts changed. NotebookLM synchronization remains part of this wrap-up.
+
+## Session Entry - 2026-12-14 16:41 Europe/Bucharest
+
+### Goals and implementation
+
+- Stabilized Actor navigation in cor2 with parallax P as depth. Removed double route rebasing and anchored floor-click waypoints to Quad UV. Planning and execution now evaluate the collider at candidate depth. Portal-click approach and retries use the same path and activate the portal after arrival and a reachability check.
+- Quad Entry placement uses authored marker geometry, tests clearance on the receiving 3D floor, and binds Actor before camera follow. The test_room door returns Miles via E1 to Quad_138 at floor P around 0.68.
+- Static and Entity scene records now preserve surfaceAnchor (parent Quad and UV). Load restores P, position and depth scale before activation. Legacy near-edge recovery prefers stored P within a bounded tolerance. The approximate recovered position becomes exact across reloads after the scene is saved.
+- Actor keeps a depth controller at adjacent Quad seams and refreshes scale in the handoff frame. Depth-only Quads can supply depth over a shared WalkBox, which continues to govern walkability.
+- Updated NavSys.md and GDD.md. Changes were in scene loading, movement, collision and rendering scale. NPC worker still uses XY. Parser, inventory and subscene mechanics had no dedicated contract changes in this work.
+
+### Validation and commits
+
+- Vite/Playwright verified floor and portal routes from both branches of cor2, return via E1, and plant at scale about 0.04541 before frame updates. Plant save/reload preserved UV, P and scale at three camera settings.
+- Browser seam trace covered 465 frames through Quad_756, Quad_138 and Quad, with zero unowned frames and zero base-scale frames. Synthetic tests cover an oblique depth-only seam over a shared WalkBox.
+- Typecheck and focused suites passed, including 80 transition/navigation tests, 26 spawn/persistence tests and 63 targeted seam tests in their respective runs. The last recorded full run of the prop work had 1,101 passes and the known editor Script Events assertion failure OI000154.
+- Observed in Git history: 8a99d3d for pseudo-3D navigation, ac07e0b for surface-anchor persistence, and e05a7b8 for depth scale at Quad junctions. This wrap-up created no commit.
+
+### Remaining work and caveats
+
+- OI000153 tracks camera-independent seam topology and a shared contract with the NPC worker. Projected overlap can still affect route planning.
+- Legacy prop files cannot prove the original UV before their first save with an explicit anchor.
+- Preserved the existing Sessions.md entry and appended this retrospective below it.

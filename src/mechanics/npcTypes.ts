@@ -155,6 +155,7 @@ export type NpcPuppetMasterResponse = {
 
 export type NpcActorContext = {
   id: string;
+  sceneCommands?: import('./ActorCommandExecutor').ActorCommandAffordance[];
   title?: string;
   lore?: string;
   objectives?: NpcObjective[];
