@@ -68,6 +68,7 @@ Scripts can subscribe to scene entry with `ScriptRegistry.onSceneEnter('my_scrip
 | `api.getActor(name)`   | Returns an `Actor` instance by name, or `null`.         |
 | `api.getEntity(name)`  | Returns a generic `Entity` instance by name, or `null`. |
 | `api.saveCheckpoint()` | Saves the current scene state to the Undo History.      |
+| `api.setWorldChanged(reason?)` | Marks a meaningful world change for NPCs in the scene bound to this script. Pending plans replan after their current action, movement, or wait barrier, regardless of `interruptOn`; it does not immediately cancel movement. Global scripts remain bound to their original scene. The optional `reason` is currently not included in NPC context. |
 | `api.setVisual(target, partial)` | Sets base visual properties in engine units; target is an Entity/Actor or Quad. |
 | `api.setVisualMod(target, partial)` | Patches `enabled`, `blockExternal`, or `modifiers` on the target's single VisualMod component. |
 

@@ -116,6 +116,7 @@ export type NpcPlanInterruptCondition =
     }
   | {
       type: 'WORLD_CHANGED';
+      implicit?: boolean;
     }
   | {
       type: 'STATE_CHANGED';
@@ -362,6 +363,7 @@ export type NpcPlanExecutionOutcome = {
   relation?: 'in' | 'on' | 'under' | 'behind' | null;
   actionType?: NpcPlanStep['type'];
   worldChanged?: boolean;
+  expectedWorldChange?: boolean;
   discoveredEntityIds?: string[];
   repeatKey?: string;
   repeatCount?: number;

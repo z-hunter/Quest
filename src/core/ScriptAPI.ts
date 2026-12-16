@@ -56,6 +56,10 @@ export class ScriptAPI {
     this.game.log(message);
   }
 
+  setWorldChanged(reason?: string): void {
+    if (this.scene) this.game.notifyWorldChanged?.(this.scene, reason);
+  }
+
   text(key: string, params?: Record<string, string | number>): string {
     return this.game.text(key, params);
   }

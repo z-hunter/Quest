@@ -871,6 +871,7 @@ export class ActorPlanExecutor {
       message: outcome.message || outcome.displayMessages?.join('\n'),
       actionType: 'COMMAND',
       worldChanged: outcome.status === 'ok',
+      expectedWorldChange: outcome.expectedWorldChange,
       repeatKey: `COMMAND:${commandId}`,
     });
   }

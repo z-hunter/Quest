@@ -674,6 +674,12 @@ export class Game implements IGame {
     if (!scene) return;
     const observers = this.actorWorld.getActionObservers(actor, subject);
     if (!observers.length) return;
+    if (['open', 'close', 'take', 'give', 'put', 'use', 'command'].includes(action)) {
+      this.npcPuppetMaster?.notifyWorldChanged(
+        scene,
+        observers.map((observer) => observer.name)
+      );
+    }
     const displayName = this.getActorDialogueName(actor);
     const text = this.formatObservedActorAction(displayName, action, subject, payload);
     scene.sceneLog.appendAction({
@@ -690,6 +696,10 @@ export class Game implements IGame {
     if (scene.player && observers.includes(scene.player)) {
       this.console?.log(text, 'info', { showInClosed: true });
     }
+  }
+
+  notifyWorldChanged(scene: import('../scene/Scene').Scene, _reason?: string): void {
+    this.npcPuppetMaster?.notifyWorldChanged(scene);
   }
 
   /**

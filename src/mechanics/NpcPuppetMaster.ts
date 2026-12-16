@@ -220,6 +220,7 @@ type PendingPlanContinuation = {
   inventoryItemIds?: string[];
   observableItemIds?: string[];
   tailApproachAttempts?: number;
+  worldChangeRevision?: number;
 };
 
 const PM_BATCH_DEBOUNCE_MS = (globalThis as any).process?.env?.NODE_ENV === 'test' ? 150 : 400;
@@ -266,6 +267,15 @@ export class NpcPuppetMaster {
   private actionHistories = new Map<string, NpcActionHistoryRecord[]>();
   private transitionHistories = new Map<string, NpcTransitionHistoryRecord[]>();
   private pendingPlanContinuations = new Map<string, PendingPlanContinuation>();
+  private worldChangeRevisions = new Map<string, number>();
+
+  notifyWorldChanged(scene: Scene, npcIds?: string[]): void {
+    for (const npc of this.worldModelBuilder.getNpcActors(scene)) {
+      if (npcIds && !npcIds.includes(npc.name)) continue;
+      const key = this.getNpcStateKey(scene, npc.name);
+      this.worldChangeRevisions.set(key, (this.worldChangeRevisions.get(key) || 0) + 1);
+    }
+  }
   private pendingContinuationTimeouts = new Map<string, any>();
   // A recipient must not autonomously act on an offered item while its giver
   // is still walking or waiting for the authoritative GIVE result.
@@ -935,6 +945,9 @@ export class NpcPuppetMaster {
     }
     const observableItemIds = scene ? this.getNpcObservableItemIds(scene, plan.npcId) : [];
     if (scene) this.registerPendingIncomingGives(scene, plan);
+    const worldChangeRevision = scene
+      ? this.worldChangeRevisions.get(this.getNpcStateKey(scene, plan.npcId)) || 0
+      : 0;
     const outcomes = this.executor.executePlan(plan, confirmedObjectiveIds);
     if (scene) {
       const failedOutcome = outcomes.find((outcome) => outcome.status === 'failed');
@@ -961,7 +974,9 @@ export class NpcPuppetMaster {
         plan,
         outcomes,
         [],
-        observableItemIds
+        observableItemIds,
+        0,
+        worldChangeRevision
       );
       if (!outcomes.some((outcome) => outcome.status === 'scheduled')) {
         this.releasePendingIncomingGives(scene, plan.npcId, 'give_finished_without_barrier');
@@ -1420,7 +1435,10 @@ export class NpcPuppetMaster {
     outcomes: NpcPlanExecutionOutcome[],
     previousCompletedSteps: NpcPlanExecutionOutcome[] = [],
     observableItemIds: string[] = this.getNpcObservableItemIds(scene, plan.npcId),
-    tailApproachAttempts: number = 0
+    tailApproachAttempts: number = 0,
+    worldChangeRevision: number = this.worldChangeRevisions.get(
+      this.getNpcStateKey(scene, plan.npcId)
+    ) || 0
   ): void {
     const scheduledIndex = outcomes.findIndex((outcome) => outcome.status === 'scheduled');
     if (scheduledIndex < 0) return;
@@ -1458,6 +1476,7 @@ export class NpcPuppetMaster {
       inventoryItemIds: this.getNpcInventoryItemIds(scene, plan.npcId),
       observableItemIds,
       tailApproachAttempts,
+      worldChangeRevision,
     });
     this.schedulePendingContinuationRecovery(scene, plan.npcId, stateKey, barrierStep);
     this.transitionContinuation(stateKey, 'awaiting_barrier', 'scheduled_step');
@@ -1767,6 +1786,8 @@ export class NpcPuppetMaster {
       interruptOn: pending.interruptOn,
     };
     const observableItemIds = this.getNpcObservableItemIds(scene, pending.npcId);
+    const worldChangeRevision =
+      this.worldChangeRevisions.get(this.getNpcStateKey(scene, npcId)) || 0;
     const outcomes = this.executor.executePlan(continuationPlan);
     this.storePendingContinuationAfterScheduledOutcome(
       scene,
@@ -1774,7 +1795,8 @@ export class NpcPuppetMaster {
       outcomes,
       completedSteps,
       observableItemIds,
-      preparedTail.tailApproachAttempts
+      preparedTail.tailApproachAttempts,
+      worldChangeRevision
     );
     const hasScheduled = outcomes.some((outcome) => outcome.status === 'scheduled');
     if (hasScheduled) return true;
@@ -1879,7 +1901,11 @@ export class NpcPuppetMaster {
     if (Array.isArray(plan.interruptOn)) return plan.interruptOn;
     const consequentialSteps = plan.steps.filter((step) => this.isPhysicalPlanStep(step));
     if (consequentialSteps.length <= 1) return [];
-    return [{ type: 'ACTION_FAILED' }, { type: 'ITEM_FOUND' }, { type: 'WORLD_CHANGED' }];
+    return [
+      { type: 'ACTION_FAILED' },
+      { type: 'ITEM_FOUND' },
+      { type: 'WORLD_CHANGED', implicit: true },
+    ];
   }
 
   private shouldTrackPlanCompletion(
@@ -1901,30 +1927,40 @@ export class NpcPuppetMaster {
     trigger: NpcIndividualTrigger,
     result: NpcPlanExecutionOutcome | ActorMoveResult
   ): NpcPlanInterruptCondition | null {
-    // A MOVE_TO is a hard runtime barrier for everything after it. Continuing
-    // with a tail such as TRAVERSE_EXIT after route_blocked can only turn one
-    // actionable navigation failure into a misleading exit_not_reachable.
-    // This must hold even when a model omitted ACTION_FAILED from interruptOn.
-    if (pending.barrierStep.type === 'MOVE_TO' && this.isFailedPlanBarrier(trigger, result)) {
+    // A failed action invalidates its dependent tail even when ACTION_FAILED was omitted.
+    if (this.isFailedPlanBarrier(trigger, result)) {
       return { type: 'ACTION_FAILED' };
     }
+    const knownTake =
+      'actionType' in result &&
+      result.actionType === 'TAKE' &&
+      result.status === 'ok' &&
+      !!result.targetId &&
+      (pending.observableItemIds || pending.inventoryItemIds || []).includes(result.targetId);
     for (const condition of pending.interruptOn) {
-      if (condition.type === 'ACTION_FAILED' && this.isFailedPlanBarrier(trigger, result)) {
-        return condition;
-      }
+      if (condition.type !== 'ITEM_FOUND') continue;
+      const itemId = this.getFoundItemId(scene, pending, condition.itemId, result);
+      if (itemId) return { ...condition, itemId };
+    }
+    if (
+      (this.worldChangeRevisions.get(this.getNpcStateKey(scene, pending.npcId)) || 0) !==
+      (pending.worldChangeRevision || 0)
+    ) {
+      return { type: 'WORLD_CHANGED' };
+    }
+    for (const condition of pending.interruptOn) {
       if (
         condition.type === 'WORLD_CHANGED' &&
         'worldChanged' in result &&
-        result.worldChanged === true
+        result.worldChanged === true &&
+        (!condition.implicit ||
+          (!knownTake &&
+            (!('expectedWorldChange' in result) || result.expectedWorldChange !== true)))
       ) {
         return condition;
       }
       if (condition.type === 'STATE_CHANGED' && this.didStateChange(condition, result)) {
         return condition;
-      }
-      if (condition.type === 'ITEM_FOUND') {
-        const itemId = this.getFoundItemId(scene, pending, condition.itemId, result);
-        if (itemId) return { ...condition, itemId };
       }
     }
     return null;
@@ -1964,6 +2000,7 @@ export class NpcPuppetMaster {
     itemId: string | undefined,
     result: NpcPlanExecutionOutcome | ActorMoveResult
   ): string | null {
+    const previousItemIds = new Set(pending.observableItemIds || pending.inventoryItemIds || []);
     if ('discoveredEntityIds' in result && Array.isArray(result.discoveredEntityIds)) {
       const discovered = itemId
         ? result.discoveredEntityIds.find((candidate) => candidate === itemId)
@@ -1976,12 +2013,18 @@ export class NpcPuppetMaster {
       result.actionType === 'TAKE' &&
       result.status === 'ok' &&
       result.targetId &&
+      !previousItemIds.has(result.targetId) &&
       (!itemId || result.targetId === itemId)
     ) {
       return result.targetId;
     }
 
-    const previousItemIds = new Set(pending.observableItemIds || pending.inventoryItemIds || []);
+    if (
+      (this.worldChangeRevisions.get(this.getNpcStateKey(scene, pending.npcId)) || 0) !==
+      (pending.worldChangeRevision || 0)
+    ) {
+      return null;
+    }
     const newlyObservableItemIds = this.getNpcObservableItemIds(scene, pending.npcId).filter(
       (candidate) => !previousItemIds.has(candidate)
     );

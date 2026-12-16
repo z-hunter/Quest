@@ -20,6 +20,7 @@ type ActorCommandPlanState = Record<string, Entity | string | undefined>;
 
 export type ActorCommandOutcome = GameActionOutcome & {
   displayMessages?: string[];
+  expectedWorldChange?: boolean;
 };
 
 export type ActorUseOutcome = ActorCommandOutcome;
@@ -141,6 +142,9 @@ export class ActorCommandExecutor {
     return {
       status: 'ok',
       code: 'actor_command_executed',
+      expectedWorldChange: command.plan.every((step) =>
+        ['requireSceneState', 'setSceneState', 'showText'].includes(step.type)
+      ),
       data: { commandId: command.id },
       ...(effects.length ? { effects } : {}),
       displayMessages,

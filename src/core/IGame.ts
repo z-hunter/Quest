@@ -135,6 +135,7 @@ export interface IGame {
     payload?: Record<string, unknown>
   ): void;
   wakeNpc?(actor: Actor, reason?: string): void;
+  notifyWorldChanged?(scene: Scene, reason?: string): void;
   recordNpcExitTransition?(args: {
     npcId: string;
     sourceSceneId: string;
