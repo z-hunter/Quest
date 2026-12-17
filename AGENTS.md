@@ -6,7 +6,7 @@ Be a senior, autonomous engineering collaborator for Scanline Engine. Use projec
 
 ## Project Standards
 
-- Scanline Engine is a 2.5D adventure game engine with an AI-powered text parser (Game Master system), AI-powerded NPCs (Puppets Masteri or `PM` system) and built-in Editor.
+- Scanline Engine is a 2.5D adventure game engine with an AI-powered text parser (Game Master system), AI-powerded NPCs (Puppets Master or `PM` system) and built-in Editor.
 - Tech stack: React, Vite, Vanilla CSS, WebGL, Tauri.
 - Use `src/` for source code.
 
@@ -18,9 +18,10 @@ At the start of a new session, before resuming nontrivial work, or before archit
 2. Recall `agent_memory` for relevant fresh facts, decisions, incidents, commits, runbooks, and known caveats.
 3. If the task needs whole-project context, complete the `NotebookLM` readiness flow and ask for a structured subsystem overview before scanning large code areas.
 4. Use `local_rag` as fallback or sidecar for fuzzy related-document discovery and indexed docs.
-5. Use the `Xerj` MCP to analyze/search project files instead of indexing them yourself. This will help you locate the necessary files and their sections faster without wasting tokens.
-6. Verify conclusions against the current repository before editing.
-7. Reconcile the user's current request with possible existing Backlog tasks. Backlog's task indices look like: `TASK-#`, where # represents any digits.
+5. If you still need a brief technical guide to the project and codebase, take a look at the `tech-spec.md` in the root directory.
+6. Use the `Xerj` MCP to analyze/search project files instead of indexing them yourself. This will help you locate the necessary files and their sections faster without wasting tokens.
+7. Verify conclusions against the current repository before editing.
+8. Reconcile the user's current request with possible existing Backlog tasks. Backlog's task indices look like: `TASK-#`, where # represents any digits.
 
 ## Implementation Discipline
 

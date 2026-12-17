@@ -1,6 +1,6 @@
 ﻿# Scanline Engine вЂ” Technical Specification
 
-> **Last audited**: 2026-08-29. Reflects current `src/` directory structure and implemented subsystems.
+> **Last audited**: 2026-12-17 (targeted review of the source map and platform/3D entries).
 
 ---
 
@@ -11,7 +11,7 @@ The Scanline Engine is a 2.5D retro-style adventure game engine built on a moder
 ### 1.1 Core Stack
 
 | Layer | Technology |
-|-------|-----------|
+| ------- | ----------- |
 | Framework | **React 19 + Vite 7** |
 | Language | **TypeScript ~5.9** |
 | Rendering | HTML5 Canvas (game) + React DOM (editor UI) |
@@ -41,7 +41,7 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 ### `src/core/` вЂ” Engine Core
 
 | File | Role |
-|------|------|
+| ------ | ------ |
 | `Game.ts` | Central game loop, systems wiring, global state holder |
 | `IGame.ts` | Interface contract consumed by all services (enables testability) |
 | `Console.ts` | In-game text console UI and message queue |
@@ -54,7 +54,7 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 ### `src/mechanics/` вЂ” Parser, LLM, NPC
 
 | File / Dir | Role |
-|------------|------|
+| ------------ | ------ |
 | `Parser.ts` | Stage-1 deterministic text parser; rule-based verb + NLP cascade |
 | `NlpCascade.ts` | NLP.js integration (noun phrase extraction, synonym matching) |
 | `LlmCascade.ts` | Stage-2 LLM Game Master cascade (parser fallback, post-API recovery) |
@@ -73,7 +73,7 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 ### `src/systems/` вЂ” Gameplay Services
 
 | File | Role |
-|------|------|
+| ------ | ------ |
 | `GameSemanticAPI.ts` | Actor-aware semantic verbs: `look`, `examine`, `take`, `put`, `open`, `close`, `use` |
 | `InventoryManager.ts` | Player + NPC inventory, container logic, spatial rules |
 | `ActorNavigationService.ts` | A* approach planning, reachability checks, teleport plans |
@@ -82,13 +82,13 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 | `StateEventSystem.ts` | Type-safe state mutation + script dispatch on state change |
 | `SoundManager.ts` | Spatial audio pipeline (Web Audio API, reverb, proximity EQ) |
 | `ShadowSystem.ts` | Actor shadow depth-scaling and shape caching |
-| `ThreeDParallaxSystem.ts` | 2.5D в†’ 3D coordinate mapping for audio spatialization |
+| `ThreeDParallaxSystem.ts` | Maps managed Box3D Quad surface points to physical positions and depth for attached entities |
 | `BackfaceSystem.ts` | Sprite backface flipping for directional actors |
 
 ### `src/scene/` вЂ” Scene & Spatial Hierarchy
 
 | File | Role |
-|------|------|
+| ------ | ------ |
 | `Scene.ts` | Main scene data structure; `isWalkable` вЂ” the single collision oracle |
 | `SceneManager.ts` | Scene transitions, cross-scene continuations, active scene lifecycle |
 | `SceneInteraction.ts` | Interaction distance checks and entity picking |
@@ -101,7 +101,7 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 ### `src/entities/` вЂ” Visual Objects
 
 | File | Role |
-|------|------|
+| ------ | ------ |
 | `Entity.ts` | Base class: Transform, Visuals, Parallax, serialization |
 | `Actor.ts` | `Entity` + pathfinding (`moveTo`), animation sets, directional sprites |
 | `QuadObject.ts` | Perspective polygon objects (walls, floors) with per-vertex parallax |
@@ -115,7 +115,7 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 
 | File | Role |
 |------|------|
-| `fileApi.ts` | Unified file I/O: routes to Vite dev middleware or Tauri Rust commands; `FileEventEmitter` + `useFileWatcher` hook for live reload |
+| `fileApi.ts` | Routes file operations to Vite development middleware, Node.js filesystem in tests, or Tauri Rust commands; emits file changes for live reload |
 
 ### `src/editor/`, `src/components/`, `vetool.tsx` вЂ” Editor UI
 
@@ -126,7 +126,7 @@ React-based visual editor: scene tree (HierarchyPanel), properties inspector (Pr
 The detailed subsystem contract is [`3dSys.md`](3dSys.md). Start with these integration points:
 
 | File | 3D responsibility |
-|------|-------------------|
+| ------ | ------------------- |
 | `src/entities/Box3DObject.ts` | Eight-vertex frustum, `Z → Y → X` transform, shared Scene projection, face synchronization, cached BSP fragments, raycast and attached-surface anchors |
 | `src/entities/QuadObject.ts` | Managed-face metadata, per-frame reuse of full-face projective texture meshes across BSP fragments, and the `box3dCameraProjected` path that prevents a second Quad parallax pass |
 | `src/scene/Scene.ts` | Serializable `box3dPerspective` and `box3dOcclusionMode`; face sync before components and after Camera update |
@@ -140,13 +140,6 @@ The detailed subsystem contract is [`3dSys.md`](3dSys.md). Start with these inte
 | `src/components/editor/properties/Box3DProperties.tsx` | Parent Transform 3D / Frustum and per-Box occlusion controls |
 | `src/components/editor/properties/SceneProperties.tsx` | Shared Scene `3D Perspective` and `3D Occlusion` controls |
 | `tests/entities/box3d-object.test.ts` | Main geometry, projection, BSP, raycast and degenerate-shape regression suite |
-
-### `src/platform/` вЂ” Platform Abstraction
-
-`fileApi.ts` transparently routes to:
-- **Vite dev mode**: Express middleware (`/api/*` endpoints in `vite.config.ts`)
-- **Node.js tests**: native `fs` module (bypass fetch)
-- **Tauri production**: native Rust IPC commands
 
 ---
 
@@ -286,7 +279,7 @@ A Quad with the `Depth scaling controller` component supersedes the scene fallba
 `ComponentSystem` manages typed components attached to scene objects:
 
 | Component | Purpose |
-|-----------|---------|
+| ----------- | --------- |
 | `State` | Named state slot (string, number, boolean) with typed initial/current value |
 | `Switch` | Toggleable state machine; supports key requirements and locking |
 | `Subscene` | Modal close-up view with its own entity hierarchy |
@@ -298,6 +291,7 @@ A Quad with the `Depth scaling controller` component supersedes the scene fallba
 ### 3.7 State Event System
 
 `StateEventSystem.setState(game, entity, stateId, value, source)` provides:
+
 - **Type-safe mutation** вЂ” validates value type against `State` component's `valueType`.
 - **Script dispatch** вЂ” automatically fires authored scripts attached to state transitions.
 - **Source tracking** вЂ” `source: 'parser' | 'script-api' | 'llm' | 'custom-command'` for diagnostics.
@@ -454,7 +448,7 @@ npm run typecheck     # TypeScript type check (no emit)
 ### Test Coverage Areas
 
 | Area | Test files (examples) |
-|------|-----------------------|
+| ------ | ----------------------- |
 | Parser + LLM cascade | `llm-cascade`, `llm-parser`, `world-model-context`, `preprocessor` |
 | NPC Puppet Master | `puppet-master`, `observed-actor-actions`, `slm-adapters` |
 | Semantic API | `semantic-api`, `scene-interaction`, `subscene-*` |
@@ -526,29 +520,10 @@ npm run tauri:build
 - Adjustable delays, thresholds, window sizes, budgets, model identifiers and paths are defined by **named constants/configuration in source code**. Documentation explains their purpose and points to the defining symbol/file, without duplicating volatile numeric defaults.
 - Distinguish **implemented behavior**, **known implementation limitations**, and **proposals**. When implementation changes, update its owning document; keep links from overviews stable.
 
-## 11. Backlog and Open Investigations
-
-### CRT HV Breathing: Remove the Synchronous Luma Readback
-
-**Status:** Root cause confirmed; implementation pending. Quest pins `scanline-virtual-screen` 2.1.9 at commit `8f7fc6558389385ba78f866911d4a9d2775f53f9`.
-
-- Quest calls `virtualScreen.render(bufferCanvas, ..., [], true)` every game frame ([`Game.ts`](src/core/Game.ts#L393)). In the pinned SVS `CRTFilter`, each new source frame schedules a 1×1 luma-FBO readback; `updateRasterScale()` consumes it on the next render through synchronous `gl.readPixels()`. That call can wait for prior GPU work and stalls the main thread. The resulting `rasterScale` drives both the CRT shader and pointer mapping ([`Input.ts`](src/core/Input.ts#L88)).
-- Debug API measurements on `box3d.json` in automated Chromium: breathing off **60 FPS**, pinned implementation on **about 53.5 FPS**. These measurements establish the regression direction; they do not reproduce the user’s exact Chrome profile or their reported 35 FPS.
-- A 16×16 Canvas 2D estimate using `getImageData()` was also synchronous in this path: approximately **16 ms per call**, with **56–57 FPS**. That experiment was reverted; Canvas readback is not a suitable per-frame replacement.
-- A separate WebGL2 PBO/fence proof of concept completed **240/240** reads with one-frame latency; submission was about **0.3 ms p95**, **3.4 ms max**. This tested the API in an isolated context, not an integrated CRT implementation. WebGL2 supports pixel-pack buffers and fences; readback must be polled and consumed after the fence signals ([MDN WebGL best practices](https://developer.mozilla.org/en-US/docs/Web/API/WebGL_API/WebGL_best_practices)).
-- The current pinned CRT requests WebGL1. The source maps measured luma directly to `rasterScale`; no temporal smoothing is applied there, so do not assume an 80 ms smoothing window masks added latency. Keep the last completed scale shared by rendering and hit-testing while a readback is pending.
-
-| Candidate | Rough effort | Main cost / possible loss |
-|---|---:|---|
-| Separate WebGL2 luma context | 1–3 engineer-days | Keeps the existing WebGL1 CRT shaders, but uploads the 420×300 RGBA source a second time (about 30 MB/s at 60 FPS) and creates another GPU context. Needs a defined fallback when WebGL2 is unavailable. |
-| Migrate the full CRTFilter to WebGL2 | 4–8 engineer-days | Avoids the duplicate upload and keeps luma in the render context, but ports all shader variants and checks FBO precision/half-float behavior. WebGL1-only devices would use the existing Canvas 2D passthrough unless a second shader implementation is maintained. |
-
-Effort estimates are preliminary (±50%) and include implementation plus focused validation, not broad device-matrix testing. **Next step:** prototype the separate luma context and measure integrated FPS in Chrome. Proceed with full CRTFilter migration only if the duplicate upload/context cost defeats the gain or broader WebGL2 work is independently justified.
-
 ## 12. Documentation Index
 
 | Document | Subject |
-|----------|---------|
+| ---------- | --------- |
 | [`README.md`](README.md) | Quick start, installation, hosting |
 | [`GDD.md`](GDD.md) | Game Design Document вЂ” source of truth for gameplay |
 | [`tech-spec.md`](tech-spec.md) | **This file** вЂ” technical architecture reference |
@@ -566,3 +541,51 @@ Effort estimates are preliminary (±50%) and include implementation plus focused
 | [`Sessions.md`](Sessions.md) | Development session log |
 | [`Tauri.md`](Tauri.md) | Tauri build notes |
 
+## Отладочный profiler памяти сцен
+
+В движок встроен debug-profiler для оценки веса сцен и кэшей. Он доступен из DevTools Console через глобальный объект:
+
+```js
+window.__QUEST_DEBUG__;
+```
+
+Доступные методы:
+
+```js
+await __QUEST_DEBUG__.profileCurrentSceneMemory();
+await __QUEST_DEBUG__.profileScenes(['test_room', 'home\\room']);
+```
+
+`profileCurrentSceneMemory()` снимает снимок по текущей сцене, а `profileScenes([...])` последовательно загружает перечисленные сцены и печатает `console.table(...)` с их метриками.
+
+Основные поля profiler-отчёта:
+
+- `weightUnits` — итоговый вес сцены в условных единицах cache policy.
+- `graphWeightUnits` — вклад структуры сцены (объекты, компоненты, полигоны).
+- `textureWeightUnits` — вклад текстур, доминирующий в общей оценке.
+- `estimatedTextureMb` / `textureMb` — грубая оценка объёма уникальных изображений сцены.
+- `jsHeapMb` — текущий объём JS heap после загрузки сцены.
+- `jsHeapDeltaMb` / `deltaMb` — прирост JS heap между шагами batch-профилирования.
+- `bytesPerUnit` / `kbPerUnit` — приблизительная стоимость одной unit-единицы в JS heap.
+- `imageCacheMb` — текущий общий вес image cache.
+
+Пример использования:
+
+```js
+const current = await __QUEST_DEBUG__.profileCurrentSceneMemory();
+console.log(current.weightUnits, current.estimatedTextureMb);
+```
+
+```js
+const batch = await __QUEST_DEBUG__.profileScenes(['test_room', 'home\\room']);
+console.table(
+  batch.map((row) => ({
+    scene: row.sceneId,
+    units: row.weightUnits,
+    texMb: row.estimatedTextureMb,
+    heapDeltaMb: row.jsHeapDeltaMb,
+  }))
+);
+```
+
+Profiler предназначен для инженерной оценки и калибровки cache policy. Его числа не являются точным измерением всей RAM приложения: `jsHeap` отражает память JavaScript, а `estimatedTextureMb` является вычисляемой оценкой по размерам изображений.

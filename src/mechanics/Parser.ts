@@ -478,7 +478,7 @@ export class Parser {
             scope: 'target' as const,
           },
         ];
-    const labels = options.map((option) => option.label);
+    const labels = options.map((option) => option.entityId || option.label);
     const scope = options[0]?.scope || 'target';
     const patchSingle = (label: string): ParserToolAction => {
       if (action.type === 'lookTarget') return { ...action, target: label };
@@ -2605,6 +2605,11 @@ export class Parser {
       .trim()
       .toUpperCase();
     if (!normalizedTarget) return { status: 'not_found' };
+
+    const idMatch = candidates.find(
+      (sceneObject) => sceneObject.name.toUpperCase() === normalizedTarget
+    );
+    if (idMatch) return { status: 'found', entity: idMatch };
 
     const exactMatches = candidates.filter((sceneObject: SceneObject) =>
       this.getObjectLookupTokens(sceneObject).includes(normalizedTarget)

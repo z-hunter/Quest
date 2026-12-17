@@ -1060,7 +1060,7 @@
           "items": []
         }
       ],
-      "layer": 0,
+      "layer": 1,
       "visible": true,
       "hidden": false,
       "parallax": 1,
@@ -1520,7 +1520,7 @@
           "items": []
         }
       ],
-      "layer": 0,
+      "layer": 1,
       "visible": true,
       "hidden": false,
       "parallax": 1.079181140210003,
@@ -2310,7 +2310,7 @@
       "interactions": {},
       "interactionParams": {},
       "components": [],
-      "layer": 0,
+      "layer": 1,
       "visible": true,
       "hidden": false,
       "parallax": 1.1,
@@ -2756,7 +2756,7 @@
           "items": []
         }
       ],
-      "layer": 0,
+      "layer": 1,
       "visible": true,
       "hidden": false,
       "parallax": 1,
@@ -2827,13 +2827,13 @@
           "entryOffsetX": -129,
           "entryOffsetY": 269,
           "entryParallax": 1,
-          "entryLayer": 0,
+          "entryLayer": 1,
           "entryDirection": "left",
           "exitSound": "",
           "entrySound": ""
         }
       ],
-      "layer": 0,
+      "layer": 1,
       "visible": true,
       "hidden": false,
       "parallax": 1,
@@ -3127,7 +3127,7 @@
       "interactions": {},
       "interactionParams": {},
       "components": [],
-      "layer": 0,
+      "layer": 2,
       "visible": true,
       "hidden": false,
       "parallax": 1,
@@ -3168,7 +3168,7 @@
       "interactions": {},
       "interactionParams": {},
       "components": [],
-      "layer": 0,
+      "layer": 2,
       "visible": true,
       "hidden": false,
       "parallax": 1,
@@ -3300,8 +3300,8 @@
       "visible": true,
       "hidden": "lookable",
       "spatial": {
-        "parentNodeId": "Desk",
-        "relation": "under"
+        "parentNodeId": "clothing",
+        "relation": "in"
       },
       "parallax": 1,
       "x": 390,
@@ -3745,19 +3745,19 @@
           "triggerId": "#F2"
         }
       ],
-      "layer": 0,
+      "layer": 1,
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1281.695550365546,
-      "y": 232.9437021278854,
-      "width": 119.01175387326953,
-      "height": 285.46738260142354,
+      "x": 898.5878481532657,
+      "y": 282.2613082804915,
+      "width": 124.32,
+      "height": 298.2,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
-      "scale": 0.804133472116686,
+      "scale": 0.84,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -3770,12 +3770,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": true,
+      "flipX": false,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "right",
+      "direction": "left",
       "animSets": {
         "idle": {
           "id": "idle",
