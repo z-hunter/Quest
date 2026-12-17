@@ -847,63 +847,6 @@ export class ComponentSystem {
     ];
   }
 
-  private static getPointToSegmentDistance(
-    point: { x: number; y: number },
-    start: { x: number; y: number },
-    end: { x: number; y: number }
-  ): number {
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const lengthSq = dx * dx + dy * dy;
-    if (lengthSq <= 0) return Math.hypot(point.x - start.x, point.y - start.y);
-
-    const t = Math.max(
-      0,
-      Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq)
-    );
-    return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
-  }
-
-  private static getPointToPolygonDistance(
-    point: { x: number; y: number },
-    polygon: Array<{ x: number; y: number }>
-  ): number {
-    if (Geometry.isPointInPolygon(point, polygon)) return 0;
-    return polygon.reduce((closest, start, index) => {
-      const end = polygon[(index + 1) % polygon.length];
-      return Math.min(closest, this.getPointToSegmentDistance(point, start, end));
-    }, Number.POSITIVE_INFINITY);
-  }
-
-  private static getClosestPointOnPolygon(
-    point: { x: number; y: number },
-    polygon: Array<{ x: number; y: number }>
-  ): { x: number; y: number } {
-    let closest = polygon[0];
-    let minimumDistance = Number.POSITIVE_INFINITY;
-    for (let index = 0; index < polygon.length; index++) {
-      const start = polygon[index];
-      const end = polygon[(index + 1) % polygon.length];
-      const dx = end.x - start.x;
-      const dy = end.y - start.y;
-      const lengthSq = dx * dx + dy * dy;
-      const t =
-        lengthSq === 0
-          ? 0
-          : Math.max(
-              0,
-              Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq)
-            );
-      const candidate = { x: start.x + dx * t, y: start.y + dy * t };
-      const distance = Math.hypot(point.x - candidate.x, point.y - candidate.y);
-      if (distance < minimumDistance) {
-        closest = candidate;
-        minimumDistance = distance;
-      }
-    }
-    return closest;
-  }
-
   static getDepthTolerance(target: SceneObject): number {
     const exit = target.components?.find(
       (component) => component.type === 'Exit' || component.type === 'Portal'
@@ -926,7 +869,7 @@ export class ComponentSystem {
       if (polygon.length < 3) return null;
       const nearest = Geometry.isPointInPolygon(point, polygon)
         ? point
-        : this.getClosestPointOnPolygon(point, polygon);
+        : Geometry.getClosestPointOnPolygon(point, polygon);
       const centroid = polygon.reduce(
         (sum, vertex) => ({
           x: sum.x + vertex.x / polygon.length,
@@ -1030,12 +973,12 @@ export class ComponentSystem {
                 ? toVisualPosition({ x: vertex.x, y: vertex.y }, camera, parallax)
                 : { x: vertex.x, y: vertex.y };
             });
-      dist = this.getPointToPolygonDistance(actorCenter, poly);
+      dist = Geometry.getPointToPolygonDistance(actorCenter, poly);
       targetX = poly.reduce((sum, point) => sum + point.x, 0) / poly.length;
       targetY = poly.reduce((sum, point) => sum + point.y, 0) / poly.length;
       targetParallaxPoint = Geometry.isPointInPolygon(actorCenter, poly)
         ? actorCenter
-        : this.getClosestPointOnPolygon(actorCenter, poly);
+        : Geometry.getClosestPointOnPolygon(actorCenter, poly);
     } else {
       const e = distanceTarget as unknown as { x?: number; y?: number };
       const targetPoint = camera

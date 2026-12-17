@@ -5,6 +5,7 @@ import type { Scene } from '../scene/Scene';
 import { createSceneTextLayerQuery, getSceneTextLayerAccessState } from '../scene/SceneTextLayer';
 import { ComponentSystem } from '../systems/ComponentSystem';
 import { compactRecord } from './compactRecord';
+import { resolveWorldModelTarget } from './worldModelTarget';
 import type {
   ParserContext,
   ParserEntityContentContext,
@@ -755,11 +756,15 @@ export class ParserWorldModelBuilder {
         ? navigationComponent.targetPortalId
         : navigationComponent.targetEntryId;
     const isPortal = navigationComponent.type === 'Portal';
-    const targetObject = this.getTargetObject(targetScene, descriptor?.sourceData, targetObjectId);
+    const { object: targetObject, coordinates: targetCoordinates } = resolveWorldModelTarget(
+      this.game,
+      targetScene,
+      descriptor?.sourceData,
+      targetObjectId
+    );
     const destinationPortal = isPortal
       ? targetObject?.components?.find((candidate: any) => candidate?.type === 'Portal')
       : undefined;
-    const targetCoordinates = this.getTargetObjectCoordinates(targetObject, targetScene);
     return compactRecord({
       targetSceneId,
       targetEntryId: isPortal ? undefined : navigationComponent.targetEntryId || null,
@@ -784,46 +789,6 @@ export class ParserWorldModelBuilder {
       portal: navigationComponent.portal === true,
       collider: navigationComponent.collider !== false,
     });
-  }
-
-  private getTargetObject(
-    scene: Scene | undefined,
-    sourceData: any,
-    objectId: string | undefined
-  ): any {
-    if (!objectId) return undefined;
-    return (
-      scene?.getObjectByName(objectId) ||
-      [
-        ...(sourceData?.entities || []),
-        ...(sourceData?.triggerboxes || []),
-        ...(sourceData?.walkbox || []),
-      ].find((candidate: any) => candidate?.name === objectId)
-    );
-  }
-
-  private getTargetObjectCoordinates(
-    object: any,
-    scene: Scene | undefined
-  ): { x: number; y: number } | undefined {
-    if (!object) return undefined;
-    if (typeof object.x === 'number' && typeof object.y === 'number') {
-      return { x: object.x, y: object.y };
-    }
-    const polygon = object.poly || object.vertices;
-    if (Array.isArray(polygon) && polygon.length) {
-      const total = polygon.reduce(
-        (sum: { x: number; y: number }, point: { x: number; y: number }) => ({
-          x: sum.x + point.x,
-          y: sum.y + point.y,
-        }),
-        { x: 0, y: 0 }
-      );
-      return { x: total.x / polygon.length, y: total.y / polygon.length };
-    }
-    return scene && object.name
-      ? this.game.inventoryManager.getSceneObjectReferencePoint(object)
-      : undefined;
   }
 
   private getSceneObjectCoordinates(

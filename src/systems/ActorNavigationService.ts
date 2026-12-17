@@ -959,13 +959,13 @@ export class ActorNavigationService {
       for (const targetPoint of targetSamples) {
         const surfacePoint = Geometry.isPointInPolygon(targetPoint, surfacePolygon)
           ? targetPoint
-          : this.getClosestPointOnPolygon(targetPoint, surfacePolygon);
+          : Geometry.getClosestPointOnPolygon(targetPoint, surfacePolygon);
         consider(targetPoint, surfacePoint);
       }
       for (const surfacePoint of surfaceSamples) {
         const targetPoint = Geometry.isPointInPolygon(surfacePoint, targetPolygon)
           ? surfacePoint
-          : this.getClosestPointOnPolygon(surfacePoint, targetPolygon);
+          : Geometry.getClosestPointOnPolygon(surfacePoint, targetPolygon);
         consider(targetPoint, surfacePoint);
       }
       if (!best) continue;
@@ -1101,35 +1101,6 @@ export class ActorNavigationService {
       x: actor.x + visualPoint.x - currentVisual.x,
       y: actor.y + visualPoint.y - currentVisual.y,
     };
-  }
-
-  private getClosestPointOnPolygon(
-    point: { x: number; y: number },
-    polygon: Array<{ x: number; y: number }>
-  ): { x: number; y: number } {
-    let closest = polygon[0];
-    let minimumDistance = Number.POSITIVE_INFINITY;
-    for (let index = 0; index < polygon.length; index++) {
-      const start = polygon[index];
-      const end = polygon[(index + 1) % polygon.length];
-      const dx = end.x - start.x;
-      const dy = end.y - start.y;
-      const lengthSq = dx * dx + dy * dy;
-      const t =
-        lengthSq === 0
-          ? 0
-          : Math.max(
-              0,
-              Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq)
-            );
-      const candidate = { x: start.x + dx * t, y: start.y + dy * t };
-      const distance = Math.hypot(point.x - candidate.x, point.y - candidate.y);
-      if (distance < minimumDistance) {
-        closest = candidate;
-        minimumDistance = distance;
-      }
-    }
-    return closest;
   }
 
   private getObjectCenter(object: SceneObject): { x: number; y: number } | null {

@@ -8,6 +8,7 @@ import { ComponentSystem, type NpcKnownEntityMemory } from '../systems/Component
 import type { NpcActorContext, NpcStaticEntityContext, NpcWorldModel } from './npcTypes';
 import { normalizeNpcMemory, normalizeNpcObjectives, type NpcObjective } from './npcState';
 import { compactRecord } from './compactRecord';
+import { resolveWorldModelTarget } from './worldModelTarget';
 
 type NpcContextTrace = {
   npcId: string;
@@ -537,11 +538,15 @@ export class NpcWorldModelBuilder {
     const targetObjectId = isPortal
       ? navigationComponent.targetPortalId
       : navigationComponent.targetEntryId;
-    const targetObject = this.getTargetObject(target, descriptor?.sourceData, targetObjectId);
+    const { object: targetObject, coordinates: targetCoordinates } = resolveWorldModelTarget(
+      this.game,
+      target,
+      descriptor?.sourceData,
+      targetObjectId
+    );
     const destinationPortal = isPortal
       ? targetObject?.components?.find((candidate: any) => candidate?.type === 'Portal')
       : undefined;
-    const targetCoordinates = this.getTargetObjectCoordinates(targetObject, target);
     const targetX = targetCoordinates?.x;
     const targetY = targetCoordinates?.y;
     const targetSceneTitle =
@@ -573,46 +578,6 @@ export class NpcWorldModelBuilder {
       portal: navigationComponent.portal === true,
       collider: navigationComponent.collider !== false,
     });
-  }
-
-  private getTargetObject(
-    scene: Scene | undefined,
-    sourceData: any,
-    objectId: string | undefined
-  ): any {
-    if (!objectId) return undefined;
-    return (
-      scene?.getObjectByName(objectId) ||
-      [
-        ...(sourceData?.entities || []),
-        ...(sourceData?.triggerboxes || []),
-        ...(sourceData?.walkbox || []),
-      ].find((candidate: any) => candidate?.name === objectId)
-    );
-  }
-
-  private getTargetObjectCoordinates(
-    object: any,
-    scene: Scene | undefined
-  ): { x: number; y: number } | undefined {
-    if (!object) return undefined;
-    if (typeof object.x === 'number' && typeof object.y === 'number') {
-      return { x: object.x, y: object.y };
-    }
-    const polygon = object.poly || object.vertices;
-    if (Array.isArray(polygon) && polygon.length) {
-      const total = polygon.reduce(
-        (sum: { x: number; y: number }, point: { x: number; y: number }) => ({
-          x: sum.x + point.x,
-          y: sum.y + point.y,
-        }),
-        { x: 0, y: 0 }
-      );
-      return { x: total.x / polygon.length, y: total.y / polygon.length };
-    }
-    return scene && object.name
-      ? this.game.inventoryManager.getSceneObjectReferencePoint(object)
-      : undefined;
   }
 
   private getOrInitializeNpcObjectives(

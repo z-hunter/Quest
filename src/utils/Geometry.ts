@@ -208,4 +208,25 @@ export class Geometry {
       return Math.min(closest, Geometry.getPointToSegmentDistance(point, start, end));
     }, Number.POSITIVE_INFINITY);
   }
+
+  static getClosestPointOnPolygon(
+    point: { x: number; y: number },
+    polygon: Array<{ x: number; y: number }>
+  ): { x: number; y: number } {
+    let closest = polygon[0];
+    let minimumDistance = Number.POSITIVE_INFINITY;
+    for (let index = 0; index < polygon.length; index++) {
+      const candidate = Geometry.getClosestPointOnSegment(
+        point,
+        polygon[index],
+        polygon[(index + 1) % polygon.length]
+      );
+      const distance = Math.hypot(point.x - candidate.x, point.y - candidate.y);
+      if (distance < minimumDistance) {
+        closest = candidate;
+        minimumDistance = distance;
+      }
+    }
+    return closest;
+  }
 }
