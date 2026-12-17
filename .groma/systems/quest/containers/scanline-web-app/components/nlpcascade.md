@@ -19,3 +19,4 @@ Parser invokes this stage after deterministic command matching does not resolve 
 | --- | --- | --- | --- |
 | [src/mechanics/NlpCascade.ts](../../../../../../src/mechanics/NlpCascade.ts) | [src/mechanics/parserLanguage.ts](../../../../../../src/mechanics/parserLanguage.ts) | Normalizes parser targets | Parser language rules |
 | [src/mechanics/NlpCascade.ts](../../../../../../src/mechanics/NlpCascade.ts) | [src/core/TextAssetManager.ts](../../../../../../src/core/TextAssetManager.ts) | Loads NLP training data | Text assets |
+| [src/mechanics/NlpCascade.ts](../../../../../../src/mechanics/NlpCascade.ts) | [src/mechanics/parserTypes.ts](../../../../../../src/mechanics/parserTypes.ts) | Uses NLP parse types | TypeScript |

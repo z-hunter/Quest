@@ -30,3 +30,6 @@ Parser orchestrates the player command path in src/mechanics/Parser.ts. It build
 | [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/systems/StateEventSystem.ts](../../../../../../src/systems/StateEventSystem.ts) | Dispatches parser state changes | State events |
 | [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/core/ScriptRegistry.ts](../../../../../../src/core/ScriptRegistry.ts) | Runs registered scripts | Script registry |
 | [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/scene/SceneTextLayer.ts](../../../../../../src/scene/SceneTextLayer.ts) | Reads semantic spatial context | Scene text projection |
+| [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/mechanics/parserCommands.ts](../../../../../../src/mechanics/parserCommands.ts) | Matches authored commands | TypeScript |
+| [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/mechanics/parserTypes.ts](../../../../../../src/mechanics/parserTypes.ts) | Uses parser DSL types | TypeScript |
+| [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/systems/GameSemanticAPI.ts](../../../../../../src/systems/GameSemanticAPI.ts) | Dispatches player semantic verbs | TypeScript |

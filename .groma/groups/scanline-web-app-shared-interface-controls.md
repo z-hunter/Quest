@@ -1,8 +1,9 @@
 ---
 type: Groma Group
-title: Shared interface controls
+title: Shared UI controls
 groma:
   id: scanline-web-app-shared-interface-controls
+  color: yellow
 description: Reusable file-selection and form controls shared by editor workflows.
 ---
 

@@ -8,4 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/mechanics/llm/providerPolicy.ts
+  technology: TypeScript
+description: LLM provider retry and timeout policy
 ---

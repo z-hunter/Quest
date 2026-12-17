@@ -8,4 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/mechanics/parserTypes.ts
+  technology: TypeScript types
+description: Parser DSL type definitions
 ---

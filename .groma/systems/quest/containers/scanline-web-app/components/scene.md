@@ -26,9 +26,10 @@ Represents a single loaded location: owns the object hierarchy (Entity, Actor, Q
 | [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/entities/Actor.ts](../../../../../../src/entities/Actor.ts) | Updates and renders actors | TypeScript |
 | [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/entities/Walkbox.ts](../../../../../../src/entities/Walkbox.ts) | Checks walkability polygons | TypeScript |
 | [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/entities/Triggerbox.ts](../../../../../../src/entities/Triggerbox.ts) | Evaluates trigger zones | TypeScript |
-| [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/scene/SceneCamera.ts](../../../../../../src/scene/SceneCamera.ts) | Delegates camera and viewport math | TypeScript |
 | [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/scene/SceneSubscene.ts](../../../../../../src/scene/SceneSubscene.ts) | Manages subscene open/close lifecycle | TypeScript |
 | [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/scene/spatialTypes.ts](../../../../../../src/scene/spatialTypes.ts) | Uses spatial relation types | TypeScript types |
 | [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/entities/Entity.ts](../../../../../../src/entities/Entity.ts) | Owns and updates scene entities | TypeScript |
 | [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/entities/QuadObject.ts](../../../../../../src/entities/QuadObject.ts) | Owns and updates scene quads | TypeScript |
 | [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/scene/SceneLog.ts](../../../../../../src/scene/SceneLog.ts) | Records scene speech and actions | TypeScript |
+| [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/utils/Geometry.ts](../../../../../../src/utils/Geometry.ts) | Computes walkability and bounds | TypeScript utility |
+| [src/scene/Scene.ts](../../../../../../src/scene/Scene.ts) | [src/scene/SceneCamera.ts](../../../../../../src/scene/SceneCamera.ts) | Updates camera state | TypeScript |

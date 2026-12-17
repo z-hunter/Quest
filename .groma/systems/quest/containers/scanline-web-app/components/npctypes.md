@@ -8,4 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/mechanics/npcTypes.ts
+  technology: TypeScript types
+description: NPC plan and world model types
 ---

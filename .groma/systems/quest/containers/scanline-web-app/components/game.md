@@ -8,6 +8,7 @@ groma:
   code:
     - scanner: typescript
       file: src/core/Game.ts
+  color: pink
 description: Coordinates the runtime and provides parser, NPC, world, navigation, and semantic APIs.
 ---
 
@@ -23,3 +24,7 @@ Game constructs the player Parser and NPC Puppet Master with the selected LLM pr
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/llm/createLlmProvider.ts](../../../../../../src/mechanics/llm/createLlmProvider.ts) | Selects model provider | Provider factory |
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/core/Resolution.ts](../../../../../../src/core/Resolution.ts) | Sets active design resolution | TypeScript module |
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/scene/SceneManager.ts](../../../../../../src/scene/SceneManager.ts) | Loads and switches scenes | TypeScript |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/core/IGame.ts](../../../../../../src/core/IGame.ts) | Implements IGame runtime contract | TypeScript interface |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/systems/InventoryManager.ts](../../../../../../src/systems/InventoryManager.ts) | Owns and exposes inventory manager | TypeScript |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/systems/SaveManager.ts](../../../../../../src/systems/SaveManager.ts) | Delegates save and load operations | TypeScript |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/core/Input.ts](../../../../../../src/core/Input.ts) | Reads player input state | TypeScript |

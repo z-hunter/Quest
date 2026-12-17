@@ -8,4 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/mechanics/npcState.ts
+  technology: TypeScript
+description: NPC runtime state helpers
 ---

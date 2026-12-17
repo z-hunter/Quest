@@ -9,7 +9,11 @@ groma:
     - scanner: typescript
       file: src/systems/VisualModSystem.ts
       symbol: resolveVisualMods
+  technology: TypeScript
+description: Resolves dynamic visual modifiers for entities
 ---
+
+Evaluates VisualMod components on scene root, Entities, Quads, Triggerboxes, and WalkBoxes, and resolves per-entity visual modifiers for SceneRenderer.
 
 ## Relationships
 

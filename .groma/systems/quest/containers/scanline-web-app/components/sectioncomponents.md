@@ -11,3 +11,9 @@ groma:
     - scanner: typescript
       file: src/components/editor/properties/SectionComponents.tsx
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/components/editor/properties/SectionComponents.tsx](../../../../../../src/components/editor/properties/SectionComponents.tsx) | [src/systems/StateEventSystem.ts](../../../../../../src/systems/StateEventSystem.ts) | Edits state component in UI | React |

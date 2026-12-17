@@ -21,7 +21,6 @@ Scene data carries entity hierarchy and spatial affordances. SceneTextLayer prov
 - [QuadObject](../systems/quest/containers/scanline-web-app/components/quadobject.md "quadobject")
 - [SceneObject](../systems/quest/containers/scanline-web-app/components/sceneobject.md "sceneobject")
 - [Triggerbox](../systems/quest/containers/scanline-web-app/components/triggerbox.md "triggerbox")
-- [TriggerComponents](../systems/quest/containers/scanline-web-app/components/triggercomponents.md "triggercomponents")
 - [Walkbox](../systems/quest/containers/scanline-web-app/components/walkbox.md "walkbox")
 - [Scene](../systems/quest/containers/scanline-web-app/components/scene.md "scene")
 - [SceneCamera](../systems/quest/containers/scanline-web-app/components/scenecamera.md "scenecamera")

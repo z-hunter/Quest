@@ -9,6 +9,7 @@ groma:
     - scanner: typescript
       file: src/tools/SceneEditor.ts
       symbol: SceneEditor
+  color: yellow
 ---
 
 ## Relationships
@@ -22,3 +23,5 @@ groma:
 | [src/tools/SceneEditor.ts](../../../../../../src/tools/SceneEditor.ts) | [src/entities/Box3DObject.ts](../../../../../../src/entities/Box3DObject.ts) | Creates and manipulates 3D boxes | TypeScript |
 | [src/tools/SceneEditor.ts](../../../../../../src/tools/SceneEditor.ts) | [src/entities/Triggerbox.ts](../../../../../../src/entities/Triggerbox.ts) | Edits triggerbox polygons | TypeScript |
 | [src/tools/SceneEditor.ts](../../../../../../src/tools/SceneEditor.ts) | [src/scene/portalEntrySurface.ts](../../../../../../src/scene/portalEntrySurface.ts) | Edits portal entry surfaces | TypeScript |
+| [src/tools/SceneEditor.ts](../../../../../../src/tools/SceneEditor.ts) | [src/tools/editor/EditorTransformManager.ts](../../../../../../src/tools/editor/EditorTransformManager.ts) | Delegates transform and drag operations | TypeScript |
+| [src/tools/SceneEditor.ts](../../../../../../src/tools/SceneEditor.ts) | [src/tools/editor/EditorSelectionManager.ts](../../../../../../src/tools/editor/EditorSelectionManager.ts) | Delegates selection and clipboard operations | TypeScript |

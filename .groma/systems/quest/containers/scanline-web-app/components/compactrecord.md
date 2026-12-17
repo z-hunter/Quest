@@ -9,4 +9,6 @@ groma:
     - scanner: typescript
       file: src/mechanics/compactRecord.ts
       symbol: compactRecord
+  technology: TypeScript utility
+description: Compacts LLM prompt records
 ---

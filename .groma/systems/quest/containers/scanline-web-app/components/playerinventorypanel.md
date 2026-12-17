@@ -12,3 +12,9 @@ groma:
       file: src/components/inventory/PlayerInventoryPanel.tsx
       symbol: PlayerInventoryPanel
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/components/inventory/PlayerInventoryPanel.tsx](../../../../../../src/components/inventory/PlayerInventoryPanel.tsx) | [src/components/inventory/InventoryEntityCanvas.tsx](../../../../../../src/components/inventory/InventoryEntityCanvas.tsx) | Renders item thumbnails | React and Canvas 2D |

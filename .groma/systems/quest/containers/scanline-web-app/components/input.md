@@ -9,7 +9,11 @@ groma:
     - scanner: typescript
       file: src/core/Input.ts
       symbol: Input
+  technology: TypeScript
+description: Keyboard, mouse, and pointer input abstraction
 ---
+
+Captures keyboard, mouse, and pointer events on the game Canvas and maps screen coordinates into game design space using Resolution.
 
 ## Relationships
 

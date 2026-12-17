@@ -18,3 +18,4 @@ groma:
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
 | [src/App.tsx](../../../../../../src/App.tsx) | [src/components/GameCanvas.tsx](../../../../../../src/components/GameCanvas.tsx) | Displays game surface | React |
+| [src/App.tsx](../../../../../../src/App.tsx) | [src/components/UIOverlay.tsx](../../../../../../src/components/UIOverlay.tsx) | Mounts gameplay overlay | React |

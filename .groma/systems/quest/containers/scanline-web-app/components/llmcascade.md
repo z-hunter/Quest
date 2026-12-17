@@ -21,3 +21,5 @@ Parser calls this stage for unresolved or retryable commands when LLM parsing is
 | [src/mechanics/LlmCascade.ts](../../../../../../src/mechanics/LlmCascade.ts) | [src/mechanics/llm/llmJson.ts](../../../../../../src/mechanics/llm/llmJson.ts) | Parses model JSON | JSON normalization |
 | [src/mechanics/LlmCascade.ts](../../../../../../src/mechanics/LlmCascade.ts) | [src/contracts/runtimeSchemas.ts](../../../../../../src/contracts/runtimeSchemas.ts) | Validates parser envelopes | Runtime schemas |
 | [src/mechanics/LlmCascade.ts](../../../../../../src/mechanics/LlmCascade.ts) | [src/core/TextAssetManager.ts](../../../../../../src/core/TextAssetManager.ts) | Loads prompt assets | Text assets |
+| [src/mechanics/LlmCascade.ts](../../../../../../src/mechanics/LlmCascade.ts) | [src/mechanics/compactRecord.ts](../../../../../../src/mechanics/compactRecord.ts) | Compacts LLM fallback context | TypeScript |
+| [src/mechanics/LlmCascade.ts](../../../../../../src/mechanics/LlmCascade.ts) | [src/mechanics/parserTypes.ts](../../../../../../src/mechanics/parserTypes.ts) | Uses parser result types | TypeScript |

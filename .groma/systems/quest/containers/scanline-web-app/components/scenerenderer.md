@@ -24,3 +24,4 @@ Canvas 2D renderer for the active Scene. Draws layers, Entities, Actors, Quads, 
 | [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [src/graphics/staticImageCache.ts](../../../../../../src/graphics/staticImageCache.ts) | Caches static bitmap layers | TypeScript |
 | [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [StaticLayerCache](staticlayercache.md "staticlayercache") | Caches static bitmap layers | In-memory cache |
 | [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [src/entities/Entity.ts](../../../../../../src/entities/Entity.ts) | Renders scene entities | Canvas 2D renderer |
+| [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [src/systems/VisualModSystem.ts](../../../../../../src/systems/VisualModSystem.ts) | Resolves per-entity visual modifiers | TypeScript |

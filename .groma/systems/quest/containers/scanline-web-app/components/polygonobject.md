@@ -18,3 +18,4 @@ description: Base polygonal scene region
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
 | [src/entities/PolygonObject.ts](../../../../../../src/entities/PolygonObject.ts) | [src/entities/SceneObject.ts](../../../../../../src/entities/SceneObject.ts) | Extends base scene object | TypeScript class |
+| [src/entities/PolygonObject.ts](../../../../../../src/entities/PolygonObject.ts) | [src/utils/Geometry.ts](../../../../../../src/utils/Geometry.ts) | Tests point-in-polygon containment | TypeScript utility |

@@ -8,4 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/mechanics/parserCommands.ts
+  technology: TypeScript
+description: Authored parser command helpers
 ---

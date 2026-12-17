@@ -24,3 +24,4 @@ Provides runtime operations for entity components such as state, switches, subsc
 | [src/systems/ComponentSystem.ts](../../../../../../src/systems/ComponentSystem.ts) | [SpatialContainerComponents](spatialcontainercomponents.md "spatialcontainercomponents") | Manages spatial/container components | TypeScript |
 | [src/systems/ComponentSystem.ts](../../../../../../src/systems/ComponentSystem.ts) | [Visual3DComponents](visual3dcomponents.md "visual3dcomponents") | Manages depth scaling component | TypeScript |
 | [src/systems/ComponentSystem.ts](../../../../../../src/systems/ComponentSystem.ts) | [ActorStateComponents](actorstatecomponents.md "actorstatecomponents") | Manages Npc and State components | TypeScript |
+| [src/systems/ComponentSystem.ts](../../../../../../src/systems/ComponentSystem.ts) | [src/mechanics/npcState.ts](../../../../../../src/mechanics/npcState.ts) | Initializes NPC state | TypeScript |

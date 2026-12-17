@@ -18,4 +18,5 @@ Projects the scene hierarchy, visibility, access, and subscene state into a sema
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/scene/SceneTextLayer.ts](../../../../../../src/scene/SceneTextLayer.ts) | [src/scene/SceneInteraction.ts](../../../../../../src/scene/SceneInteraction.ts) | Resolves interactive targets | TypeScript |
+| [src/scene/SceneTextLayer.ts](../../../../../../src/scene/SceneTextLayer.ts) | [src/scene/SceneInteraction.ts](../../../../../../src/scene/SceneInteraction.ts) | Identifies walkable objects | TypeScript module |
+| [src/scene/SceneTextLayer.ts](../../../../../../src/scene/SceneTextLayer.ts) | [src/entities/TriggerComponents.ts](../../../../../../src/entities/TriggerComponents.ts) | Interprets switch blocking | Scene semantics |

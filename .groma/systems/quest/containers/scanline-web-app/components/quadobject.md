@@ -21,3 +21,4 @@ Four-vertex perspective polygon (walls, floors, shadows, decals) with per-vertex
 | [src/entities/QuadObject.ts](../../../../../../src/entities/QuadObject.ts) | [src/graphics/QuadTextureRaster.ts](../../../../../../src/graphics/QuadTextureRaster.ts) | Rasterizes projective quad textures | TypeScript |
 | [src/entities/QuadObject.ts](../../../../../../src/entities/QuadObject.ts) | [QuadTextureCache](quadtexturecache.md "quadtexturecache") | Caches shifted and per-frame meshes | In-memory cache |
 | [src/entities/QuadObject.ts](../../../../../../src/entities/QuadObject.ts) | [src/entities/SceneObject.ts](../../../../../../src/entities/SceneObject.ts) | Extends base scene object | TypeScript class |
+| [src/entities/QuadObject.ts](../../../../../../src/entities/QuadObject.ts) | [src/utils/Geometry.ts](../../../../../../src/utils/Geometry.ts) | Computes quad geometry and bounds | TypeScript utility |

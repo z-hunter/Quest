@@ -48,3 +48,4 @@ React panels expose hierarchy, object properties, scene controls, and sprite edi
 - [SpritePropertiesPanel](../systems/quest/containers/scanline-web-app/components/spritepropertiespanel.md "spritepropertiespanel")
 - [TriggerboxProperties](../systems/quest/containers/scanline-web-app/components/triggerboxproperties.md "triggerboxproperties")
 - [WalkboxProperties](../systems/quest/containers/scanline-web-app/components/walkboxproperties.md "walkboxproperties")
+- [Theme](../systems/quest/containers/scanline-web-app/components/theme.md "theme")

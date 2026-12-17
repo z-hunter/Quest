@@ -8,7 +8,11 @@ groma:
   code:
     - scanner: typescript
       file: src/systems/InventoryManager.ts
+  technology: TypeScript
+description: Manages player/NPC inventories and containers
 ---
+
+Manages player and NPC inventories, container/surface item placement, spatial rules, and cross-scene item transfers via SceneManager.
 
 ## Relationships
 

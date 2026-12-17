@@ -28,3 +28,5 @@ Game schedules the Puppet Master from scene events, player speech, and world cha
 | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [src/scene/SceneLog.ts](../../../../../../src/scene/SceneLog.ts) | Consumes unread scene events | Scene log |
 | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [src/entities/Actor.ts](../../../../../../src/entities/Actor.ts) | Plans autonomous NPC behavior | TypeScript |
 | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [ActorStateComponents](actorstatecomponents.md "actorstatecomponents") | Reads Npc component config | TypeScript |
+| [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [src/mechanics/npcState.ts](../../../../../../src/mechanics/npcState.ts) | Reads and updates NPC state | TypeScript |
+| [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [src/mechanics/npcTypes.ts](../../../../../../src/mechanics/npcTypes.ts) | Uses NPC plan and trigger types | TypeScript |
