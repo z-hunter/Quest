@@ -3,6 +3,8 @@ type: Groma Group
 title: Editors and authoring tools
 groma:
   id: scanline-web-app-editors-and-authoring-tools
+  color: yellow
+  icon: pointer
 description: Provides scene and sprite editing workflows, selection, properties, persistence, and undo.
 ---
 

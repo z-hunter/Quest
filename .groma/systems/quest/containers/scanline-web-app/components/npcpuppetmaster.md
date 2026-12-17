@@ -8,6 +8,7 @@ groma:
   code:
     - scanner: typescript
       file: src/mechanics/NpcPuppetMaster.ts
+  color: violet
 description: Schedules NPC reactions, builds context, routes inference, validates plans, and manages continuation or replanning.
 ---
 
@@ -25,3 +26,5 @@ Game schedules the Puppet Master from scene events, player speech, and world cha
 | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [src/systems/ActorWorldQuery.ts](../../../../../../src/systems/ActorWorldQuery.ts) | Observes actor world state | World query API |
 | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [src/systems/ComponentSystem.ts](../../../../../../src/systems/ComponentSystem.ts) | Reads NPC state and objectives | Component system |
 | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [src/scene/SceneLog.ts](../../../../../../src/scene/SceneLog.ts) | Consumes unread scene events | Scene log |
+| [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [src/entities/Actor.ts](../../../../../../src/entities/Actor.ts) | Plans autonomous NPC behavior | TypeScript |
+| [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | [ActorStateComponents](actorstatecomponents.md "actorstatecomponents") | Reads Npc component config | TypeScript |

@@ -18,3 +18,4 @@ groma:
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
 | [src/components/GameCanvas.tsx](../../../../../../src/components/GameCanvas.tsx) | [src/hooks/useGame.ts](../../../../../../src/hooks/useGame.ts) | Initializes game instance | React hook |
+| [src/components/GameCanvas.tsx](../../../../../../src/components/GameCanvas.tsx) | [src/core/Resolution.ts](../../../../../../src/core/Resolution.ts) | Reads base canvas dimensions | TypeScript module |

@@ -3,6 +3,7 @@ type: Groma Group
 title: Scene model and rendering
 groma:
   id: scanline-web-app-scene-model-and-rendering
+  icon: eye
 description: Models scenes, spatial objects, camera interaction, and their Canvas rendering.
 ---
 
@@ -35,3 +36,7 @@ Scene data carries entity hierarchy and spatial affordances. SceneTextLayer prov
 - [SceneRenderer](../systems/quest/containers/scanline-web-app/components/scenerenderer.md "scenerenderer")
 - [StaticImageCache](../systems/quest/containers/scanline-web-app/components/staticimagecache.md "staticimagecache")
 - [ThreeDParallaxSystem](../systems/quest/containers/scanline-web-app/components/threedparallaxsystem.md "threedparallaxsystem")
+- [Parallax](../systems/quest/containers/scanline-web-app/components/parallax.md "parallax")
+- [StaticLayerCache](../systems/quest/containers/scanline-web-app/components/staticlayercache.md "staticlayercache")
+- [QuadTextureCache](../systems/quest/containers/scanline-web-app/components/quadtexturecache.md "quadtexturecache")
+- [Box3DFragmentCache](../systems/quest/containers/scanline-web-app/components/box3dfragmentcache.md "box3dfragmentcache")

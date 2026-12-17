@@ -11,7 +11,11 @@ groma:
     - scanner: typescript
       file: src/components/common/Select.tsx
       symbol: Select
+  technology: React
+description: Reusable dropdown UI control
 ---
+
+Shared dropdown select component used across editor property panels and hierarchy UI. Supports optional inline filtering, keyboard navigation, and automatic top/bottom placement.
 
 ## Derived relationships
 

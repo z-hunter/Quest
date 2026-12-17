@@ -12,3 +12,9 @@ groma:
       file: src/components/editor/properties/Box3DProperties.tsx
       symbol: Box3DProperties
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/components/editor/properties/Box3DProperties.tsx](../../../../../../src/components/editor/properties/Box3DProperties.tsx) | [src/entities/Box3DObject.ts](../../../../../../src/entities/Box3DObject.ts) | Edits 3D frustum and occlusion | React |

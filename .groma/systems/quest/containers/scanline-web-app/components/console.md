@@ -9,3 +9,9 @@ groma:
     - scanner: typescript
       file: src/core/Console.ts
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/core/Console.ts](../../../../../../src/core/Console.ts) | [src/scene/SceneSpatialValidator.ts](../../../../../../src/scene/SceneSpatialValidator.ts) | Runs manual spatial validation | TypeScript |

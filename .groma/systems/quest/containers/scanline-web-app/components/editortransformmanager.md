@@ -10,3 +10,9 @@ groma:
       file: src/tools/editor/EditorTransformManager.ts
       symbol: EditorTransformManager
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/tools/editor/EditorTransformManager.ts](../../../../../../src/tools/editor/EditorTransformManager.ts) | [src/entities/EntityPrefabs.ts](../../../../../../src/entities/EntityPrefabs.ts) | Instantiates entity prefabs | TypeScript |

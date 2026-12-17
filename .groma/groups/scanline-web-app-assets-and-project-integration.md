@@ -17,5 +17,4 @@ TextAssetManager loads file-backed authored content separately from scene and pr
 - [DisplaySettings](../systems/quest/containers/scanline-web-app/components/displaysettings.md "displaysettings")
 - [Geometry](../systems/quest/containers/scanline-web-app/components/geometry.md "geometry")
 - [GroupIds](../systems/quest/containers/scanline-web-app/components/groupids.md "groupids")
-- [Parallax](../systems/quest/containers/scanline-web-app/components/parallax.md "parallax")
 - [Theme](../systems/quest/containers/scanline-web-app/components/theme.md "theme")

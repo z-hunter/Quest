@@ -9,6 +9,7 @@ groma:
     - scanner: typescript
       file: src/mechanics/ParserWorldModelBuilder.ts
       symbol: ParserWorldModelBuilder
+  color: blue
 description: Projects scene and actor-scoped runtime facts into parser context and target scope.
 ---
 

@@ -9,6 +9,7 @@ groma:
     - scanner: typescript
       file: src/mechanics/NpcWorldModelBuilder.ts
       symbol: NpcWorldModelBuilder
+  color: violet
 description: Builds NPC-specific world context, perception, memory, objectives, inventory, and command affordances.
 ---
 
@@ -22,3 +23,4 @@ Projects the current scene into actor-specific context for Puppet Master plannin
 | [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/mechanics/ActorCommandExecutor.ts](../../../../../../src/mechanics/ActorCommandExecutor.ts) | Collects command affordances | Actor command API |
 | [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/systems/ComponentSystem.ts](../../../../../../src/systems/ComponentSystem.ts) | Reads NPC memory and components | Component system |
 | [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/core/TextAssetManager.ts](../../../../../../src/core/TextAssetManager.ts) | Resolves NPC cognition and context | Text asset fields |
+| [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/scene/SceneLog.ts](../../../../../../src/scene/SceneLog.ts) | Builds NPC context from log | TypeScript |

@@ -8,6 +8,7 @@ groma:
   code:
     - scanner: typescript
       file: src/mechanics/ActorCommandExecutor.ts
+  color: pink
 description: Checks and executes actor-scoped authored commands and state, component, or script actions.
 ---
 

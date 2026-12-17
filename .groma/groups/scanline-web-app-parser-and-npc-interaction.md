@@ -3,6 +3,8 @@ type: Groma Group
 title: Parser and NPC interaction
 groma:
   id: scanline-web-app-parser-and-npc-interaction
+  color: blue
+  icon: team
 description: 'Contains two distinct input paths: the player parser cascade and the event-driven NPC Puppet Master planner.'
 ---
 

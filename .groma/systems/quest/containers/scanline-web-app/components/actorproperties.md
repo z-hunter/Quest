@@ -12,3 +12,9 @@ groma:
       file: src/components/editor/properties/ActorProperties.tsx
       symbol: ActorProperties
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/components/editor/properties/ActorProperties.tsx](../../../../../../src/components/editor/properties/ActorProperties.tsx) | [src/entities/Actor.ts](../../../../../../src/entities/Actor.ts) | Edits actor properties in UI | React |

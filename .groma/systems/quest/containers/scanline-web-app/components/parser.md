@@ -9,6 +9,7 @@ groma:
     - scanner: typescript
       file: src/mechanics/Parser.ts
       symbol: Parser
+  color: blue
 description: Resolves player text into structured actions through deterministic, NLP, and optional LLM stages.
 ---
 

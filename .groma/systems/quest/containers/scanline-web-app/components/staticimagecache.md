@@ -9,4 +9,6 @@ groma:
     - scanner: typescript
       file: src/graphics/staticImageCache.ts
       symbol: getStaticImageCacheToken
+  technology: TypeScript
+description: Issues static image cache tokens
 ---

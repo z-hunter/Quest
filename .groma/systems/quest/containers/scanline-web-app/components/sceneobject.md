@@ -9,4 +9,6 @@ groma:
     - scanner: typescript
       file: src/entities/SceneObject.ts
       symbol: SceneObject
+  technology: TypeScript
+description: Base scene object class
 ---

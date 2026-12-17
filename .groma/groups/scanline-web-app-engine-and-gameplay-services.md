@@ -3,6 +3,8 @@ type: Groma Group
 title: Engine and gameplay services
 groma:
   id: scanline-web-app-engine-and-gameplay-services
+  icon: worker
+  color: pink
 description: Owns runtime coordination, navigation, world queries, state, inventory, saves, scripting, and visual effects.
 ---
 
@@ -29,7 +31,6 @@ Game coordinates runtime services and player input. Navigation combines world qu
 - [ScriptEventSystem](../systems/quest/containers/scanline-web-app/components/scripteventsystem.md "scripteventsystem")
 - [ScriptRegistry](../systems/quest/containers/scanline-web-app/components/scriptregistry.md "scriptregistry")
 - [ScriptAPI](../systems/quest/containers/scanline-web-app/components/scriptapi.md "scriptapi")
-- [ComponentSystem](../systems/quest/containers/scanline-web-app/components/componentsystem.md "componentsystem")
 - [BackfaceSystem](../systems/quest/containers/scanline-web-app/components/backfacesystem.md "backfacesystem")
 - [ShadowSystem](../systems/quest/containers/scanline-web-app/components/shadowsystem.md "shadowsystem")
 - [VisualModSystem](../systems/quest/containers/scanline-web-app/components/visualmodsystem.md "visualmodsystem")

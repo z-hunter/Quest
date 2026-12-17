@@ -18,3 +18,6 @@ Updates Quad entities attached to Box3D surfaces, keeping their position and par
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
 | [src/systems/ThreeDParallaxSystem.ts](../../../../../../src/systems/ThreeDParallaxSystem.ts) | [src/entities/Box3DObject.ts](../../../../../../src/entities/Box3DObject.ts) | Anchors entities to 3D surfaces | Box3D surface anchors |
+| [src/systems/ThreeDParallaxSystem.ts](../../../../../../src/systems/ThreeDParallaxSystem.ts) | [src/utils/Parallax.ts](../../../../../../src/utils/Parallax.ts) | Maps 3D surface parallax positions | TypeScript utility |
+| [src/systems/ThreeDParallaxSystem.ts](../../../../../../src/systems/ThreeDParallaxSystem.ts) | [src/entities/QuadObject.ts](../../../../../../src/entities/QuadObject.ts) | Updates 3D parallax on quads | TypeScript |
+| [src/systems/ThreeDParallaxSystem.ts](../../../../../../src/systems/ThreeDParallaxSystem.ts) | [Visual3DComponents](visual3dcomponents.md "visual3dcomponents") | Updates ThreeDParallax component | TypeScript |

@@ -10,3 +10,10 @@ groma:
       file: src/entities/Triggerbox.ts
       symbol: Triggerbox
 ---
+
+## Relationships
+
+| Source | Target | Description | Technology |
+| --- | --- | --- | --- |
+| [src/entities/Triggerbox.ts](../../../../../../src/entities/Triggerbox.ts) | [src/entities/PolygonObject.ts](../../../../../../src/entities/PolygonObject.ts) | Extends polygon object | TypeScript class |
+| [src/entities/Triggerbox.ts](../../../../../../src/entities/Triggerbox.ts) | [src/entities/TriggerComponents.ts](../../../../../../src/entities/TriggerComponents.ts) | Uses trigger component types | TypeScript |

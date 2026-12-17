@@ -8,4 +8,5 @@ groma:
   code:
     - scanner: typescript
       file: src/mechanics/llm/ILlmProvider.ts
+  icon: ai
 ---

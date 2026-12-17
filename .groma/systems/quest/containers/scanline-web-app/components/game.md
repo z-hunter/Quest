@@ -21,3 +21,5 @@ Game constructs the player Parser and NPC Puppet Master with the selected LLM pr
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/systems/GameSemanticAPI.ts](../../../../../../src/systems/GameSemanticAPI.ts) | Provides actor-aware game actions | Semantic API |
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | Schedules NPC reactions | Runtime event callbacks |
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/llm/createLlmProvider.ts](../../../../../../src/mechanics/llm/createLlmProvider.ts) | Selects model provider | Provider factory |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/core/Resolution.ts](../../../../../../src/core/Resolution.ts) | Sets active design resolution | TypeScript module |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/scene/SceneManager.ts](../../../../../../src/scene/SceneManager.ts) | Loads and switches scenes | TypeScript |

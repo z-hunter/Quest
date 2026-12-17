@@ -8,4 +8,6 @@ groma:
   code:
     - scanner: typescript
       file: src/entities/EntityPrefabs.ts
+  technology: TypeScript
+description: Prefab factory for scene entities
 ---

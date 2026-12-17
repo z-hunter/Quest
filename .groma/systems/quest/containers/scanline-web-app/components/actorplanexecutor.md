@@ -22,3 +22,4 @@ Puppet Master submits normalized plans here. The executor checks actor and actio
 | [src/mechanics/ActorPlanExecutor.ts](../../../../../../src/mechanics/ActorPlanExecutor.ts) | [src/systems/ComponentSystem.ts](../../../../../../src/systems/ComponentSystem.ts) | Applies component actions | Component system |
 | [src/mechanics/ActorPlanExecutor.ts](../../../../../../src/mechanics/ActorPlanExecutor.ts) | [src/core/Game.ts](../../../../../../src/core/Game.ts) | Runs deterministic game actions | Game API |
 | [src/mechanics/ActorPlanExecutor.ts](../../../../../../src/mechanics/ActorPlanExecutor.ts) | [src/mechanics/NpcPuppetMaster.ts](../../../../../../src/mechanics/NpcPuppetMaster.ts) | Reports action outcomes | Completion callbacks |
+| [src/mechanics/ActorPlanExecutor.ts](../../../../../../src/mechanics/ActorPlanExecutor.ts) | [src/entities/Actor.ts](../../../../../../src/entities/Actor.ts) | Executes NPC plan steps | TypeScript |
