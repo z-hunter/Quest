@@ -38,3 +38,4 @@ Player commands are resolved sequentially by Parser: deterministic handling, NLP
 - [SlmInputAdapter](../systems/quest/containers/scanline-web-app/components/slminputadapter.md "slminputadapter")
 - [SlmOutputAdapter](../systems/quest/containers/scanline-web-app/components/slmoutputadapter.md "slmoutputadapter")
 - [SlmVocabulary](../systems/quest/containers/scanline-web-app/components/slmvocabulary.md "slmvocabulary")
+- [WorldModelTarget](../systems/quest/containers/scanline-web-app/components/worldmodeltarget.md "worldmodeltarget")
