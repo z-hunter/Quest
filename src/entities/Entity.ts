@@ -20,6 +20,7 @@ export interface EntityData {
   colliderHeight?: number; // Added: Collision Box Height
   spriteName: string | null;
   color: string;
+  filled?: boolean;
   scale: number;
   refScale?: number;
   modelScale?: number; // User defined scale
@@ -142,6 +143,7 @@ export class Entity extends SceneObject {
   interactions: Record<string, string>; // Maps VERB -> ScriptID
   isTakeable: boolean;
   color: string;
+  filled: boolean = true;
   visible: boolean;
   spriteName: string | null;
   image: HTMLImageElement | null;
@@ -245,6 +247,7 @@ export class Entity extends SceneObject {
     'baseHeight',
     'spriteName',
     'color',
+    'filled',
     'scale',
     'refScale',
     'modelScale',
@@ -505,7 +508,7 @@ export class Entity extends SceneObject {
           height
         );
         ctx.restore();
-      } else {
+      } else if (this.filled) {
         ctx.fillStyle = this.color;
         ctx.fillRect(this.x - width / 2, this.y - height, width, height);
       }
@@ -515,7 +518,7 @@ export class Entity extends SceneObject {
       ctx.scale(this.flipX ? -1 : 1, this.flipY ? -1 : 1);
       ctx.drawImage(this.image, -width / 2, -height / 2, width, height);
       ctx.restore();
-    } else {
+    } else if (this.filled) {
       ctx.fillStyle = this.color;
       ctx.fillRect(this.x - width / 2, this.y - height, width, height);
     }
@@ -561,6 +564,7 @@ export class Entity extends SceneObject {
   load(data: any): void {
     this.startLoading();
     try {
+      this.filled = data.filled !== false;
       const hasAuthoredRefScale =
         typeof data.refScale === 'number' && Number.isFinite(data.refScale) && data.refScale > 0;
       // Special handling for missing baseWidth/baseHeight in old JSONs

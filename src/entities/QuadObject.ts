@@ -1043,7 +1043,6 @@ export class QuadObject extends Entity {
   farTextureBlur = 0;
 
   // Fill Props
-  filled: boolean = true;
   checkerboard: boolean = false;
   secondColor: string = '#000000';
 
@@ -1689,23 +1688,7 @@ export class QuadObject extends Entity {
   }
 
   hitTest(x: number, y: number): boolean {
-    // @ts-ignore
-    const scene = this.scene;
-    if (!scene) return false;
-
-    const hasPointerInteraction =
-      ComponentSystem.hasClickInteractionKeys(this) ||
-      this.components?.some(
-        (component) =>
-          ['Subtrigger', 'Subscene', 'Switch'].includes(component?.type) ||
-          ((component?.type === 'Exit' || component?.type === 'Portal') &&
-            component.portal === true)
-      );
-    if (
-      !hasPointerInteraction &&
-      ((!this.filled && !this.spriteName) || (this.runtimeOpacity ?? this.opacity) <= 0)
-    )
-      return false;
+    if ((this.runtimeOpacity ?? this.opacity) <= 0) return false;
     if (this.spriteName && this.image?.complete && (this.image.naturalWidth || this.image.width)) {
       const frame = this.animator?.getCurrentFrame();
       if (frame && frame.w > 0 && frame.h > 0) {

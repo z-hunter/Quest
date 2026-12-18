@@ -38,7 +38,7 @@ export const PROPERTIES_LABEL_TOOLTIPS: Record<string, string> = {
     'Base fill color for the object when no sprite is used, or the tint/fill color used by this visual mode.',
   'Blend Mode': 'Canvas blend mode used to combine this object with the scene behind it.',
   Opacity:
-    'Visual transparency. 0% keeps the object fully opaque; 100% makes it invisible and excluded from rendering.',
+    'Opacity ranges from 0 (invisible and ignored by mouse handlers in the editor and game) to 1 (fully opaque).',
   Blur: 'Blur radius in pixels. 0 px is sharp; higher values make the object softer.',
   Sprite:
     'Sprite asset used to render this object. Leave empty to keep the plain filled rectangle look.',

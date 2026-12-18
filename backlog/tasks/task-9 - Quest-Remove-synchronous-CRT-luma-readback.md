@@ -4,7 +4,7 @@ title: '[Quest] Remove synchronous CRT luma readback'
 status: To Do
 assignee: []
 created_date: '2026-12-17T00:55:02Z'
-updated_date: '2026-12-17T03:43:34Z'
+updated_date: '2026-12-18T00:29:01Z'
 labels: []
 dependencies: []
 references:
@@ -14,7 +14,7 @@ documentation:
   - src/core/Game.ts
   - src/core/Input.ts
   - tech-spec.md
-priority: medium
+priority: low
 type: spike
 ordinal: 8000
 ---

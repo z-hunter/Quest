@@ -169,6 +169,8 @@ Actor movement (`Actor.moveTo`) uses **A\* grid pathfinding** via `ActorNavigati
 3. **Entity draw** — `Entity.render()` draws sprites at their authored geometry. `QuadObject.render()` supplies its own per-vertex geometry (described below), including Retro Grid and texture projection.
 4. **Passes and overlays** — normal scene layer, optional subscene/focus layer, transient pickup effects, CRT/post-processing, and editor/debug overlays.
 
+Entity and Quad fill are independent of pointer bounds. `Entity.filled` defaults to `true`; disabling it hides only Entity's fallback color rectangle when no sprite is rendered. `hitTest()` on either type first rejects effective opacity `runtimeOpacity ?? opacity` when it is `0` or lower, then checks the object's geometry; textured objects additionally use the current sprite pixel alpha (values at or below `10/255` pass through). An empty object with positive opacity still catches clicks. `containsPoint()` remains a geometry query and ignores opacity.
+
 The important implementation consequence is that `QuadObject.getVisualVertices()` returns coordinates in the Quad's *inner* draw space, before step 2's outer global-P camera transform. It is not, by itself, the final canvas coordinate.
 
 #### Box3D occlusion and retained layers

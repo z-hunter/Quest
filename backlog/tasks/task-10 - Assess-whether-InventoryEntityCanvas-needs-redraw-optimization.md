@@ -4,12 +4,14 @@ title: Assess whether InventoryEntityCanvas needs redraw optimization
 status: To Do
 assignee: []
 created_date: '2026-12-17T21:59:04Z'
+updated_date: '2026-12-18T00:34:08Z'
 labels: []
 dependencies: []
 references:
   - src/components/inventory/InventoryEntityCanvas.tsx
 type: spike
 ordinal: 9000
+priority: low
 ---
 
 ## Description

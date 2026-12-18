@@ -62,6 +62,7 @@ function drawEntityToCanvas(canvas: HTMLCanvasElement, entity: Entity, size: num
     return;
   }
 
+  if (!entity.filled) return;
   ctx.fillStyle = entity.color || '#AAAAAA';
   ctx.fillRect(drawX, drawY, drawWidth, drawHeight);
 }

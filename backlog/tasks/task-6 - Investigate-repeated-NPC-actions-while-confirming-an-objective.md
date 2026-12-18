@@ -4,12 +4,14 @@ title: Investigate repeated NPC actions while confirming an objective
 status: To Do
 assignee: []
 created_date: '2026-12-16T01:06:54Z'
+updated_date: '2026-12-18T00:40:02Z'
 labels:
   - puppet-master
   - npc
 dependencies: []
 references:
   - TASK-5
+priority: low
 type: spike
 ordinal: 6000
 ---
