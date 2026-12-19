@@ -71,6 +71,7 @@ tests/
     resolution.test.ts
   scene/
     actor-move-events.test.ts
+    scene-preload.test.ts
     spatial-index.test.ts
     subscene-activation.test.ts
     subscene-cleanup.test.ts
@@ -194,6 +195,12 @@ Covers:
 - Exit components on Triggerbox, Entity and Quad;
 - actor-aware collider activation and Entry placement;
 - visual collider/parallax handling for Quad exits.
+
+#### `tests/scene/scene-preload.test.ts`
+
+Checks that entities and triggers share one load per switch sound and group text within a scene load. Reloading in development picks up edited text. Static web builds use the filenames published by Vite and skip the development file API. The Tauri test uses a mock bridge to check scene indexing and local files added after the build.
+
+The static test uses the filenames `Miles.json` and `#aaa.json` from `public/text/objects` with mocked responses. Verify the actual encoded URL in Vite Preview as described in [the performance baseline](docs/performance/baseline.md).
 
 #### `tests/scene/spatial-index.test.ts`
 

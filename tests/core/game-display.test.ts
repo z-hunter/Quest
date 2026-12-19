@@ -47,7 +47,28 @@ describe('Game SVS display lifecycle', () => {
   });
 
   it('clears SVS persistence only when output size changes and disposes once', () => {
-    const rendererCanvas = { width: 420, height: 300 };
+    let width = 420;
+    let height = 300;
+    const setWidth = vi.fn((value: number) => {
+      width = value;
+    });
+    const setHeight = vi.fn((value: number) => {
+      height = value;
+    });
+    const rendererCanvas = {
+      get width() {
+        return width;
+      },
+      set width(value: number) {
+        setWidth(value);
+      },
+      get height() {
+        return height;
+      },
+      set height(value: number) {
+        setHeight(value);
+      },
+    };
     const virtualScreen = { render: vi.fn(), clearPersistence: vi.fn(), dispose: vi.fn() };
     const game = {
       rendererCanvas,
@@ -61,8 +82,11 @@ describe('Game SVS display lifecycle', () => {
 
     Game.prototype.resize.call(game, 420, 300);
     Game.prototype.resize.call(game, 800, 600);
+    Game.prototype.resize.call(game, 800, 600);
     Game.prototype.destroy.call(game);
 
+    expect(setWidth).toHaveBeenCalledOnce();
+    expect(setHeight).toHaveBeenCalledOnce();
     expect(virtualScreen.clearPersistence).toHaveBeenCalledTimes(1);
     expect(virtualScreen.dispose).toHaveBeenCalledTimes(1);
     expect(game.sceneManager.dispose).toHaveBeenCalledOnce();

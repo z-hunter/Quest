@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { EditorSelectionManager } from '../../src/tools/editor/EditorSelectionManager';
+import { EditorTransformManager } from '../../src/tools/editor/EditorTransformManager';
+import { useEditorStore } from '../../src/store/editorStore';
 import { Box3DObject, rotateAroundAxis } from '../../src/entities/Box3DObject';
 import { QuadObject } from '../../src/entities/QuadObject';
 import { Entity } from '../../src/entities/Entity';
@@ -59,7 +61,101 @@ function setup() {
   return { scene, editor, manager: new EditorSelectionManager(editor) as any, game };
 }
 
+describe('Editor selection notifications', () => {
+  const initialState = useEditorStore.getState();
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    useEditorStore.setState(initialState);
+  });
+
+  function setupNotifications() {
+    const { editor, manager, scene, game } = setup();
+    const first = new Entity(game, 10, 20, 10, 10, 'First');
+    const second = new Entity(game, 30, 40, 10, 10, 'Second');
+    scene.entities.push(first, second);
+    game.editor = editor;
+    editor.enabled = true;
+    editor.selectionManager = manager;
+    editor.updateUIFromObject = useEditorStore.getState().incrementObjectVersion;
+    manager.selectedObject = first;
+    const frames: FrameRequestCallback[] = [];
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+      frames.push(callback)
+    );
+    const flush = () => frames.splice(0).forEach((callback) => callback(0));
+    return { editor, manager, game, first, second, flush };
+  }
+
+  it('publishes one synchronous version per group drag step with no frame echo', () => {
+    const { editor, manager, game, first, second, flush } = setupNotifications();
+    manager.setMultiSelection([first, second]);
+    game.bufferCanvas = { width: 100, height: 100 };
+    const transform = new EditorTransformManager(editor);
+    transform.isDragging = true;
+    const mouse = vi.spyOn(transform, 'getMousePos');
+    const start = useEditorStore.getState().objectVersion;
+    for (let step = 1; step <= 12; step++) {
+      mouse.mockReturnValue({ x: 50 + step, y: 50 });
+      transform.onMouseMove({} as MouseEvent);
+      expect(useEditorStore.getState().objectVersion).toBe(start + step);
+      flush();
+      expect(useEditorStore.getState().objectVersion).toBe(start + step);
+    }
+    expect([first.x, second.x]).toEqual([22, 42]);
+  });
+
+  it('skips the pending coordinate notification after an inspector refresh', () => {
+    const { first, editor, flush } = setupNotifications();
+    const start = useEditorStore.getState().objectVersion;
+    first.x++;
+    editor.updateUIFromObject();
+    flush();
+    expect(useEditorStore.getState().objectVersion).toBe(start + 1);
+  });
+
+  it('still batches script edits made after a synchronous refresh in the same frame', () => {
+    const { first, editor, flush } = setupNotifications();
+    const start = useEditorStore.getState().objectVersion;
+    first.x++;
+    editor.updateUIFromObject();
+    first.x++;
+    first.y++;
+    expect(useEditorStore.getState().objectVersion).toBe(start + 1);
+    flush();
+    expect(useEditorStore.getState().objectVersion).toBe(start + 2);
+  });
+});
+
 describe('EditorSelectionManager hierarchy payload', () => {
+  it('updates group positions and the inspector without refreshing the hierarchy on each move', () => {
+    const { scene, editor, manager, game } = setup();
+    const first = new Entity(game, 10, 20, 10, 10, 'First');
+    const second = new Entity(game, 30, 40, 10, 10, 'Second');
+    scene.entities.push(first, second);
+    const refresh = vi.spyOn(editor, 'refreshHierarchy');
+    manager.setMultiSelection([first, second]);
+    expect(refresh).toHaveBeenCalledOnce();
+    refresh.mockClear();
+    const update = vi.spyOn(editor, 'updateUIFromObject');
+
+    for (let step = 1; step <= 12; step++) {
+      expect(manager.applyGroupTransform(step, -step, 1)).toBe(true);
+      expect([first.x, first.y, second.x, second.y]).toEqual([
+        10 + step,
+        20 - step,
+        30 + step,
+        40 - step,
+      ]);
+    }
+    expect(update).toHaveBeenCalledTimes(12);
+    expect(refresh).not.toHaveBeenCalled();
+
+    manager.applyGroupTransform(12, -12, 2);
+    expect(refresh).toHaveBeenCalledOnce();
+    manager.applyGroupTransform(13, -12, 2);
+    expect(refresh).toHaveBeenCalledOnce();
+  });
+
   it('copies a Box3D with exact managed faces and selects only the copied root', () => {
     const { scene, editor, manager, game } = setup();
     const box = new Box3DObject(game, 'Box');

@@ -1,18 +1,15 @@
-import React, { useEffect, useState } from 'react';
-import { useGame } from '../../hooks/useGame';
+import React from 'react';
+import { useSpriteEditorGame } from '../../hooks/useGame';
 import { useEditorStore } from '../../store/editorStore';
 
 export const SpriteEditorPanel: React.FC = () => {
-  const { spriteVersion, hierarchyVersion, incrementSpriteVersion } = useEditorStore();
-  const game = useGame();
+  // Version changes re-render the panel to read the mutable sprite data.
+  useEditorStore((state) => state.spriteVersion);
+  useEditorStore((state) => state.hierarchyVersion);
+  const incrementSpriteVersion = useEditorStore((state) => state.incrementSpriteVersion);
+  const game = useSpriteEditorGame();
   const spriteEditor = game.spriteEditor;
   const uiScale = game.settings.editor?.uiScale || 1.0;
-
-  // Force re-render when spriteVersion changes
-  const [, setTick] = useState(0);
-  useEffect(() => {
-    setTick((v) => v + 1);
-  }, [spriteVersion, hierarchyVersion]);
 
   const handlePropChange = (field: string, value: any) => {
     (spriteEditor.sprite as any)[field] = value;
@@ -24,7 +21,10 @@ export const SpriteEditorPanel: React.FC = () => {
     <div className="sprite-panel" style={{ zIndex: 2000, fontSize: `${12 * uiScale}px` }}>
       <div className="sprite-panel-header">
         <span className="font-bold text-yellow-500">SPRITE EDITOR ({uiScale.toFixed(1)}x)</span>
-        <button className="e-btn e-btn-red e-btn-small" onClick={() => spriteEditor.toggle(false)}>
+        <button
+          className="e-btn e-btn-red e-btn-small"
+          onClick={() => game.requestEditorMode('game')}
+        >
           [X]
         </button>
       </div>
@@ -48,7 +48,7 @@ export const SpriteEditorPanel: React.FC = () => {
             <button
               className="e-btn"
               style={{ flex: 1 }}
-              onClick={() => spriteEditor.switchToSceneEditor()}
+              onClick={() => game.requestEditorMode('scene-editor')}
             >
               To Scene (F1)
             </button>

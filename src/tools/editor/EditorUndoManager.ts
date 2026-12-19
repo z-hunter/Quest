@@ -1,30 +1,39 @@
-import { SceneEditor } from '../SceneEditor';
+import type { IGame } from '../../core/IGame';
+import type { Scene } from '../../scene/Scene';
+import type { SceneEditor } from '../SceneEditor';
 
 export class EditorUndoManager {
-  private editor: SceneEditor;
+  private editor: SceneEditor | null = null;
+  private trackedScene: Scene | null = null;
   private undoStack: Array<{ sceneData: any; version: number }> = [];
   private redoStack: Array<{ sceneData: any; version: number }> = [];
   private readonly MAX_HISTORY = 50;
   private currentMutationVersion = 0;
   private savedMutationVersion = 0;
+  private readonly game: Pick<IGame, 'sceneManager' | 'showNotification'>;
 
-  constructor(editor: SceneEditor) {
+  constructor(game: Pick<IGame, 'sceneManager' | 'showNotification'>) {
+    this.game = game;
+  }
+
+  attach(editor: SceneEditor): void {
     this.editor = editor;
   }
 
   private captureCurrentState(): any {
-    const scene = this.editor.game.sceneManager.currentScene;
+    const scene = this.game.sceneManager.currentScene;
     if (!scene) return null;
     return JSON.parse(JSON.stringify(scene.toJSON()));
   }
 
   saveUndoState(): void {
-    const scene = this.editor.game.sceneManager.currentScene;
-    if (!scene) return;
+    this.ensureCurrentSceneBaseline();
+    const sceneData = this.captureCurrentState();
+    if (!sceneData) return;
 
     // Push current state to Undo Stack (Deep Clone)
     this.undoStack.push({
-      sceneData: this.captureCurrentState(),
+      sceneData,
       version: this.currentMutationVersion,
     });
 
@@ -47,7 +56,12 @@ export class EditorUndoManager {
     return this.currentMutationVersion !== this.savedMutationVersion;
   }
 
+  ensureCurrentSceneBaseline(): void {
+    if (this.trackedScene !== this.game.sceneManager.currentScene) this.resetForCleanScene();
+  }
+
   resetForCleanScene(): void {
+    this.trackedScene = this.game.sceneManager.currentScene;
     this.undoStack = [];
     this.redoStack = [];
     this.currentMutationVersion = 0;
@@ -55,8 +69,9 @@ export class EditorUndoManager {
   }
 
   restoreSceneState(data: any): void {
-    const scene = this.editor.game.sceneManager.currentScene;
-    if (!scene) return;
+    const editor = this.editor;
+    const scene = this.game.sceneManager.currentScene;
+    if (!editor || !scene) return;
     const previousId = scene.id;
     const previousFilename = scene.filename;
 
@@ -101,9 +116,9 @@ export class EditorUndoManager {
     if (data.soundEnv) scene.soundEnv = { ...data.soundEnv };
     if (
       (previousId !== scene.id || previousFilename !== scene.filename) &&
-      typeof this.editor.game.sceneManager.syncSceneRegistration === 'function'
+      typeof this.game.sceneManager.syncSceneRegistration === 'function'
     ) {
-      this.editor.game.sceneManager.syncSceneRegistration(
+      this.game.sceneManager.syncSceneRegistration(
         scene,
         previousId !== scene.id ? previousId : undefined,
         data,
@@ -113,7 +128,7 @@ export class EditorUndoManager {
 
     if (data.folders) {
       data.folders.forEach((fData: any) => {
-        this.editor.createObjectFromData({ ...fData, type: 'Folder' }, undefined, undefined, {
+        editor.createObjectFromData({ ...fData, type: 'Folder' }, undefined, undefined, {
           preserveBindings: true,
         });
       });
@@ -122,7 +137,7 @@ export class EditorUndoManager {
     // Restore Entities
     if (data.entities) {
       data.entities.forEach((eData: any) => {
-        this.editor.createObjectFromData(eData, undefined, undefined, { preserveBindings: true });
+        editor.createObjectFromData(eData, undefined, undefined, { preserveBindings: true });
       });
     }
 
@@ -130,7 +145,7 @@ export class EditorUndoManager {
     if (data.walkbox) {
       data.walkbox.forEach((wData: any) => {
         // @ts-ignore
-        this.editor.createObjectFromData({ ...wData, type: 'Walkbox' }, undefined, undefined, {
+        editor.createObjectFromData({ ...wData, type: 'Walkbox' }, undefined, undefined, {
           preserveBindings: true,
         });
       });
@@ -140,20 +155,21 @@ export class EditorUndoManager {
     if (data.triggerboxes) {
       data.triggerboxes.forEach((tData: any) => {
         // @ts-ignore
-        this.editor.createObjectFromData({ ...tData, type: 'Triggerbox' }, undefined, undefined, {
+        editor.createObjectFromData({ ...tData, type: 'Triggerbox' }, undefined, undefined, {
           preserveBindings: true,
         });
       });
     }
 
-    this.editor.selectObject(null);
-    this.editor.transformManager.drawMode = false;
-    this.editor.refreshHierarchy();
+    editor.selectObject(null);
+    editor.transformManager.drawMode = false;
+    editor.refreshHierarchy();
   }
 
   undo(): void {
+    if (!this.editor) return;
     if (this.undoStack.length === 0) {
-      this.editor.game.showNotification('Cannot Undo: Start of Buffer');
+      this.game.showNotification?.('Cannot Undo: Start of Buffer');
       return;
     }
 
@@ -170,12 +186,13 @@ export class EditorUndoManager {
     this.restoreSceneState(previousState.sceneData);
     this.currentMutationVersion = previousState.version;
 
-    this.editor.game.showNotification(`Undo (-${this.redoStack.length})`);
+    this.game.showNotification?.(`Undo (-${this.redoStack.length})`);
   }
 
   redo(): void {
+    if (!this.editor) return;
     if (this.redoStack.length === 0) {
-      this.editor.game.showNotification('Cannot Redo: End of Buffer');
+      this.game.showNotification?.('Cannot Redo: End of Buffer');
       return;
     }
 
@@ -193,9 +210,9 @@ export class EditorUndoManager {
     this.currentMutationVersion = nextState.version;
 
     if (this.redoStack.length === 0) {
-      this.editor.game.showNotification(`Redo (Latest)`);
+      this.game.showNotification?.(`Redo (Latest)`);
     } else {
-      this.editor.game.showNotification(`Redo (-${this.redoStack.length})`);
+      this.game.showNotification?.(`Redo (-${this.redoStack.length})`);
     }
   }
 }

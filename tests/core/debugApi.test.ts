@@ -1,12 +1,12 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { createDebugApi } from '../../src/debug/debugApi';
+import { Game } from '../../src/core/Game';
 import { useEditorStore } from '../../src/store/editorStore';
 import { createDefaultQuestSettings } from '../../src/core/displaySettings';
 
 describe('Quest Playwright Debug API', () => {
   let mockGame: any;
   let mockScene: any;
-  let mockCommandInput: HTMLInputElement;
   const originalDocument = globalThis.document;
 
   beforeEach(() => {
@@ -25,12 +25,6 @@ describe('Quest Playwright Debug API', () => {
       hierarchyVersion: 0,
       objectVersion: 0,
     });
-
-    mockCommandInput = {
-      disabled: false,
-      blur: vi.fn(),
-      focus: vi.fn(),
-    } as unknown as HTMLInputElement;
 
     const mockRenderer = {
       getBox3DDiagnostics: vi.fn(() => ({
@@ -117,16 +111,22 @@ describe('Quest Playwright Debug API', () => {
       }),
     };
 
-    mockGame = {
+    mockGame = Object.assign(Object.create(Game.prototype), {
+      editorModeRequest: 0,
+      requestedEditorMode: 'game',
       sceneManager: {
         currentScene: mockScene,
         loadScene: vi.fn().mockResolvedValue(undefined),
+        activateCurrentSceneScripts: vi.fn(),
       },
       editor: {
         enabled: false,
         toggle: vi.fn(function (this: any) {
           this.enabled = !this.enabled;
           useEditorStore.getState().toggle(this.enabled);
+          if (this.enabled) {
+            useEditorStore.getState().setSceneInfo(mockScene.name, mockScene.filename);
+          }
         }),
         refreshHierarchy: vi.fn(),
       },
@@ -174,14 +174,13 @@ describe('Quest Playwright Debug API', () => {
           this.isOpen = !this.isOpen;
         }),
       },
-      getCommandInput: () => mockCommandInput,
       submitGameplayInput: vi.fn().mockResolvedValue(undefined),
       saveSettings: vi.fn(),
       loadSettings: vi.fn(),
       update: vi.fn(),
       render: vi.fn(),
       loop: vi.fn(),
-    };
+    });
   });
 
   afterEach(() => {
@@ -202,7 +201,6 @@ describe('Quest Playwright Debug API', () => {
       expect(mockGame.spriteEditor.active).toBe(false);
       expect(useEditorStore.getState().enabled).toBe(true);
       expect(useEditorStore.getState().sceneName).toBe('Test Scene');
-      expect(mockCommandInput.disabled).toBe(true);
       expect(document.documentElement.dataset.questMode).toBe('scene-editor');
 
       // Switch to Sprite Editor
@@ -220,8 +218,37 @@ describe('Quest Playwright Debug API', () => {
       expect(mockGame.spriteEditor.active).toBe(false);
       expect(useEditorStore.getState().enabled).toBe(false);
       expect(useEditorStore.getState().spriteEditorEnabled).toBe(false);
-      expect(mockCommandInput.disabled).toBe(false);
       expect(document.documentElement.dataset.questMode).toBe('game');
+    });
+
+    it('does not open a pending editor after switching back to the game', async () => {
+      mockGame.spriteEditor = null;
+      const api = createDebugApi(mockGame);
+
+      const pending = api.modes.setMode('sprite-editor');
+      expect(pending).toBeInstanceOf(Promise);
+      expect(api.modes.getMode()).toBe('game');
+      expect(mockGame.isEditorModeRequested).toBe(true);
+      api.modes.setMode('game');
+      await pending;
+
+      expect(mockGame.spriteEditor).toBeNull();
+      expect(api.modes.getMode()).toBe('game');
+      expect(mockGame.isEditorModeRequested).toBe(false);
+      expect(mockGame.sceneManager.activateCurrentSceneScripts).toHaveBeenCalledOnce();
+    });
+
+    it('rejects a failed editor load and resumes scene scripts in the game', async () => {
+      mockGame.spriteEditor = null;
+      const error = new Error('Editor panels failed to load');
+      mockGame.loadEditorPanels = vi.fn().mockRejectedValueOnce(error);
+      const api = createDebugApi(mockGame);
+
+      await expect(api.modes.setMode('sprite-editor')).rejects.toBe(error);
+
+      expect(api.modes.getMode()).toBe('game');
+      expect(mockGame.isEditorModeRequested).toBe(false);
+      expect(mockGame.sceneManager.activateCurrentSceneScripts).toHaveBeenCalledOnce();
     });
   });
 

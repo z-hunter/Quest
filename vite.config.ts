@@ -21,6 +21,15 @@ export default defineConfig({
     react(),
     {
       name: 'fs-save-plugin',
+      configurePreviewServer(server) {
+        // Preview uses decodeURI, which leaves %23 encoded in group asset filenames.
+        server.middlewares.use((req, _res, next) => {
+          if (req.url?.startsWith('/text/objects/')) {
+            req.url = req.url.replace(/%23(?=[^?]*\.json(?:\?|$))/g, '#');
+          }
+          next();
+        });
+      },
       configureServer(server) {
         server.middlewares.use('/api/save', (req, res, next) => {
           if (req.method === 'POST') {

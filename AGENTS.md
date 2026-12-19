@@ -244,6 +244,16 @@ Use the narrowest meaningful checks first, then broaden based on risk:
 
 If the full suite fails on an unrelated existing issue, reproduce the failing test if useful, create/update a Backlog follow-up, and report it clearly.
 
+## Refactoring Reports
+
+After each refactoring stage, update these files together before handing off the work.
+
+- Append measurements to `docs/performance/baseline.md`. Record the date, revisions or working-copy changes, environment, scenario, sample count, units and aggregation. Preserve earlier results and distinguish measured changes from noise.
+- Update the relevant checklist in `docs/performance/review-plan.md` and link to the measurements.
+- Update `docs/performance/refactoring-report.md` in Russian. Summarize the problem, cause, fix, before/after values, percentage changes where meaningful, regression tests, limitations and open risks. Include regressions and inconclusive results. Link to available commits and tests. Label uncommitted measurements explicitly and add the resulting commit ID once known.
+
+Only compare equivalent scenarios. Mark missing measurements as pending and keep unrelated findings separate for user discussion.
+
 ## Autotests Recall Rule
 
 When working on mechanics/runtime-related code or architecture-sensitive changes in:

@@ -88,9 +88,10 @@ export class SceneEditor {
   public boundPasteHandler: (e: ClipboardEvent) => void;
   public boundWheelHandler: (e: WheelEvent) => void;
 
-  constructor(game: any) {
+  constructor(game: any, undoManager = new EditorUndoManager(game)) {
     this.game = game;
-    this.undoManager = new EditorUndoManager(this);
+    this.undoManager = undoManager;
+    this.undoManager.attach(this);
     this.selectionManager = new EditorSelectionManager(this);
     this.transformManager = new EditorTransformManager(this);
     this.persistenceManager = new EditorPersistenceManager(this);
@@ -114,10 +115,6 @@ export class SceneEditor {
     this.ui.initUI();
   }
 
-  initUI(): void {
-    this.ui.initUI();
-  }
-
   destroy(): void {
     this.ui.destroy();
   }
@@ -125,7 +122,7 @@ export class SceneEditor {
   lastCameraPos: { x: number; y: number; zoom: number } = { x: 0, y: 0, zoom: 1 };
 
   update(_deltaTime?: number): void {
-    this.persistenceManager.ensureCurrentSceneBaseline();
+    this.undoManager.ensureCurrentSceneBaseline();
 
     // Check for Camera changes to update UI
     if (this.game.sceneManager.currentScene) {
@@ -317,8 +314,7 @@ export class SceneEditor {
       return;
     }
 
-    // Allows opening editor with F1 or F5 even if disabled
-    if (!this.enabled && e.key !== 'F1' && e.key !== 'F5') return;
+    if (!this.enabled) return;
 
     if (
       this.enabled &&
@@ -338,23 +334,7 @@ export class SceneEditor {
       return;
     }
 
-    // F1: Toggle Scene Editor
-    if (e.key === 'F1') {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-
-      // Ensure Sprite Editor is closed if switching
-      if (this.game.spriteEditor && this.game.spriteEditor.active) {
-        this.game.spriteEditor.toggle(false);
-      }
-      this.toggle();
-      return;
-    } else if (e.key === 'F5') {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      this.game.spriteEditor.toggle();
-      return;
-    } else if (e.key === 'F9') {
+    if (e.key === 'F9') {
       e.preventDefault();
       this.selectObject('SETTINGS');
       return;
@@ -896,7 +876,7 @@ export class SceneEditor {
       newScene.scaling.enabled = true;
       this.game.sceneManager.addScene(newScene);
       this.game.sceneManager.switchTo(newScene.id);
-      this.persistenceManager.ensureCurrentSceneBaseline();
+      this.undoManager.ensureCurrentSceneBaseline();
       this.game.textAssets.ensureSceneAssetFile(newScene).catch((err: unknown) => {
         console.error('Failed to create default scene text asset:', err);
       });

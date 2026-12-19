@@ -7,7 +7,6 @@ import { readProjectFileExisting, saveProjectFile } from '../../platform/fileApi
 
 export class EditorPersistenceManager {
   private editor: SceneEditor;
-  private trackedSceneRef: object | null = null;
   private pendingSceneSave: Promise<boolean> | null = null;
   private pendingPortalLinks = new Map<
     string,
@@ -90,14 +89,6 @@ export class EditorPersistenceManager {
 
   constructor(editor: SceneEditor) {
     this.editor = editor;
-  }
-
-  ensureCurrentSceneBaseline(): void {
-    const scene = this.editor.game.sceneManager.currentScene;
-    if (!scene) return;
-    if (this.trackedSceneRef === scene) return;
-    this.trackedSceneRef = scene;
-    this.editor.undoManager.resetForCleanScene();
   }
 
   markSceneSaved(): void {
@@ -275,7 +266,6 @@ export class EditorPersistenceManager {
         this.editor.selectObject(null);
         const scene = this.editor.game.sceneManager.currentScene;
         if (scene) {
-          this.trackedSceneRef = scene;
           this.editor.undoManager.resetForCleanScene();
           this.reportSceneSpatialValidation('load');
         }

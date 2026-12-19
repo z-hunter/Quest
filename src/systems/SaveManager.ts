@@ -36,6 +36,9 @@ export class SaveManager {
     const normalizedName = SaveManager.normalizeName(name);
     const currentScene = this.game.sceneManager.currentScene;
     if (!currentScene) throw new Error('Cannot save: no current scene is loaded.');
+    if (this.game.sceneManager.hasDeferredSceneScripts) {
+      throw new Error('Cannot save before scene startup. Return to game mode and try again.');
+    }
     const scenes: SavedSceneDelta[] = [];
     const authoredSceneHashes: Record<string, string> = {};
     for (const source of this.game.sceneManager.getSaveSceneSources()) {
@@ -183,6 +186,9 @@ export class SaveManager {
     this.game.parser.pendingState = this.clone(parsed.parser.pendingState);
     this.game.npcPuppetMaster.importSaveState(parsed.npcPuppetMaster);
     this.game.console.fromJSON(parsed.console);
+    if (parsed.sceneProgress?.gameStarted === false) {
+      this.game.sceneManager.activateCurrentSceneScripts();
+    }
   }
 
   private clone<T>(value: T): T {

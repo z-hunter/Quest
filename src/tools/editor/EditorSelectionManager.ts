@@ -1149,11 +1149,13 @@ export class EditorSelectionManager {
       quad.y = Math.round(cy);
     });
 
+    const scaleChanged = this._groupTransform.scale !== sx;
     this._groupTransform.offsetX = offsetX;
     this._groupTransform.offsetY = offsetY;
     this._groupTransform.scale = sx;
     this.editor.updateUIFromObject();
-    this.editor.refreshHierarchy();
+    // Translation changes coordinates only, so the hierarchy rows stay valid.
+    if (scaleChanged) this.editor.refreshHierarchy();
     return true;
   }
 
@@ -1648,7 +1650,7 @@ export class EditorSelectionManager {
     }
   }
 
-  private dirty = false;
+  private pendingObjectVersion: number | null = null;
   private _selectedObject: SceneObject | null = null;
 
   get selectedObject(): SceneObject | null {
@@ -1664,12 +1666,17 @@ export class EditorSelectionManager {
     const isInMulti = this.hasMultiSelection() && this.isInMultiSelection(obj);
     if (!isPrimary && !isInMulti) return;
 
-    if (!this.dirty) {
-      this.dirty = true;
-      requestAnimationFrame(() => {
-        useEditorStore.getState().incrementObjectVersion();
-        this.dirty = false;
-      });
-    }
+    // A synchronous editor refresh covers mutations up to that point. A later
+    // script edit in the same frame still needs its own notification.
+    const framePending = this.pendingObjectVersion !== null;
+    this.pendingObjectVersion = useEditorStore.getState().objectVersion;
+    if (framePending) return;
+
+    requestAnimationFrame(() => {
+      const state = useEditorStore.getState();
+      const needsRefresh = state.objectVersion === this.pendingObjectVersion;
+      this.pendingObjectVersion = null;
+      if (needsRefresh) state.incrementObjectVersion();
+    });
   }
 }

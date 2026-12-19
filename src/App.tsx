@@ -1,44 +1,91 @@
-import { useState, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import settingsStylesUrl from 'scanline-virtual-screen/react/styles.css?url&no-inline';
 import { GameCanvas } from './components/GameCanvas';
 import { UIOverlay } from './components/UIOverlay';
-import { HierarchyPanel } from './components/editor/HierarchyPanel';
-import { PropertiesPanel } from './components/editor/PropertiesPanel';
-import { EditorBottomMenu } from './components/editor/EditorBottomMenu';
-import { SpritePropertiesPanel } from './components/tools/SpritePropertiesPanel';
-import { SpriteBottomMenu } from './components/tools/SpriteBottomMenu';
 import { PlayerInventoryPanel } from './components/inventory/PlayerInventoryPanel';
 import { useEditorStore } from './store/editorStore';
-import { Game } from './core/Game';
+import { Game, SPRITE_EDITOR_HASH } from './core/Game';
 import './index.css';
 import './editor.css';
 
+let settingsStylesLoad: Promise<void> | undefined;
+
+function loadSettingsStyles(): Promise<void> {
+  // Vite remembers failed CSS preloads. Own this link so a retry can request it again.
+  return (settingsStylesLoad ??= new Promise<void>((resolve, reject) => {
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = settingsStylesUrl;
+    link.addEventListener('load', () => resolve(), { once: true });
+    link.addEventListener(
+      'error',
+      () => {
+        link.remove();
+        reject(new Error(`Could not load editor settings styles from ${settingsStylesUrl}`));
+      },
+      { once: true }
+    );
+    document.head.append(link);
+  }).catch((error) => {
+    settingsStylesLoad = undefined;
+    throw error;
+  }));
+}
+
+async function loadScenePanels() {
+  const [{ HierarchyPanel }, { PropertiesPanel }, { EditorBottomMenu }] = await Promise.all([
+    import('./components/editor/HierarchyPanel'),
+    import('./components/editor/PropertiesPanel'),
+    import('./components/editor/EditorBottomMenu'),
+    loadSettingsStyles(),
+  ]);
+  return { HierarchyPanel, PropertiesPanel, EditorBottomMenu };
+}
+
+async function loadSpritePanels() {
+  const [{ SpritePropertiesPanel }, { SpriteBottomMenu }] = await Promise.all([
+    import('./components/tools/SpritePropertiesPanel'),
+    import('./components/tools/SpriteBottomMenu'),
+  ]);
+  return { SpritePropertiesPanel, SpriteBottomMenu };
+}
+
 function App() {
   const [game, setGame] = useState<Game | null>(null);
-  const { enabled: editorEnabled, spriteEditorEnabled, toggleSpriteEditor } = useEditorStore();
+  const [scenePanels, setScenePanels] = useState<Awaited<
+    ReturnType<typeof loadScenePanels>
+  > | null>(null);
+  const [spritePanels, setSpritePanels] = useState<Awaited<
+    ReturnType<typeof loadSpritePanels>
+  > | null>(null);
+  const editorEnabled = useEditorStore((state) => state.enabled);
+  const spriteEditorEnabled = useEditorStore((state) => state.spriteEditorEnabled);
+
+  const handleGameInit = useCallback((game: Game) => {
+    game.loadEditorPanels = (mode) =>
+      mode === 'scene-editor'
+        ? loadScenePanels().then(setScenePanels)
+        : loadSpritePanels().then(setSpritePanels);
+    setGame(game);
+  }, []);
 
   useEffect(() => {
+    if (!game) return;
     const handleHashChange = () => {
-      const active = window.location.hash === '#sprite-editor';
-      if (game) game.spriteEditor.toggle(active);
-      else toggleSpriteEditor(active);
+      if (window.location.hash === SPRITE_EDITOR_HASH) {
+        game.requestEditorMode('sprite-editor');
+      } else {
+        game.closeSpriteEditor();
+      }
     };
-    handleHashChange();
+    if (window.location.hash === SPRITE_EDITOR_HASH) handleHashChange();
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
-  }, [game, toggleSpriteEditor]);
-
-  useEffect(() => {
-    if (!spriteEditorEnabled && window.location.hash === '#sprite-editor') {
-      window.location.hash = '';
-    }
-  }, [spriteEditorEnabled]);
+  }, [game]);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      const isSceneDirty = Game.instance?.editor?.persistenceManager?.isCurrentSceneDirty?.();
-      const isSpriteDirty = Game.instance?.spriteEditor?.isDirty;
-
-      if (isSceneDirty || isSpriteDirty) {
+      if (Game.instance?.hasUnsavedEditorChanges()) {
         e.preventDefault();
         e.returnValue = 'You have unsaved changes. Are you sure you want to leave?';
         return e.returnValue;
@@ -49,42 +96,32 @@ function App() {
   }, []);
 
   const showLayout = (editorEnabled || spriteEditorEnabled) && game !== null;
+  const sceneLayout = showLayout && editorEnabled && !spriteEditorEnabled ? scenePanels : null;
+  const spriteLayout = showLayout && spriteEditorEnabled ? spritePanels : null;
 
   return (
     <div className="app-container">
       <div className="workspace-row">
-        {/* Left Panel - Hierarchy or Empty/SpriteList */}
-        {showLayout && (editorEnabled && !spriteEditorEnabled ? <HierarchyPanel /> : null)}
-        {/* TODO: Sprite List? */}
+        {sceneLayout && <sceneLayout.HierarchyPanel />}
 
         {/* Center Column: Game + Bottom Menu */}
         <div className="editor-center-column">
           {/* Center Game Area */}
           <div className="game-wrapper">
             <div id="game-container">
-              <GameCanvas onGameInit={setGame} />
+              <GameCanvas onGameInit={handleGameInit} />
               {/* UIOverlay sits ABSOLUTELY on top of the GameCanvas inside this wrapper */}
               <UIOverlay game={game} />
               {!showLayout && game ? <PlayerInventoryPanel game={game} /> : null}
             </div>
           </div>
 
-          {/* Bottom Bar - moved INSIDE the center column */}
-          {showLayout &&
-            (spriteEditorEnabled ? (
-              <SpriteBottomMenu />
-            ) : editorEnabled ? (
-              <EditorBottomMenu />
-            ) : null)}
+          {spriteLayout && <spriteLayout.SpriteBottomMenu />}
+          {sceneLayout && <sceneLayout.EditorBottomMenu />}
         </div>
 
-        {/* Right Panel - Properties */}
-        {showLayout &&
-          (spriteEditorEnabled ? (
-            <SpritePropertiesPanel />
-          ) : editorEnabled ? (
-            <PropertiesPanel />
-          ) : null)}
+        {spriteLayout && <spriteLayout.SpritePropertiesPanel />}
+        {sceneLayout && <sceneLayout.PropertiesPanel />}
       </div>
     </div>
   );

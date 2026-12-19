@@ -10,7 +10,7 @@ import type { EntryTrigger } from '../entities/TriggerComponents';
 import type { PortalComponent } from '../systems/ComponentSystem';
 import { QuadObject } from '../entities/QuadObject';
 import { Box3DObject } from '../entities/Box3DObject';
-import { listProjectFiles } from '../platform/fileApi';
+import { isTauriRuntime, listProjectFiles } from '../platform/fileApi';
 import { Folder } from '../entities/Folder';
 import { SoundManager } from '../systems/SoundManager';
 import { stopPortalSoundsOutside } from '../systems/PortalSound';
@@ -167,7 +167,8 @@ export class SceneManager {
         `, image cache budget: ${this.bytesToMb(memoryProfile.imageCacheBudgetBytes)}MB`
     );
 
-    this.registryReady = this.refreshSceneRegistry();
+    this.registryReady =
+      import.meta.env.DEV || isTauriRuntime() ? this.refreshSceneRegistry() : Promise.resolve();
   }
 
   addScene(scene: Scene): void {
@@ -527,13 +528,7 @@ export class SceneManager {
     this.syncAssetCacheState();
     this.game.inventoryManager?.handleSceneChange?.();
     StateEventSystem.dispatchSceneStateEvents(this.game, scene, 'scene-load');
-    if (
-      activateScripts &&
-      !this.restoringSavedScenes &&
-      !this.game.editor?.enabled &&
-      !(this.game as any).spriteEditor?.active &&
-      scene.player
-    ) {
+    if (activateScripts && this.canActivateSceneScripts(scene)) {
       this.activateSceneScripts(scene);
       if (this.currentScene !== scene) return;
     }
@@ -549,17 +544,36 @@ export class SceneManager {
   }
 
   activateCurrentSceneScripts(): void {
-    if (
-      !this.restoringSavedScenes &&
-      !this.game.editor?.enabled &&
-      !(this.game as any).spriteEditor?.active &&
-      this.currentScene?.player
-    ) {
-      const scene = this.currentScene;
-      this.activateSceneScripts(scene);
-      if (this.currentScene !== scene) return;
-      if (this.sceneEnterDispatchedFor !== scene) this.pendingSceneEnter = scene;
+    const scene = this.currentScene;
+    if (!this.canActivateSceneScripts(scene)) return;
+    this.activateSceneScripts(scene);
+    if (this.currentScene === scene && this.sceneEnterDispatchedFor !== scene) {
+      this.pendingSceneEnter = scene;
     }
+  }
+
+  get hasDeferredSceneScripts(): boolean {
+    const scene = this.currentScene;
+    return (
+      !!scene?.player &&
+      this.isEditorActiveOrRequested() &&
+      (!this.gameStarted ||
+        (!!scene.scripts?.firstEnter &&
+          !this.firstEnteredSceneIds.has(scene.id) &&
+          !this.quarantinedFirstEnterSceneIds.has(scene.id)))
+    );
+  }
+
+  private canActivateSceneScripts(scene: Scene | null): scene is Scene {
+    return !!scene?.player && !this.restoringSavedScenes && !this.isEditorActiveOrRequested();
+  }
+
+  private isEditorActiveOrRequested(): boolean {
+    return !!(
+      this.game.isEditorModeRequested ||
+      this.game.editor?.enabled ||
+      (this.game as any).spriteEditor?.active
+    );
   }
 
   getSceneScriptProgress(): SceneScriptProgress {
@@ -815,9 +829,10 @@ export class SceneManager {
       this.syncSceneRegistration(newScene, undefined, data);
       this.cacheScene(newScene, false);
       this.switchTo(newScene.id, undefined, activateScripts);
-      await this.preloadSwitchSounds(newScene);
-      if (this.disposed) return;
-      await this.game.textAssets.preloadScene(newScene);
+      await Promise.all([
+        this.preloadSwitchSounds(newScene),
+        this.game.textAssets.preloadScene(newScene),
+      ]);
       if (this.disposed) return;
       StateEventSystem.syncSceneStateParserNotes(this.game, newScene);
       this.syncSceneRegistration(newScene, undefined, newScene.toJSON(), !hasLifecycleScripts);
@@ -834,24 +849,17 @@ export class SceneManager {
   }
 
   private async preloadSwitchSounds(scene: Scene): Promise<void> {
-    const promises: Promise<void>[] = [];
-    const allObjects = [...scene.entities, ...scene.triggerboxes];
+    const sounds = new Set<string>();
     const soundManager = SoundManager.getInstance();
-
-    allObjects.forEach((obj) => {
-      if (obj.components) {
-        obj.components.forEach((comp: any) => {
-          if (comp.type === 'Switch') {
-            if (comp.sound1)
-              promises.push(soundManager.loadSound(comp.sound1, `/sounds/${comp.sound1}`));
-            if (comp.sound2)
-              promises.push(soundManager.loadSound(comp.sound2, `/sounds/${comp.sound2}`));
-          }
-        });
+    for (const obj of [...scene.entities, ...scene.triggerboxes]) {
+      for (const comp of obj.components ?? []) {
+        if (comp.type !== 'Switch') continue;
+        if (comp.sound1) sounds.add(comp.sound1);
+        if (comp.sound2) sounds.add(comp.sound2);
       }
-    });
+    }
 
-    await Promise.all(promises);
+    await Promise.all([...sounds].map((name) => soundManager.loadSound(name, `/sounds/${name}`)));
   }
 
   syncSceneRegistration(
