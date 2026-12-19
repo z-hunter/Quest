@@ -48,11 +48,23 @@ export const SectionScriptEvents: React.FC<{ stateOnly?: boolean }> = ({ stateOn
     incrementObjectVersion();
   };
 
+  const setInteractionParams = (key: string, params: string) => {
+    if (!o.interactionParams) o.interactionParams = {};
+    o.interactionParams[key] = params;
+    if (selectedObject) {
+      if (!selectedObject.interactionParams) selectedObject.interactionParams = {};
+      selectedObject.interactionParams[key] = params;
+    }
+    incrementObjectVersion();
+  };
+
   const deleteInteraction = (key: string) => {
     if (o.interactions) delete o.interactions[key];
     if (selectedObject?.interactions) {
       delete selectedObject.interactions[key];
     }
+    if (o.interactionParams) delete o.interactionParams[key];
+    if (selectedObject?.interactionParams) delete selectedObject.interactionParams[key];
     incrementObjectVersion();
   };
 
@@ -62,6 +74,14 @@ export const SectionScriptEvents: React.FC<{ stateOnly?: boolean }> = ({ stateOn
     if (!renamed) return;
     if (selectedObject?.interactions) {
       renameInteractionKey(selectedObject.interactions, oldKey, newKey);
+    }
+    if (o.interactionParams?.[oldKey] !== undefined) {
+      o.interactionParams[newKey] = o.interactionParams[oldKey];
+      delete o.interactionParams[oldKey];
+    }
+    if (selectedObject?.interactionParams?.[oldKey] !== undefined) {
+      selectedObject.interactionParams[newKey] = selectedObject.interactionParams[oldKey];
+      delete selectedObject.interactionParams[oldKey];
     }
     incrementObjectVersion();
   };
@@ -135,6 +155,14 @@ export const SectionScriptEvents: React.FC<{ stateOnly?: boolean }> = ({ stateOn
               onChange={(e) => {
                 setInteractionScript(verb, e.target.value);
               }}
+            />
+            <input
+              type="text"
+              className="e-input"
+              style={{ flex: '1 1 120px', minWidth: '90px', fontSize: '0.85em', marginLeft: '3px' }}
+              placeholder="Params (comma-separated)"
+              value={o.interactionParams?.[verb] || ''}
+              onChange={(e) => setInteractionParams(verb, e.target.value)}
             />
             <button
               className="e-btn e-btn-red e-action-delete-btn"

@@ -116,6 +116,7 @@ export type NpcPlanInterruptCondition =
     }
   | {
       type: 'WORLD_CHANGED';
+      implicit?: boolean;
     }
   | {
       type: 'STATE_CHANGED';
@@ -155,6 +156,7 @@ export type NpcPuppetMasterResponse = {
 
 export type NpcActorContext = {
   id: string;
+  sceneCommands?: import('./ActorCommandExecutor').ActorCommandAffordance[];
   title?: string;
   lore?: string;
   objectives?: NpcObjective[];
@@ -242,9 +244,17 @@ export type NpcActorContext = {
     exit?: {
       targetSceneId: string;
       targetEntryId?: string;
+      targetPortalId?: string;
+      targetObjectId?: string;
+      targetX?: number;
+      targetY?: number;
+      entryX?: number;
+      entryY?: number;
+      entryParallax?: number;
       targetSceneTitle?: string;
       portal: boolean;
       collider: boolean;
+      depthTolerance?: number;
     };
   }>;
 };
@@ -258,9 +268,17 @@ export type NpcStaticEntityContext = {
   exit?: {
     targetSceneId: string;
     targetEntryId?: string;
+    targetPortalId?: string;
+    targetObjectId?: string;
+    targetX?: number;
+    targetY?: number;
+    entryX?: number;
+    entryY?: number;
+    entryParallax?: number;
     targetSceneTitle?: string;
     portal: boolean;
     collider: boolean;
+    depthTolerance?: number;
   };
   inspection?: string[];
   switch?: {
@@ -361,6 +379,7 @@ export type NpcPlanExecutionOutcome = {
   relation?: 'in' | 'on' | 'under' | 'behind' | null;
   actionType?: NpcPlanStep['type'];
   worldChanged?: boolean;
+  expectedWorldChange?: boolean;
   discoveredEntityIds?: string[];
   repeatKey?: string;
   repeatCount?: number;

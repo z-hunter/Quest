@@ -4,6 +4,27 @@ import type { Actor } from '../entities/Actor';
 import type { Scene } from '../scene/Scene';
 
 export class ScriptEventSystem {
+  static dispatchOnSceneEnter(game: IGame, scene: Scene): void {
+    for (const entity of scene.entities) {
+      if (entity.disabled) continue;
+
+      const dispatched = new Set<string>();
+      for (const [event, rawScriptId] of Object.entries(entity.interactions || {})) {
+        const scriptId = typeof rawScriptId === 'string' ? rawScriptId.trim() : '';
+        if (!scriptId || dispatched.has(scriptId) || !ScriptRegistry.hasSceneEnterHandler(scriptId))
+          continue;
+        dispatched.add(scriptId);
+        ScriptRegistry.executeSceneEnter(scriptId, {
+          game,
+          entity,
+          scene,
+          args: { event: 'scene-enter', bindingEvent: event },
+          params: ScriptRegistry.parseParams(entity.interactionParams?.[event] || ''),
+        });
+      }
+    }
+  }
+
   static dispatchOnActorMove(
     game: IGame,
     scene: Scene,
@@ -12,7 +33,7 @@ export class ScriptEventSystem {
     position: { x: number; y: number }
   ): void {
     for (const entity of scene.entities) {
-      if (entity.disabled || !entity.visible || (entity.opacity ?? 1) <= 0) continue;
+      if (entity.disabled || !entity.visible) continue;
 
       for (const [event, rawScriptId] of Object.entries(entity.interactions || {})) {
         const scriptId = typeof rawScriptId === 'string' ? rawScriptId.trim() : '';
@@ -27,6 +48,7 @@ export class ScriptEventSystem {
           entity,
           scene,
           args: { actor, previousPosition, position },
+          params: ScriptRegistry.parseParams(entity.interactionParams?.[event] || ''),
         });
       }
     }

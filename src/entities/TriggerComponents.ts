@@ -1,4 +1,8 @@
-import { ComponentSystem, type StateComponent } from '../systems/ComponentSystem';
+import {
+  ComponentSystem,
+  type StateComponent,
+  type PortalComponent,
+} from '../systems/ComponentSystem';
 
 export interface TriggerComponent {
   type: string;
@@ -57,11 +61,39 @@ export type AnyTriggerComponent =
   | StateComponent
   | Subtrigger
   | ExitTrigger
-  | EntryTrigger;
+  | EntryTrigger
+  | PortalComponent;
 
 export function normalizeTriggerComponent(component: any): AnyTriggerComponent | null {
   if (!component || typeof component !== 'object' || typeof component.type !== 'string') {
     return null;
+  }
+
+  if (component.type === 'Portal') {
+    const result: PortalComponent = {
+      type: 'Portal',
+      targetSceneId: typeof component.targetSceneId === 'string' ? component.targetSceneId : '',
+      targetPortalId: typeof component.targetPortalId === 'string' ? component.targetPortalId : '',
+    };
+    for (const key of [
+      'entryOffsetX',
+      'entryOffsetY',
+      'entryParallax',
+      'entryLayer',
+      'depthTolerance',
+    ] as const) {
+      if (typeof component[key] === 'number' && Number.isFinite(component[key]))
+        result[key] = component[key];
+    }
+    for (const key of ['collider', 'portal'] as const) {
+      if (typeof component[key] === 'boolean') result[key] = component[key];
+    }
+    for (const key of ['exitSound', 'entrySound'] as const) {
+      if (typeof component[key] === 'string') result[key] = component[key];
+    }
+    if (['up', 'down', 'left', 'right'].includes(component.entryDirection))
+      result.entryDirection = component.entryDirection;
+    return result;
   }
 
   if (component.type === 'Exit') {

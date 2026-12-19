@@ -1,5 +1,5 @@
 import { Actor } from '../entities/Actor';
-import { Entity } from '../entities/Entity';
+import { Entity, type EntityData } from '../entities/Entity';
 import { QuadObject } from '../entities/QuadObject';
 import {
   createBox3DSurfaceAnchor,
@@ -9,6 +9,7 @@ import {
 import type { ShadowComponent } from './ShadowSystem';
 import type { SceneSystemContext } from './types';
 import { toVisualPosition, toWorldPosition } from '../utils/Parallax';
+import { Geometry } from '../utils/Geometry';
 
 export interface ThreeDParallaxComponent {
   type: '3d-parallax';
@@ -26,8 +27,149 @@ interface SurfaceParallaxBinding {
 const SURFACE_PARALLAX_BINDING = '__surfaceParallaxBinding';
 const SURFACE_PARALLAX_VERTEX_BINDINGS = '__surfaceParallaxVertexBindings';
 const EPSILON = 0.000001;
+const LEGACY_EDGE_TOLERANCE = 12;
+
+type SavedSurfaceAnchor = NonNullable<EntityData['surfaceAnchor']>;
+
+function isSavedSurfaceAnchor(value: unknown): value is SavedSurfaceAnchor {
+  if (!value || typeof value !== 'object') return false;
+  const { parentNodeId, u, v } = value as Partial<SavedSurfaceAnchor>;
+  return (
+    typeof parentNodeId === 'string' &&
+    typeof u === 'number' &&
+    u >= 0 &&
+    u <= 1 &&
+    typeof v === 'number' &&
+    v >= 0 &&
+    v <= 1
+  );
+}
 
 export class ThreeDParallaxSystem {
+  static getSavedPropAnchor(
+    scene: SceneSystemContext,
+    target: Entity
+  ): SavedSurfaceAnchor | undefined {
+    if (target.type !== 'Static' && target.type !== 'Entity') return;
+    const binding = (target as any)[SURFACE_PARALLAX_BINDING] as SurfaceParallaxBinding | undefined;
+    if (!binding) return;
+    const surface = scene.getNearestSpatialQuadWithComponent(target, '3d-parallax');
+    if (!surface || binding.quadName !== surface.name) return;
+    if (
+      Math.abs(target.x - binding.worldX) <= EPSILON &&
+      Math.abs(target.y - binding.worldY) <= EPSILON
+    ) {
+      return { parentNodeId: surface.name, u: binding.u, v: binding.v };
+    }
+
+    // Saving can happen before the next update after an editor drag.
+    const point = surface.getGridPointAt(binding.u, binding.v, true);
+    const metrics = surface.getSurfaceMetricsAt(
+      point.x + target.x - binding.worldX,
+      point.y + target.y - binding.worldY,
+      true
+    );
+    if (metrics) return { parentNodeId: surface.name, u: metrics.u, v: metrics.v };
+  }
+
+  static restorePropAnchor(scene: SceneSystemContext, target: Entity, saved: unknown): void {
+    if (target.type !== 'Static' && target.type !== 'Entity') return;
+    const surface = scene.getNearestSpatialQuadWithComponent(target, '3d-parallax');
+    if (!surface || surface.vertices.length < 4) return;
+    const camera = scene.camera;
+    const local =
+      isSavedSurfaceAnchor(saved) && saved.parentNodeId === surface.name
+        ? saved
+        : this.getLegacyPropAnchor(
+            surface,
+            toVisualPosition(target, camera, target.parallax),
+            target.parallax
+          );
+    if (!local) return;
+
+    const previous = (target as any)[SURFACE_PARALLAX_BINDING] as
+      | SurfaceParallaxBinding
+      | undefined;
+    this.reconcileTarget(target, surface, camera.x, camera.y, surface, {
+      quadName: surface.name,
+      u: local.u,
+      v: local.v,
+      worldX: target.x,
+      worldY: target.y,
+      originalParallax:
+        previous?.quadName === surface.name ? previous.originalParallax : target.parallax,
+    });
+    target.update(0);
+  }
+
+  private static getLegacyPropAnchor(
+    quad: QuadObject,
+    point: { x: number; y: number },
+    savedParallax: number
+  ): { u: number; v: number } | null | undefined {
+    const direct = quad.getSurfaceMetricsAt(point.x, point.y, true);
+    if (direct) return direct;
+
+    const vertices = quad.getVisualVertices();
+    let distance = LEGACY_EDGE_TOLERANCE;
+    let edgePoint: { x: number; y: number } | undefined;
+    for (let index = 0; index < vertices.length; index++) {
+      const closest = Geometry.getClosestPointOnSegment(
+        point,
+        vertices[index],
+        vertices[(index + 1) % vertices.length]
+      );
+      const nextDistance = Math.hypot(closest.x - point.x, closest.y - point.y);
+      if (nextDistance < distance) {
+        distance = nextDistance;
+        edgePoint = closest;
+      }
+    }
+    if (!edgePoint) return;
+
+    // On a steep perspective edge the closest screen point can be much deeper
+    // than the saved prop. Prefer a nearby point at the stored depth.
+    const corners = [
+      [0, 0],
+      [1, 0],
+      [1, 1],
+      [0, 1],
+    ];
+    let depthDistance = LEGACY_EDGE_TOLERANCE;
+    let depthAnchor: { u: number; v: number } | undefined;
+    for (let index = 0; index < corners.length; index++) {
+      const [u0, v0] = corners[index];
+      const [u1, v1] = corners[(index + 1) % corners.length];
+      const p0 = quad.getParallaxAtGrid(u0, v0);
+      const p1 = quad.getParallaxAtGrid(u1, v1);
+      if (Math.abs(p1 - p0) <= EPSILON) continue;
+      const t = (savedParallax - p0) / (p1 - p0);
+      if (!(t >= 0 && t <= 1)) continue;
+      const u = u0 + (u1 - u0) * t;
+      const v = v0 + (v1 - v0) * t;
+      const projected = quad.getGridPointAt(u, v, true);
+      const nextDistance = Math.hypot(projected.x - point.x, projected.y - point.y);
+      if (nextDistance < depthDistance) {
+        depthAnchor = { u, v };
+        depthDistance = nextDistance;
+      }
+    }
+    if (depthAnchor) {
+      return {
+        u: Math.max(EPSILON, Math.min(1 - EPSILON, depthAnchor.u)),
+        v: Math.max(EPSILON, Math.min(1 - EPSILON, depthAnchor.v)),
+      };
+    }
+
+    const center = quad.getGridPointAt(0.5, 0.5, true);
+    // Move just inside the edge for the strict polygon containment check.
+    return quad.getSurfaceMetricsAt(
+      edgePoint.x + (center.x - edgePoint.x) * 0.0001,
+      edgePoint.y + (center.y - edgePoint.y) * 0.0001,
+      true
+    );
+  }
+
   static clearTargetBinding(target: Entity): void {
     delete (target as any)[SURFACE_PARALLAX_BINDING];
     delete (target as any).__box3dSurfaceAnchor;

@@ -5,6 +5,14 @@ import type { IGame } from '../core/IGame';
 import { toVisualPosition, toWorldPosition } from '../utils/Parallax';
 import { Geometry } from '../utils/Geometry';
 import type { SceneObject } from './SceneObject';
+import type { QuadObject } from './QuadObject';
+import type { Scene } from '../scene/Scene';
+
+interface SurfaceWaypoint {
+  surface: QuadObject;
+  u: number;
+  v: number;
+}
 
 export type ActorState = 'idle' | 'walk' | 'talk' | 'interact' | string;
 export type ActorDirection = 'up' | 'down' | 'left' | 'right';
@@ -98,6 +106,7 @@ export class Actor extends Entity {
   target: { x: number; y: number } | null;
   visualTarget: { x: number; y: number } | null;
   route: { x: number; y: number }[];
+  private surfaceRoute: Array<SurfaceWaypoint | null> = [];
   routeIndex: number;
   lastMoveResult: ActorMoveResult;
   readonly type: string = 'Actor';
@@ -218,6 +227,7 @@ export class Actor extends Entity {
 
   moveTo(x: number, y: number): ActorMoveResult {
     this.lastRouteBlockDiagnostic = null;
+    this.surfaceRoute = [];
     const target = { x, y };
     if (Math.abs(x - this.x) < 1.0 && Math.abs(y - this.y) < 1.0) {
       this.stopWithMoveResult(this.createMoveResult('arrived', 'arrived', target, []));
@@ -290,14 +300,18 @@ export class Actor extends Entity {
     return this.lastMoveResult;
   }
 
-  moveToVisual(x: number, y: number): ActorMoveResult {
+  moveToVisual(x: number, y: number, clickedSurface?: SceneObject): ActorMoveResult {
+    this.lastRouteBlockDiagnostic = null;
+    const scene = this.scene as Scene | null;
+    const surfaces = this.getNavigationSurfaces();
+    const preferred = surfaces.find((surface) => surface === clickedSurface);
     const worldTarget = toWorldPosition(
       { x, y },
       this.scene?.camera || { x: 0, y: 0 },
       this.parallax !== undefined ? this.parallax : 1.0
     );
     this.plannedMoveTarget = { ...worldTarget };
-    const route = this.planWalkingRouteTo(worldTarget);
+    const route = this.planVisualRoute(worldTarget, surfaces, preferred);
 
     if (!route) {
       this.stopWithMoveResult(
@@ -307,9 +321,21 @@ export class Actor extends Entity {
     }
 
     this.route = route;
+    this.surfaceRoute =
+      scene && surfaces.length > 0
+        ? route.map((point, index) =>
+            this.getSurfaceWaypoint(
+              toVisualPosition(point, scene.camera, this.parallax),
+              surfaces,
+              index === route.length - 1 ? preferred : undefined
+            )
+          )
+        : [];
     this.routeIndex = 0;
     this.target = route[0] || worldTarget;
     this.visualTarget = null;
+    this.localTeleportTarget = null;
+    this.localTeleportExit = null;
     this.setState('walk');
     this.overrideAnimSet = null;
     this.lastMoveResult = this.createMoveResult('started', 'route_started', worldTarget, route);
@@ -330,6 +356,7 @@ export class Actor extends Entity {
       return this.lastMoveResult;
     }
     this.plannedMoveTarget = { ...target };
+    this.surfaceRoute = [];
     this.route = route.map((point) => ({ ...point }));
     this.routeIndex = 0;
     this.target = this.route[0];
@@ -349,6 +376,7 @@ export class Actor extends Entity {
     this.target = null;
     this.visualTarget = null;
     this.route = [];
+    this.surfaceRoute = [];
     this.routeIndex = 0;
     this.localTeleportTarget = null;
     this.localTeleportExit = null;
@@ -456,9 +484,20 @@ export class Actor extends Entity {
     }
 
     if (this.state === 'walk' && (this.target || this.visualTarget)) {
-      const currentTarget = this.visualTarget
+      const surfaceWaypoint = this.surfaceRoute[this.routeIndex];
+      const surfaces = surfaceWaypoint ? this.getNavigationSurfaces() : [];
+      if (surfaceWaypoint && !surfaces.includes(surfaceWaypoint.surface)) {
+        this.stopWithMoveResult(
+          this.createMoveResult('blocked', 'route_blocked', this.target, this.route)
+        );
+        return;
+      }
+      const visualWaypoint = surfaceWaypoint
+        ? surfaceWaypoint.surface.getGridPointAt(surfaceWaypoint.u, surfaceWaypoint.v, true)
+        : this.visualTarget;
+      const currentTarget = visualWaypoint
         ? toWorldPosition(
-            this.visualTarget,
+            visualWaypoint,
             this.scene?.camera || { x: 0, y: 0 },
             this.parallax !== undefined ? this.parallax : 1.0
           )
@@ -476,6 +515,17 @@ export class Actor extends Entity {
       const step = this.getMovementStep(deltaTime);
       const surfaceStep = this.getSurfaceRouteStep(currentTarget, step);
       const reached = surfaceStep ? surfaceStep.reached : dist <= step;
+      const stepIsWalkable =
+        surfaceWaypoint && isWalkable
+          ? (x: number, y: number) =>
+              this.isSurfaceRoutePointWalkable(
+                this.scene as Scene,
+                x,
+                y,
+                surfaces,
+                surfaceWaypoint.surface
+              )
+          : isWalkable;
 
       if (reached) {
         // A route can become invalid after it was planned: dynamic colliders,
@@ -483,7 +533,7 @@ export class Actor extends Entity {
         // between frames.  Do not bypass collision checks just because this is
         // the final, short step; doing so places the Actor directly inside the
         // new boundary and can leave it trapped there.
-        if (isWalkable && !isWalkable(currentTarget.x, currentTarget.y)) {
+        if (stepIsWalkable && !stepIsWalkable(currentTarget.x, currentTarget.y)) {
           this.lastRouteBlockDiagnostic = {
             position: { x: this.x, y: this.y },
             attemptedPosition: { x: currentTarget.x, y: currentTarget.y },
@@ -502,7 +552,9 @@ export class Actor extends Entity {
           this.routeIndex += 1;
           this.target = this.route[this.routeIndex];
         } else {
-          const completedTarget = this.visualTarget || this.target;
+          const completedTarget = surfaceWaypoint
+            ? currentTarget
+            : this.visualTarget || this.target;
           const teleportExit = this.localTeleportExit;
           const teleportTarget = this.localTeleportTarget;
           if (teleportExit && teleportTarget && this.scene) {
@@ -532,11 +584,11 @@ export class Actor extends Entity {
           this.setDirection(dy > 0 ? 'down' : 'up');
         }
 
-        if (!isWalkable || isWalkable(nextX, nextY)) {
+        if (!stepIsWalkable || stepIsWalkable(nextX, nextY)) {
           this.x = nextX;
           this.y = nextY;
           if (this.overrideAnimSet) this.overrideAnimSet = null;
-        } else if (isWalkable && this.trySlideTowardTarget(nextX, nextY, isWalkable)) {
+        } else if (stepIsWalkable && this.trySlideTowardTarget(nextX, nextY, stepIsWalkable)) {
           if (this.overrideAnimSet) this.overrideAnimSet = null;
         } else {
           this.lastRouteBlockDiagnostic = {
@@ -584,6 +636,7 @@ export class Actor extends Entity {
         const rawDy = dy;
         this.target = null;
         this.route = [];
+        this.surfaceRoute = [];
         this.routeIndex = 0;
         this.setState('walk');
         if (this.overrideAnimSet) this.overrideAnimSet = null;
@@ -946,14 +999,104 @@ export class Actor extends Entity {
     this.lastMoveResult = result;
   }
 
+  private getNavigationSurfaces(): QuadObject[] {
+    const scene = this.scene as Scene | null;
+    return (
+      scene?.entities?.filter(
+        (entity): entity is QuadObject =>
+          !entity.disabled &&
+          entity.type === 'Quad' &&
+          entity.components?.some((component) => component.type === '3d-parallax') === true &&
+          entity.components.some(
+            (component) => component.type === 'WalkBox' && component.mode !== 'Subtract'
+          )
+      ) ?? []
+    );
+  }
+
+  private getSurfaceWaypoint(
+    visual: { x: number; y: number },
+    surfaces: QuadObject[],
+    preferred?: QuadObject
+  ): SurfaceWaypoint | null {
+    if (preferred) {
+      const metrics = preferred.getSurfaceMetricsAt(visual.x, visual.y, true);
+      if (metrics) return { surface: preferred, u: metrics.u, v: metrics.v };
+    }
+    for (let index = surfaces.length - 1; index >= 0; index--) {
+      const surface = surfaces[index];
+      if (surface === preferred) continue;
+      const metrics = surface.getSurfaceMetricsAt(visual.x, visual.y, true);
+      if (metrics) return { surface, u: metrics.u, v: metrics.v };
+    }
+    return null;
+  }
+
+  private isSurfaceRoutePointWalkable(
+    scene: Scene,
+    x: number,
+    y: number,
+    surfaces: QuadObject[],
+    preferred?: QuadObject
+  ): boolean {
+    const visual = toVisualPosition({ x, y }, scene.camera, this.parallax);
+    const waypoint = this.getSurfaceWaypoint(visual, surfaces, preferred);
+    if (!waypoint || !scene.isWalkable || !scene.getDepthScaleFor) {
+      return scene.isWalkable?.(x, y, this) ?? true;
+    }
+    const collider = this.getProjectedSurfaceCollider(scene, waypoint, visual);
+    return scene.isWalkable(x, y, this, false, collider);
+  }
+
+  getProjectedSurfaceCollider(
+    scene: Scene,
+    { surface, u, v }: SurfaceWaypoint,
+    visual = surface.getGridPointAt(u, v, true)
+  ): { x: number; y: number; width: number; height: number } {
+    const worldY = toWorldPosition(visual, scene.camera, surface.getParallaxAtGrid(u, v)).y;
+    const scale =
+      this.modelScale *
+      this.subsceneItemScale *
+      scene.getDepthScaleFor(this, { surface, u, v, y: worldY }) *
+      surface.getSurfaceZoomScale(v);
+    return { ...visual, ...this.getColliderDimensionsAtScale(scale) };
+  }
+
+  previewVisualRouteTo(
+    x: number,
+    y: number,
+    surface: QuadObject
+  ): { x: number; y: number }[] | null {
+    if (!this.scene) return null;
+    const worldTarget = toWorldPosition({ x, y }, this.scene.camera, this.parallax);
+    return this.planVisualRoute(worldTarget, this.getNavigationSurfaces(), surface);
+  }
+
+  private planVisualRoute(
+    target: { x: number; y: number },
+    surfaces: QuadObject[],
+    preferred?: QuadObject
+  ): { x: number; y: number }[] | null {
+    const scene = this.scene as Scene | null;
+    return this.planWalkingRouteTo(
+      target,
+      false,
+      scene && surfaces.length > 0
+        ? (x, y) => this.isSurfaceRoutePointWalkable(scene, x, y, surfaces, preferred)
+        : undefined
+    );
+  }
+
   private planWalkingRouteTo(
     target: { x: number; y: number },
-    ignorePhysicalExits: boolean = false
+    ignorePhysicalExits: boolean = false,
+    walkability?: (x: number, y: number) => boolean
   ): { x: number; y: number }[] | null {
     const isWalkable =
-      !this.scene || typeof this.scene.isWalkable !== 'function'
+      walkability ??
+      (!this.scene || typeof this.scene.isWalkable !== 'function'
         ? () => true
-        : (x: number, y: number) => this.scene!.isWalkable!(x, y, this, ignorePhysicalExits);
+        : (x: number, y: number) => this.scene!.isWalkable!(x, y, this, ignorePhysicalExits));
 
     if (!isWalkable(target.x, target.y)) return null;
     if (this.isRouteSegmentClear({ x: this.x, y: this.y }, target, isWalkable as any))

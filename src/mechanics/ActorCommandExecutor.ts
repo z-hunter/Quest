@@ -20,6 +20,7 @@ type ActorCommandPlanState = Record<string, Entity | string | undefined>;
 
 export type ActorCommandOutcome = GameActionOutcome & {
   displayMessages?: string[];
+  expectedWorldChange?: boolean;
 };
 
 export type ActorUseOutcome = ActorCommandOutcome;
@@ -141,6 +142,9 @@ export class ActorCommandExecutor {
     return {
       status: 'ok',
       code: 'actor_command_executed',
+      expectedWorldChange: command.plan.every((step) =>
+        ['requireSceneState', 'setSceneState', 'showText'].includes(step.type)
+      ),
       data: { commandId: command.id },
       ...(effects.length ? { effects } : {}),
       displayMessages,
@@ -312,6 +316,25 @@ export class ActorCommandExecutor {
     return commands
       .filter((command) => command.id !== 'use_on' && this.commandTargetsEntity(command, entity))
       .map((command) => this.buildAffordance(command, entity, actor || null));
+  }
+
+  getAffordancesForScene(scene: Scene, actor?: Actor | null): ActorCommandAffordance[] {
+    return this.game.textAssets
+      .getParserCommands()
+      .filter(
+        (command) =>
+          command.id !== 'use_on' &&
+          !command.override &&
+          isCommandInScene(command, scene.id) &&
+          (command.plan.some((step) => step.type === 'setSceneState') ||
+            !command.plan.some(
+              (step) =>
+                step.type === 'setEntityState' ||
+                step.type === 'requireEntityAvailable' ||
+                step.type === 'requireAnyEntityAvailable'
+            ))
+      )
+      .map((command) => this.buildAffordance(command, null, actor || null));
   }
 
   private executeCommandStep(
@@ -1057,7 +1080,7 @@ export class ActorCommandExecutor {
 
   private buildAffordance(
     command: ParserCommandSpec,
-    entity: SceneObject,
+    entity: SceneObject | null,
     actor: Actor | null
   ): ActorCommandAffordance {
     const requirementStatusCache = new Map<
@@ -1087,7 +1110,7 @@ export class ActorCommandExecutor {
     const effects: ActorCommandAffordance['effects'] = [];
     const preconditions = actor ? this.evaluatePreconditions(actor, command) : [];
     for (const step of command.plan) {
-      if (step.type === 'requireEntityAvailable' && step.entityId !== entity.name) {
+      if (step.type === 'requireEntityAvailable' && step.entityId !== entity?.name) {
         requires.set(step.entityId, {
           entityId: step.entityId,
           scope: this.compactScope(step.scopes),
@@ -1096,7 +1119,7 @@ export class ActorCommandExecutor {
       }
       if (step.type === 'requireAnyEntityAvailable') {
         for (const option of step.options) {
-          if (option.entityId === entity.name) continue;
+          if (option.entityId === entity?.name) continue;
           requires.set(option.entityId, {
             entityId: option.entityId,
             scope: this.compactScope(option.scopes),
@@ -1104,8 +1127,11 @@ export class ActorCommandExecutor {
           });
         }
       }
-      if (step.type === 'setEntityState' && step.entityId === entity.name) {
+      if (step.type === 'setEntityState' && step.entityId === entity?.name) {
         effects.push({ type: 'setEntityState', stateId: step.stateId, value: step.value });
+      }
+      if (!entity && step.type === 'setSceneState') {
+        effects.push({ type: 'setSceneState', stateId: step.stateId, value: step.value });
       }
     }
     const requirementList = [...requires.values()];

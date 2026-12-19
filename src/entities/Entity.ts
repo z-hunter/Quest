@@ -20,11 +20,13 @@ export interface EntityData {
   colliderHeight?: number; // Added: Collision Box Height
   spriteName: string | null;
   color: string;
+  filled?: boolean;
   scale: number;
   refScale?: number;
   modelScale?: number; // User defined scale
   layer: number;
   parallax?: number;
+  surfaceAnchor?: { parentNodeId: string; u: number; v: number };
   depthSortMode?: EntityDepthSortMode;
   ignoreScaling?: boolean;
   isPlayer?: boolean;
@@ -126,6 +128,10 @@ export class Entity extends SceneObject {
   get colliderHeight(): number {
     return this._baseColliderHeight * this.scale * this.getBoundSurfaceZoomScale();
   }
+
+  protected getColliderDimensionsAtScale(scale: number): { width: number; height: number } {
+    return { width: this._baseColliderWidth * scale, height: this._baseColliderHeight * scale };
+  }
   set colliderHeight(value: number) {
     if (this.isLoading) return;
     const s = this.scale * this.getBoundSurfaceZoomScale() || 1;
@@ -137,6 +143,7 @@ export class Entity extends SceneObject {
   interactions: Record<string, string>; // Maps VERB -> ScriptID
   isTakeable: boolean;
   color: string;
+  filled: boolean = true;
   visible: boolean;
   spriteName: string | null;
   image: HTMLImageElement | null;
@@ -240,6 +247,7 @@ export class Entity extends SceneObject {
     'baseHeight',
     'spriteName',
     'color',
+    'filled',
     'scale',
     'refScale',
     'modelScale',
@@ -390,7 +398,7 @@ export class Entity extends SceneObject {
       });
   }
 
-  update(deltaTime: number): void {
+  refreshDepthScale(): void {
     // Dynamic Depth Scaling
     let depthFactor = 1.0;
 
@@ -401,7 +409,10 @@ export class Entity extends SceneObject {
 
     // Final Scale = User Model Scale * Depth Factor
     this.scale = this.modelScale * this.subsceneItemScale * depthFactor;
+  }
 
+  update(deltaTime: number): void {
+    this.refreshDepthScale();
     if (this.animator) {
       this.animator.update(deltaTime);
     }
@@ -423,7 +434,7 @@ export class Entity extends SceneObject {
     ctx.save();
 
     // Apply Visual Properties
-    const opacity = visualMods?.opacity ?? this.opacity;
+    const opacity = visualMods?.opacity ?? this.runtimeOpacity ?? this.opacity;
     const blur = visualMods?.blur ?? this.blur;
     const brightness = visualMods?.brightness ?? this.brightness;
     const saturation = visualMods?.saturation ?? this.saturation;
@@ -497,7 +508,7 @@ export class Entity extends SceneObject {
           height
         );
         ctx.restore();
-      } else {
+      } else if (this.filled) {
         ctx.fillStyle = this.color;
         ctx.fillRect(this.x - width / 2, this.y - height, width, height);
       }
@@ -507,7 +518,7 @@ export class Entity extends SceneObject {
       ctx.scale(this.flipX ? -1 : 1, this.flipY ? -1 : 1);
       ctx.drawImage(this.image, -width / 2, -height / 2, width, height);
       ctx.restore();
-    } else {
+    } else if (this.filled) {
       ctx.fillStyle = this.color;
       ctx.fillRect(this.x - width / 2, this.y - height, width, height);
     }
@@ -553,6 +564,7 @@ export class Entity extends SceneObject {
   load(data: any): void {
     this.startLoading();
     try {
+      this.filled = data.filled !== false;
       const hasAuthoredRefScale =
         typeof data.refScale === 'number' && Number.isFinite(data.refScale) && data.refScale > 0;
       // Special handling for missing baseWidth/baseHeight in old JSONs
@@ -614,6 +626,7 @@ export class Entity extends SceneObject {
   private static _hitTestCtx: CanvasRenderingContext2D | null = null;
 
   hitTest(x: number, y: number): boolean {
+    if ((this.runtimeOpacity ?? this.opacity) <= 0) return false;
     return this.hitTestInternal(x, y, false);
   }
 

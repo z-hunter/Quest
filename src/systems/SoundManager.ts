@@ -607,6 +607,10 @@ export class SoundManager {
       this.masterGain.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);
   }
 
+  public isPlaying(playbackId: number): boolean {
+    return this.activeNodes.has(playbackId);
+  }
+
   public stop(playbackId: number) {
     const a = this.activeNodes.get(playbackId);
     if (a) {

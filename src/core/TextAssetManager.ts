@@ -145,7 +145,7 @@ const DEFAULT_SERVICE_ASSETS: Record<string, TextAssetData> = {
     observed_put_target: '[ {actor} puts {item} on {target} ]',
     observed_drop: '[ {actor} puts down {item} ]',
     observed_use: '[ {actor} uses {item} on {target} ]',
-    observed_command: '[ {actor} operates {subject} ]',
+    observed_command: '[ {actor}: {subject} ]',
     observed_traverse_exit: '[ {actor} goes through {subject} ]',
     observed_left_immediate_area: '[ {actor} left the immediate area ]',
   },
@@ -1130,7 +1130,13 @@ export class TextAssetManager {
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
         if (import.meta.env.DEV && url.includes('%23')) {
-          const content = await readProjectFileExisting(projectPath);
+          let content: string;
+          try {
+            content = await readProjectFileExisting(projectPath);
+          } catch (error) {
+            if (String(error).includes('File not found:')) return null;
+            throw error;
+          }
           const parsed: unknown = JSON.parse(content);
           assertTextAssetData(parsed, `TextAsset(${url})`);
           return parsed;

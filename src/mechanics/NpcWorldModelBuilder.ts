@@ -8,6 +8,7 @@ import { ComponentSystem, type NpcKnownEntityMemory } from '../systems/Component
 import type { NpcActorContext, NpcStaticEntityContext, NpcWorldModel } from './npcTypes';
 import { normalizeNpcMemory, normalizeNpcObjectives, type NpcObjective } from './npcState';
 import { compactRecord } from './compactRecord';
+import { resolveWorldModelTarget } from './worldModelTarget';
 
 type NpcContextTrace = {
   npcId: string;
@@ -219,6 +220,7 @@ export class NpcWorldModelBuilder {
 
     return compactRecord<NpcActorContext>({
       id: npc.name,
+      sceneCommands: this.game.actorCommands.getAffordancesForScene(scene, npc),
       title,
       lore: this.game.textAssets.getResolvedObjectField(npc, 'lore') || undefined,
       objectives,
@@ -523,25 +525,58 @@ export class NpcWorldModelBuilder {
   }
 
   private getExitContext(scene: Scene, object: SceneObject): NpcStaticEntityContext['exit'] {
-    const exit = object.components?.find((component: any) => component?.type === 'Exit') as
-      | { targetSceneId?: string; targetEntryId?: string; portal?: boolean; collider?: boolean }
-      | undefined;
-    if (!exit) return undefined;
-    const targetSceneId = String(exit.targetSceneId || scene.id)
-      .trim()
-      .replace(/\.json$/i, '');
-    const target = this.game.sceneManager.scenes.get(targetSceneId);
-    const descriptor = this.game.sceneManager.sceneRegistry.get(targetSceneId);
+    const component =
+      object.components?.find((candidate: any) => candidate?.type === 'Portal') ||
+      object.components?.find((candidate: any) => candidate?.type === 'Exit');
+    const navigationComponent = component as any;
+    if (!navigationComponent) return undefined;
+    const targetSceneId = String(navigationComponent.targetSceneId || scene.id).trim();
+    const lookupSceneId = targetSceneId.replace(/\.json$/i, '');
+    const target = this.game.sceneManager.scenes.get(lookupSceneId);
+    const descriptor = this.game.sceneManager.sceneRegistry.get(lookupSceneId);
+    const isPortal = navigationComponent.type === 'Portal';
+    const targetObjectId = isPortal
+      ? navigationComponent.targetPortalId
+      : navigationComponent.targetEntryId;
+    const { object: targetObject, coordinates: targetCoordinates } = resolveWorldModelTarget(
+      this.game,
+      target,
+      descriptor?.sourceData,
+      targetObjectId
+    );
+    const destinationPortal = isPortal
+      ? targetObject?.components?.find((candidate: any) => candidate?.type === 'Portal')
+      : undefined;
+    const targetX = targetCoordinates?.x;
+    const targetY = targetCoordinates?.y;
     const targetSceneTitle =
       (target && this.game.textAssets.getResolvedSceneField(target, 'title')) ||
       descriptor?.title ||
       undefined;
     return compactRecord({
       targetSceneId,
-      targetEntryId: String(exit.targetEntryId || '').trim() || undefined,
+      targetEntryId: isPortal
+        ? undefined
+        : String(navigationComponent.targetEntryId || '').trim() || undefined,
+      targetPortalId: isPortal
+        ? String(navigationComponent.targetPortalId || '').trim() || undefined
+        : undefined,
+      targetObjectId: String(targetObjectId || '').trim() || undefined,
+      targetX,
+      targetY,
+      entryX:
+        targetX === undefined
+          ? undefined
+          : targetX + (isPortal ? destinationPortal?.entryOffsetX || 0 : 0),
+      entryY:
+        targetY === undefined
+          ? undefined
+          : targetY + (isPortal ? destinationPortal?.entryOffsetY || 0 : 0),
+      entryParallax: isPortal ? destinationPortal?.entryParallax : undefined,
+      depthTolerance: navigationComponent.depthTolerance,
       targetSceneTitle,
-      portal: exit.portal === true,
-      collider: exit.collider !== false,
+      portal: navigationComponent.portal === true,
+      collider: navigationComponent.collider !== false,
     });
   }
 
@@ -626,7 +661,14 @@ export class NpcWorldModelBuilder {
   private getObjectTitle(object: SceneObject): string | null {
     if (ComponentSystem.isNavigationOnlyExit(object)) return null;
     const title = this.game.textAssets.getResolvedObjectField(object, 'title')?.trim();
-    return title || null;
+    return (
+      title ||
+      (object.components?.some(
+        (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+      )
+        ? object.name
+        : null)
+    );
   }
 
   private isSemanticallyVisibleEvent(scene: Scene, event: SceneLogEntry): boolean {
@@ -647,6 +689,12 @@ export class NpcWorldModelBuilder {
 
   private shouldIncludeVisibleEntity(object: SceneObject): boolean {
     if (ComponentSystem.isNavigationOnlyExit(object)) return false;
+    if (
+      object.components?.some(
+        (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+      )
+    )
+      return true;
     if (this.hasAuthoredObjectTitle(object)) return true;
     return object.type === 'Walkbox' && ComponentSystem.getSurfaceComponents(object).length > 0;
   }

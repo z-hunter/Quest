@@ -6,6 +6,8 @@ import { Actor } from '../../src/entities/Actor';
 import { Scene } from '../../src/scene/Scene';
 import { SceneManager } from '../../src/scene/SceneManager';
 import { SaveManager } from '../../src/systems/SaveManager';
+import { StateEventSystem } from '../../src/systems/StateEventSystem';
+import { ComponentSystem } from '../../src/systems/ComponentSystem';
 import { NpcWorldModelBuilder } from '../../src/mechanics/NpcWorldModelBuilder';
 import { createTestGame } from '../fixtures/gameFactory';
 
@@ -22,6 +24,8 @@ function createHarness() {
     sceneRuntimeSnapshots: new Map(),
     sceneCacheMeta: new Map(),
     sceneCacheBudget: 100000,
+    portalSceneIds: new Set(),
+    registryReady: Promise.resolve(),
     gameStarted: false,
     firstEnteredSceneIds: new Set(),
     activatingFirstEnterSceneIds: new Set(),
@@ -115,6 +119,34 @@ describe('SaveManager', () => {
     } finally {
       ScriptRegistry.stop(scriptId);
     }
+  });
+
+  it('restores synchronized Portal states from a saved game', () => {
+    const { game, manager, room, hall } = createHarness();
+    const a = new Entity(game, 0, 0, 10, 10, 'door-a');
+    const b = new Entity(game, 0, 0, 10, 10, 'door-b');
+    a.components = [
+      { type: 'Portal', targetSceneId: 'hall', targetPortalId: 'door-b' },
+      { type: 'State', id: 'open', valueType: 'boolean', initialValue: false },
+    ];
+    b.components = [
+      { type: 'Portal', targetSceneId: 'room', targetPortalId: 'door-a' },
+      { type: 'State', id: 'open', valueType: 'boolean', initialValue: false },
+    ];
+    room.addEntity(a);
+    hall.addEntity(b);
+    for (const scene of [room, hall])
+      manager.syncSceneRegistration(scene, undefined, scene.toJSON());
+    StateEventSystem.setState(game, a, 'open', true);
+    const saved = game.saveManager.createState('portal');
+    StateEventSystem.setState(game, a, 'open', false);
+    game.saveManager.restoreState(saved);
+    expect(
+      ComponentSystem.getStateValue(manager.scenes.get('room')!.getObjectByName('door-a'), 'open')
+    ).toBe(true);
+    expect(
+      ComponentSystem.getStateValue(manager.scenes.get('hall')!.getObjectByName('door-b'), 'open')
+    ).toBe(true);
   });
 
   it('round-trips optional scene script progress and restores legacy saves without it', () => {

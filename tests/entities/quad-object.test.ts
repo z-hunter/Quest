@@ -9,6 +9,7 @@ import {
   QuadObject,
 } from '../../src/entities/QuadObject';
 import { createSceneFixture } from '../fixtures/sceneFactory';
+import * as textureRaster from '../../src/graphics/QuadTextureRaster';
 
 function createMockContext() {
   return {
@@ -55,6 +56,79 @@ function createLayerContext() {
 }
 
 describe('QuadObject', () => {
+  it('wraps sprite pixel offsets within the current frame and reuses the shifted image', () => {
+    const { game, scene } = createSceneFixture();
+    const quad = new QuadObject(game, 'shifted');
+    quad.spriteName = 'floor';
+    const source = { complete: true } as HTMLImageElement;
+    quad.image = source;
+    quad.animator = {
+      getCurrentFrame: () => ({ x: 8, y: 20, w: 16, h: 16 }),
+    } as typeof quad.animator;
+    quad.textureOffsetX = 1;
+    quad.textureOffsetY = -2;
+    quad.affineTexture = true;
+    scene.addEntity(quad);
+    const build = { drawImage: vi.fn() };
+    const shifted = { getContext: () => build };
+    vi.stubGlobal('document', { createElement: () => shifted });
+    try {
+      const ctx = createMockContext();
+      quad.render(ctx);
+      quad.render(ctx);
+      expect(build.drawImage).toHaveBeenCalledTimes(4);
+      expect(build.drawImage).toHaveBeenCalledWith(source, 8, 20, 16, 16, 1, -2, 16, 16);
+      expect(build.drawImage).toHaveBeenCalledWith(source, 8, 20, 16, 16, -15, 14, 16, 16);
+      expect(ctx.drawImage).toHaveBeenCalledWith(shifted, 0, 0, 16, 16, 0, 0, 16, 16);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps HQ rasterization when scene perspective compresses a convex Quad', () => {
+    const { game, scene } = createSceneFixture();
+    const quad = new QuadObject(game, 'compressed');
+
+    quad.spriteName = 'floor';
+    quad.image = { complete: true } as HTMLImageElement;
+    quad.animator = {
+      getCurrentFrame: () => ({ x: 0, y: 0, w: 16, h: 16 }),
+    } as typeof quad.animator;
+    quad.vertices = [
+      { x: 0, y: 0, p: 0.5 },
+      { x: 100, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    scene.addEntity(quad);
+    scene.opticalZoom = true;
+    scene.camera.y = 198;
+    const ctx = createMockContext();
+    vi.mocked(ctx.getTransform).mockReturnValue({
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+    } as DOMMatrix);
+    const raster = vi.spyOn(textureRaster, 'rasterizeQuadTexture').mockReturnValue(null);
+    try {
+      scene.box3dPerspective = 0.5;
+      quad.render(ctx);
+      scene.box3dPerspective = 1;
+      quad.perspectiveAmount = 0.95;
+      quad.render(ctx);
+      expect(raster).toHaveBeenCalledTimes(2);
+      expect(raster).toHaveBeenLastCalledWith(expect.objectContaining({ perspectiveAmount: 0.95 }));
+      quad.affineTexture = true;
+      quad.render(ctx);
+      expect(raster).toHaveBeenCalledTimes(2);
+    } finally {
+      raster.mockRestore();
+    }
+  });
+
   it('does not cull a global-parallax Quad that is visible through the outer renderer transform', () => {
     const fixture = createSceneFixture();
     fixture.scene.camera.x = 1000;
@@ -341,7 +415,7 @@ describe('QuadObject', () => {
     quad.textureMode = 'tile';
     quad.tileScaleX = 0.5;
     quad.tileScaleY = 0.25;
-    quad.hqTexture = true;
+    quad.affineTexture = true;
     quad.filled = true;
     quad.checkerboard = true;
     quad.secondColor = '#ff0000';
@@ -356,7 +430,7 @@ describe('QuadObject', () => {
     expect(json.textureMode).toBe('tile');
     expect(json.tileScaleX).toBe(0.5);
     expect(json.tileScaleY).toBe(0.25);
-    expect(json.hqTexture).toBe(true);
+    expect(json.affineTexture).toBe(true);
     expect(json.gridPerspective).toBeUndefined();
     expect(json.texturePerspective).toBeUndefined();
     expect(json.checkerboard).toBe(true);
@@ -376,7 +450,7 @@ describe('QuadObject', () => {
     expect(loadedQuad.textureMode).toBe('tile');
     expect(loadedQuad.tileScaleX).toBe(0.5);
     expect(loadedQuad.tileScaleY).toBe(0.25);
-    expect(loadedQuad.hqTexture).toBe(true);
+    expect(loadedQuad.affineTexture).toBe(true);
     expect(loadedQuad.gridPerspective).toBeUndefined();
     expect(loadedQuad.texturePerspective).toBeUndefined();
     expect(loadedQuad.checkerboard).toBe(true);
@@ -392,8 +466,10 @@ describe('QuadObject', () => {
     expect(legacyQuad.perspective).toBe(false);
     expect(legacyQuad.perspectiveAmount).toBe(1.5);
     const oldTextureSettings = { ...json };
-    delete oldTextureSettings.hqTexture;
-    expect(QuadObject.fromJSON(fixture.game, oldTextureSettings).hqTexture).toBe(false);
+    delete oldTextureSettings.affineTexture;
+    expect(
+      QuadObject.fromJSON(fixture.game, { ...oldTextureSettings, hqTexture: false }).affineTexture
+    ).toBe(false);
   });
 
   it('draws checkerboard pattern when Retro Grid, filled, and checkerboard are active', () => {
@@ -459,32 +535,8 @@ describe('QuadObject', () => {
       0.001
     );
 
-    expect(mesh.length).toBeGreaterThan(16);
-    expect(mesh.length).toBeLessThanOrEqual(32);
-  });
-
-  it('uses the higher texture triangle budget only when HQ Texture is enabled', () => {
-    const points = [
-      { x: 0, y: 0 },
-      { x: 160, y: 0 },
-      { x: 120, y: 160 },
-      { x: 40, y: 160 },
-    ] as const;
-    const standard = buildQuadTextureMesh(...points, 'stretch', 1, 1, 1, 0.001);
-    const highQuality = buildQuadTextureMesh(
-      ...points,
-      'stretch',
-      1,
-      1,
-      1,
-      0.001,
-      undefined,
-      undefined,
-      true
-    );
-
-    expect(highQuality.length).toBeGreaterThan(standard.length);
-    expect(highQuality.length).toBeLessThanOrEqual(64);
+    expect(mesh.length).toBeGreaterThan(32);
+    expect(mesh.length).toBeLessThanOrEqual(64);
   });
 
   it('renders the active sprite frame as texture instead of the fill and keeps the grid on top', () => {
@@ -605,12 +657,18 @@ describe('QuadObject', () => {
     const ctx = createMockContext();
     quad.render(ctx);
 
-    expect((ctx.drawImage as any).mock.calls.length).toBeGreaterThan(1);
-    expect((ctx.drawImage as any).mock.calls.length).toBeLessThanOrEqual(64);
+    const fallbackDraws = vi.mocked(ctx.drawImage).mock.calls.length;
+    expect(fallbackDraws).toBeGreaterThan(64);
+    expect(fallbackDraws).toBeLessThanOrEqual(128);
     // Clip vertices are expanded to cover antialias gaps, but the UV transform
     // remains anchored to the original top-left texture vertex.
     expect((ctx.transform as any).mock.calls[0][4]).toBeCloseTo(0);
     expect((ctx.transform as any).mock.calls[0][5]).toBeCloseTo(0);
+
+    quad.affineTexture = true;
+    const retro = createMockContext();
+    quad.render(retro);
+    expect(retro.drawImage).toHaveBeenCalledTimes(fallbackDraws);
   });
 
   it('reuses one projective texture mesh for repeated BSP fragments in a render frame', () => {

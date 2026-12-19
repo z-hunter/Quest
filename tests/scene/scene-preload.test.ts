@@ -59,9 +59,10 @@ describe('scene resource preloading', () => {
     );
     vi.stubGlobal('fetch', fetchMock);
     const registry = vi.spyOn(SceneManager.prototype, 'refreshSceneRegistry').mockResolvedValue();
-    new SceneManager(fixture.game);
+    const manager = new SceneManager(fixture.game);
     const texts = new TextAssetManager();
 
+    await expect(manager.waitForSceneRegistry()).resolves.toBeUndefined();
     await texts.preloadScene(fixture.scene);
 
     expect(registry).not.toHaveBeenCalled();

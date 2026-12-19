@@ -16,6 +16,7 @@ import { ShadowSystem, type ShadowComponent } from './ShadowSystem';
 
 import { BackfaceSystem, type BackfaceComponent } from './BackfaceSystem';
 import { traceNavigation } from './navigation/navigationDebug';
+import { playPortalSound } from './PortalSound';
 import type { VisualModComponent } from './VisualModTypes';
 
 export interface SubsceneComponent {
@@ -58,13 +59,33 @@ export interface ExitComponent {
   targetEntryId: string;
   collider?: boolean;
   portal?: boolean;
+  /** Maximum effective parallax delta (P) allowed when approaching/activating this Exit. */
+  depthTolerance?: number;
   /** Keeps a local Exit available to navigation without exposing it to text systems. */
   navigationOnly?: boolean;
 }
 
+const DEFAULT_DEPTH_TOLERANCE = 0.15;
+
 export interface EntryComponent {
   type: 'Entry';
   direction?: 'up' | 'down' | 'left' | 'right';
+}
+
+export interface PortalComponent {
+  type: 'Portal';
+  targetSceneId: string;
+  targetPortalId: string;
+  collider?: boolean;
+  portal?: boolean;
+  depthTolerance?: number;
+  entryOffsetX?: number;
+  entryOffsetY?: number;
+  entryParallax?: number;
+  entryLayer?: number;
+  entryDirection?: 'up' | 'down' | 'left' | 'right';
+  exitSound?: string;
+  entrySound?: string;
 }
 
 export interface ItemComponent {
@@ -163,6 +184,7 @@ export type AnyComponent = (
   | BlockerComponent
   | SubtriggerComponent
   | ExitComponent
+  | PortalComponent
   | EntryComponent
   | ItemComponent
   | ActorComponent
@@ -181,6 +203,7 @@ export type AnyComponent = (
 import type { IGame } from '../core/IGame';
 
 export class ComponentSystem {
+  private static pendingPortalActors = new WeakSet<Actor>();
   static isNavigationOnlyExit(object: SceneObject | null | undefined): boolean {
     return !!object?.components?.some(
       (component: any) => component?.type === 'Exit' && component.navigationOnly === true
@@ -588,8 +611,8 @@ export class ComponentSystem {
     if (!entity.components) return false;
 
     for (const comp of entity.components) {
-      if (comp.type === 'Exit') {
-        return this.handleExit(entity, comp as ExitComponent, scene, activator);
+      if (comp.type === 'Exit' || comp.type === 'Portal') {
+        return this.handleExit(entity, comp, scene, activator);
       } else if (comp.type === 'Subtrigger') {
         return this.handleSubtrigger(entity, comp as SubtriggerComponent, scene, depth, activator);
       } else if (comp.type === 'Subscene') {
@@ -603,13 +626,46 @@ export class ComponentSystem {
 
   private static handleExit(
     exitObject: SceneObject,
-    exit: ExitComponent,
+    exit: ExitComponent | PortalComponent,
     scene: ActivationSceneContext,
     activator?: Actor
   ): boolean {
+    if (activator && !this.isWithinExitDepth(exitObject, activator, scene, exit)) return false;
     const sceneManager = scene.game?.sceneManager;
     const targetSceneId = exit.targetSceneId?.trim() || scene.id;
     if (!sceneManager || !targetSceneId) return false;
+    if (exit.type === 'Portal') {
+      if (!sceneManager.scenes.has(targetSceneId) && activator && sceneManager.loadPortalScene) {
+        if (!this.pendingPortalActors.has(activator)) {
+          this.pendingPortalActors.add(activator);
+          void sceneManager
+            .loadPortalScene(targetSceneId)
+            .then((targetScene) => {
+              if (targetScene && activator.scene === scene)
+                this.handleExit(exitObject, exit, scene, activator);
+            })
+            .catch((error) => console.error('[Portal] Failed to load target scene:', error))
+            .finally(() => {
+              this.pendingPortalActors.delete(activator);
+              sceneManager.releasePortalScene();
+            });
+        }
+        return true;
+      }
+      const target = sceneManager.scenes.get(targetSceneId)?.getObjectByName(exit.targetPortalId);
+      const reverse = target?.components?.find((component: any) => component.type === 'Portal') as
+        | PortalComponent
+        | undefined;
+      if (
+        !target ||
+        target === exitObject ||
+        !reverse ||
+        reverse.targetPortalId !== exitObject.name ||
+        (reverse.targetSceneId?.trim() || targetSceneId) !== scene.id
+      )
+        return false;
+    }
+    const targetEntryId = exit.type === 'Portal' ? exit.targetPortalId : exit.targetEntryId;
     if (!sceneManager.scenes.has(targetSceneId) && !sceneManager.sceneRegistry.has(targetSceneId)) {
       return false;
     }
@@ -620,7 +676,7 @@ export class ComponentSystem {
         exitId: exitObject.name,
         sourceSceneId: scene.id,
         targetSceneId,
-        targetEntryId: exit.targetEntryId?.trim() || null,
+        targetEntryId: targetEntryId?.trim() || null,
         navigationOnly: ComponentSystem.isNavigationOnlyExit(exitObject),
         actorPosition: { x: activator.x, y: activator.y },
       });
@@ -639,10 +695,21 @@ export class ComponentSystem {
           exitId: exitObject.name,
         });
       }
-      sceneManager.transferActorToScene(activator, targetSceneId, {
-        targetEntryId: exit.targetEntryId?.trim() || null,
+      const playerLeaving =
+        activator === sceneManager.currentScene?.player && targetSceneId !== scene.id;
+      if (exit.type === 'Portal' && !playerLeaving)
+        playPortalSound(scene as any, exitObject, exit.exitSound);
+      const destination = sceneManager.transferActorToScene(activator, targetSceneId, {
+        targetEntryId: targetEntryId?.trim() || null,
         activateScene: activator === sceneManager.currentScene?.player,
       });
+      if (exit.type === 'Portal' && destination) {
+        const target = destination.getObjectByName(exit.targetPortalId);
+        const targetPortal = target?.components?.find((item: any) => item.type === 'Portal') as
+          | PortalComponent
+          | undefined;
+        if (target && targetPortal) playPortalSound(destination, target, targetPortal.entrySound);
+      }
       return true;
     }
 
@@ -661,13 +728,18 @@ export class ComponentSystem {
         !obj.disabled &&
         obj.components?.some(
           (component) =>
-            component.type === 'Exit' && (component as ExitComponent).collider !== false
+            (component.type === 'Exit' || component.type === 'Portal') &&
+            component.collider !== false
         )
     );
     if (exitObjects.length === 0) return;
 
     for (const actor of actors) {
       for (const exitObject of exitObjects) {
+        const exit = exitObject.components?.find(
+          (component) => component.type === 'Exit' || component.type === 'Portal'
+        ) as ExitComponent | PortalComponent | undefined;
+        if (exit && !this.isWithinExitDepth(exitObject, actor, scene, exit)) continue;
         if (!this.exitObjectIntersectsActor(exitObject, actor, scene)) continue;
         scene.activateObject(exitObject, 0, actor);
         return;
@@ -775,32 +847,64 @@ export class ComponentSystem {
     ];
   }
 
-  private static getPointToSegmentDistance(
-    point: { x: number; y: number },
-    start: { x: number; y: number },
-    end: { x: number; y: number }
-  ): number {
-    const dx = end.x - start.x;
-    const dy = end.y - start.y;
-    const lengthSq = dx * dx + dy * dy;
-    if (lengthSq <= 0) return Math.hypot(point.x - start.x, point.y - start.y);
-
-    const t = Math.max(
-      0,
-      Math.min(1, ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSq)
-    );
-    return Math.hypot(point.x - (start.x + t * dx), point.y - (start.y + t * dy));
+  static getDepthTolerance(target: SceneObject): number {
+    const exit = target.components?.find(
+      (component) => component.type === 'Exit' || component.type === 'Portal'
+    ) as ExitComponent | PortalComponent | undefined;
+    const value = Number(exit?.depthTolerance);
+    return Number.isFinite(value) && value >= 0 ? value : DEFAULT_DEPTH_TOLERANCE;
   }
 
-  private static getPointToPolygonDistance(
-    point: { x: number; y: number },
-    polygon: Array<{ x: number; y: number }>
-  ): number {
-    if (Geometry.isPointInPolygon(point, polygon)) return 0;
-    return polygon.reduce((closest, start, index) => {
-      const end = polygon[(index + 1) % polygon.length];
-      return Math.min(closest, this.getPointToSegmentDistance(point, start, end));
-    }, Number.POSITIVE_INFINITY);
+  private static getExitDepthTolerance(exit: ExitComponent | PortalComponent): number {
+    const value = Number(exit.depthTolerance);
+    return Number.isFinite(value) && value >= 0 ? value : DEFAULT_DEPTH_TOLERANCE;
+  }
+
+  private static getTargetParallaxAtVisualPoint(
+    target: SceneObject,
+    point: { x: number; y: number }
+  ): number | null {
+    if (target instanceof QuadObject) {
+      const polygon = target.getVisualVertices();
+      if (polygon.length < 3) return null;
+      const nearest = Geometry.isPointInPolygon(point, polygon)
+        ? point
+        : Geometry.getClosestPointOnPolygon(point, polygon);
+      const centroid = polygon.reduce(
+        (sum, vertex) => ({
+          x: sum.x + vertex.x / polygon.length,
+          y: sum.y + vertex.y / polygon.length,
+        }),
+        { x: 0, y: 0 }
+      );
+      const interior = {
+        x: nearest.x + (centroid.x - nearest.x) * 0.0001,
+        y: nearest.y + (centroid.y - nearest.y) * 0.0001,
+      };
+      return (
+        target.getSurfaceMetricsAt(interior.x, interior.y, true)?.parallax ??
+        target.getParallaxAt(interior.x, interior.y, true)
+      );
+    }
+    const parallax = (target as any).parallax;
+    return Number.isFinite(parallax) ? Number(parallax) : null;
+  }
+
+  private static isWithinExitDepth(
+    exitObject: SceneObject,
+    actor: Actor,
+    scene: ActivationSceneContext,
+    exit: ExitComponent | PortalComponent
+  ): boolean {
+    const actorParallax = Number.isFinite(actor.parallax) ? actor.parallax : 1;
+    const targetParallax = this.getTargetParallaxAtVisualPoint(
+      exitObject,
+      this.getActorVisualPoint(actor, scene)
+    );
+    return (
+      targetParallax === null ||
+      Math.abs(actorParallax - targetParallax) <= this.getExitDepthTolerance(exit)
+    );
   }
 
   // Called when trying to TAKE an item
@@ -813,10 +917,15 @@ export class ComponentSystem {
     const game = (entity as any).game as IGame | undefined;
     if (!player || options?.ignoreDistance) return null;
 
-    const actorCenter = {
-      x: player.x || 0,
-      y: (player.y || 0) - (player.height || 0) / 2,
-    };
+    const scene = game?.sceneManager?.currentScene;
+    const camera = scene?.camera;
+    const actorCenter = camera
+      ? toVisualPosition(
+          { x: player.x || 0, y: (player.y || 0) - (player.height || 0) / 2 },
+          camera,
+          player.parallax !== undefined ? player.parallax : 1
+        )
+      : { x: player.x || 0, y: (player.y || 0) - (player.height || 0) / 2 };
 
     let distanceTarget = entity;
     const visitedInventoryOwners = new Set<Entity>();
@@ -831,11 +940,20 @@ export class ComponentSystem {
     let targetX = 0;
     let targetY = 0;
     let dist: number | null = null;
+    let targetParallaxPoint: { x: number; y: number } | null = null;
     const surfacePlacement = this.getSurfacePlacementReferencePoint(distanceTarget);
 
     if (surfacePlacement) {
-      targetX = surfacePlacement.x;
-      targetY = surfacePlacement.y;
+      const targetPoint = camera
+        ? toVisualPosition(
+            surfacePlacement,
+            camera,
+            (distanceTarget as any).parallax !== undefined ? (distanceTarget as any).parallax : 1
+          )
+        : surfacePlacement;
+      targetX = targetPoint.x;
+      targetY = targetPoint.y;
+      targetParallaxPoint = targetPoint;
     } else if (
       (Array.isArray((distanceTarget as any).poly) && (distanceTarget as any).poly.length > 0) ||
       (Array.isArray((distanceTarget as any).vertices) &&
@@ -846,20 +964,33 @@ export class ComponentSystem {
           ? (distanceTarget as any).poly
           : (distanceTarget as any).vertices
       ) as Array<{ x: number; y: number; p?: number }>;
-      const camera = game?.sceneManager?.currentScene?.camera;
-      const poly = rawPoints.map((vertex) => {
-        const parallax = vertex.p ?? (distanceTarget as any).parallax ?? 1;
-        return camera
-          ? toVisualPosition({ x: vertex.x, y: vertex.y }, camera, parallax)
-          : { x: vertex.x, y: vertex.y };
-      });
-      dist = this.getPointToPolygonDistance(actorCenter, poly);
+      const poly =
+        distanceTarget instanceof QuadObject
+          ? distanceTarget.getVisualVertices()
+          : rawPoints.map((vertex) => {
+              const parallax = vertex.p ?? (distanceTarget as any).parallax ?? 1;
+              return camera
+                ? toVisualPosition({ x: vertex.x, y: vertex.y }, camera, parallax)
+                : { x: vertex.x, y: vertex.y };
+            });
+      dist = Geometry.getPointToPolygonDistance(actorCenter, poly);
       targetX = poly.reduce((sum, point) => sum + point.x, 0) / poly.length;
       targetY = poly.reduce((sum, point) => sum + point.y, 0) / poly.length;
+      targetParallaxPoint = Geometry.isPointInPolygon(actorCenter, poly)
+        ? actorCenter
+        : Geometry.getClosestPointOnPolygon(actorCenter, poly);
     } else {
       const e = distanceTarget as unknown as { x?: number; y?: number };
-      targetX = e.x || 0;
-      targetY = e.y || 0;
+      const targetPoint = camera
+        ? toVisualPosition(
+            { x: e.x || 0, y: e.y || 0 },
+            camera,
+            (distanceTarget as any).parallax !== undefined ? (distanceTarget as any).parallax : 1
+          )
+        : { x: e.x || 0, y: e.y || 0 };
+      targetX = targetPoint.x;
+      targetY = targetPoint.y;
+      targetParallaxPoint = targetPoint;
     }
 
     dist ??= Math.hypot(actorCenter.x - targetX, actorCenter.y - targetY);
@@ -867,9 +998,16 @@ export class ComponentSystem {
     // based on an arbitrarily large visual sprite.
     const interactionWidth = player.colliderWidth === 0 ? 30 : player.width || 30;
     const allowedDist = interactionWidth * 2;
+    const targetParallax = targetParallaxPoint
+      ? this.getTargetParallaxAtVisualPoint(distanceTarget, targetParallaxPoint)
+      : null;
+    const actorParallax = Number.isFinite(player.parallax) ? player.parallax : 1;
+    const tooFarInDepth =
+      targetParallax !== null &&
+      Math.abs(actorParallax - targetParallax) > this.getDepthTolerance(entity);
 
-    if (dist > allowedDist) {
-      if (!options?.ignoreSpatialAncestors) {
+    if (dist > allowedDist || tooFarInDepth) {
+      if (!tooFarInDepth && !options?.ignoreSpatialAncestors) {
         const scene = game?.sceneManager?.currentScene;
         const visited = new Set<string>([String(entity.name || '')]);
         let parentId = String((entity as any).spatial?.parentNodeId || '').trim();

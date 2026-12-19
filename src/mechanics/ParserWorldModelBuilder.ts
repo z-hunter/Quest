@@ -5,6 +5,7 @@ import type { Scene } from '../scene/Scene';
 import { createSceneTextLayerQuery, getSceneTextLayerAccessState } from '../scene/SceneTextLayer';
 import { ComponentSystem } from '../systems/ComponentSystem';
 import { compactRecord } from './compactRecord';
+import { resolveWorldModelTarget } from './worldModelTarget';
 import type {
   ParserContext,
   ParserEntityContentContext,
@@ -177,29 +178,7 @@ export class ParserWorldModelBuilder {
         const reachable =
           isDirectSceneObject && perception?.interaction === 'reachable' ? true : undefined;
 
-        const exitComponent = sceneObject.components?.find(
-          (component: any) => component?.type === 'Exit'
-        ) as any;
-        let exitContext = undefined;
-        if (exitComponent) {
-          let sceneId =
-            exitComponent.targetSceneId?.trim() || this.game.sceneManager.currentScene?.id || '';
-          if (sceneId.toLowerCase().endsWith('.json')) sceneId = sceneId.slice(0, -5);
-
-          const targetScene = this.game.sceneManager.scenes.get(sceneId);
-          const descriptor = this.game.sceneManager.sceneRegistry.get(sceneId);
-          exitContext = {
-            targetSceneId:
-              exitComponent.targetSceneId?.trim() || this.game.sceneManager.currentScene?.id,
-            targetEntryId: exitComponent.targetEntryId || null,
-            targetSceneTitle:
-              (targetScene && this.game.textAssets.getResolvedSceneField(targetScene, 'title')) ||
-              descriptor?.title ||
-              null,
-            portal: exitComponent.portal === true,
-            collider: exitComponent.collider !== false,
-          };
-        }
+        const exitContext = this.getExitContext(scene, sceneObject);
 
         return compactRecord<ParserEntityContext>({
           id: sceneObject.name,
@@ -252,29 +231,7 @@ export class ParserWorldModelBuilder {
           (component: any) => component?.type === 'Item'
         );
 
-        const exitComponent = sceneObject.components?.find(
-          (component: any) => component?.type === 'Exit'
-        ) as any;
-        let exitContext = undefined;
-        if (exitComponent) {
-          let sceneId =
-            exitComponent.targetSceneId?.trim() || this.game.sceneManager.currentScene?.id || '';
-          if (sceneId.toLowerCase().endsWith('.json')) sceneId = sceneId.slice(0, -5);
-
-          const targetScene = this.game.sceneManager.scenes.get(sceneId);
-          const descriptor = this.game.sceneManager.sceneRegistry.get(sceneId);
-          exitContext = {
-            targetSceneId:
-              exitComponent.targetSceneId?.trim() || this.game.sceneManager.currentScene?.id,
-            targetEntryId: exitComponent.targetEntryId || null,
-            targetSceneTitle:
-              (targetScene && this.game.textAssets.getResolvedSceneField(targetScene, 'title')) ||
-              descriptor?.title ||
-              null,
-            portal: exitComponent.portal === true,
-            collider: exitComponent.collider !== false,
-          };
-        }
+        const exitContext = this.getExitContext(scene, sceneObject);
 
         return compactRecord<ParserEntityContext>({
           id: sceneObject.name,
@@ -775,7 +732,63 @@ export class ParserWorldModelBuilder {
   private getPlayerFacingObjectTitle(sceneObject: SceneObject): string | null {
     if (ComponentSystem.isNavigationOnlyExit(sceneObject)) return null;
     const title = this.game.textAssets.getResolvedObjectField(sceneObject as any, 'title');
-    return title && title.trim() ? title.trim() : null;
+    return title && title.trim()
+      ? title.trim()
+      : sceneObject.components?.some(
+            (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+          )
+        ? sceneObject.name
+        : null;
+  }
+
+  private getExitContext(scene: Scene, object: SceneObject): ParserEntityContext['exit'] {
+    const component =
+      object.components?.find((candidate: any) => candidate?.type === 'Portal') ||
+      object.components?.find((candidate: any) => candidate?.type === 'Exit');
+    const navigationComponent = component as any;
+    if (!navigationComponent) return undefined;
+    const targetSceneId = String(navigationComponent.targetSceneId || scene.id).trim();
+    const lookupSceneId = targetSceneId.replace(/\.json$/i, '');
+    const targetScene = this.game.sceneManager.scenes.get(lookupSceneId);
+    const descriptor = this.game.sceneManager.sceneRegistry.get(lookupSceneId);
+    const targetObjectId =
+      navigationComponent.type === 'Portal'
+        ? navigationComponent.targetPortalId
+        : navigationComponent.targetEntryId;
+    const isPortal = navigationComponent.type === 'Portal';
+    const { object: targetObject, coordinates: targetCoordinates } = resolveWorldModelTarget(
+      this.game,
+      targetScene,
+      descriptor?.sourceData,
+      targetObjectId
+    );
+    const destinationPortal = isPortal
+      ? targetObject?.components?.find((candidate: any) => candidate?.type === 'Portal')
+      : undefined;
+    return compactRecord({
+      targetSceneId,
+      targetEntryId: isPortal ? undefined : navigationComponent.targetEntryId || null,
+      targetPortalId: isPortal ? navigationComponent.targetPortalId || null : undefined,
+      targetObjectId: targetObjectId || null,
+      targetX: targetCoordinates?.x,
+      targetY: targetCoordinates?.y,
+      entryX:
+        targetCoordinates && isPortal
+          ? targetCoordinates.x + (destinationPortal?.entryOffsetX || 0)
+          : targetCoordinates?.x,
+      entryY:
+        targetCoordinates && isPortal
+          ? targetCoordinates.y + (destinationPortal?.entryOffsetY || 0)
+          : targetCoordinates?.y,
+      entryParallax: isPortal ? destinationPortal?.entryParallax : undefined,
+      depthTolerance: navigationComponent.depthTolerance,
+      targetSceneTitle:
+        (targetScene && this.game.textAssets.getResolvedSceneField(targetScene, 'title')) ||
+        descriptor?.title ||
+        null,
+      portal: navigationComponent.portal === true,
+      collider: navigationComponent.collider !== false,
+    });
   }
 
   private getSceneObjectCoordinates(

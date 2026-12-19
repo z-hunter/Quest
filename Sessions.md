@@ -5194,3 +5194,152 @@ At the start of this wrap-up, the current `main` checkout was clean. The session
 
 - Extend the benchmark to representative larger/static and moving-camera scenes, separate cold-build from warm-hit cost, and report repeated distributions rather than short blocks.
 - Investigate safe caching for ordinary external sprite URLs, then verify exact output and invalidation behavior before broadening that path.
+## Session Entry - 2026-12-14 16:34 Europe/Bucharest
+
+### Goal
+
+Wrap up the recent Script Events and cor3 investigation work, recording the diagnosis and validation for the next session.
+
+### Implemented and findings
+
+- Restored the disabled-object Script Event contract: disabled objects skip `On Scene Enter` and `OnActorMove`; object-owned running script timers are disposed when `ScriptRegistry.update` observes that the owner was disabled. The `window_near_parallax_fade` script no longer disables its own object, since that would prevent later movement events from making it visible again.
+- Diagnosed `cor3.city_view2`: its Script Event parameter was `0,99`. The parameter parser treats commas as argument separators, so the one-parameter fade script received two numbers and ScriptRegistry rejected the invocation. Changed the scene value to `0.99`.
+- Confirmed that the Static editor/runtime category is not the cause. The scene serializes the object as `Entity`; the loader creates an `Entity` instance, which `window_near_parallax_fade` supports alongside `QuadObject`.
+- Added regression coverage for disabled event/timer behavior and for a Static `Entity` fading with a single decimal threshold.
+
+### Validation
+
+- `npm run typecheck` passed.
+- Focused script/event tests passed: most recent cor3-related run was 5 tests across `window-near-parallax-fade` and `actor-move-events`; the disabled-object change also passed the 16-test lifecycle/event run.
+- `git diff --check` passed. No manual browser/editor verification was performed for cor3.
+
+### Commits and remaining work
+
+- No commits were created during these changes.
+- Earlier unrelated user worktree changes in scene/assets and `Box3DObject.ts`/`QuadObject.ts` were left untouched. Review current `git status` before staging or committing.
+- No parser, gameplay mechanics, or GDD contracts changed. NotebookLM synchronization remains part of this wrap-up.
+
+## Session Entry - 2026-12-14 16:41 Europe/Bucharest
+
+### Goals and implementation
+
+- Stabilized Actor navigation in cor2 with parallax P as depth. Removed double route rebasing and anchored floor-click waypoints to Quad UV. Planning and execution now evaluate the collider at candidate depth. Portal-click approach and retries use the same path and activate the portal after arrival and a reachability check.
+- Quad Entry placement uses authored marker geometry, tests clearance on the receiving 3D floor, and binds Actor before camera follow. The test_room door returns Miles via E1 to Quad_138 at floor P around 0.68.
+- Static and Entity scene records now preserve surfaceAnchor (parent Quad and UV). Load restores P, position and depth scale before activation. Legacy near-edge recovery prefers stored P within a bounded tolerance. The approximate recovered position becomes exact across reloads after the scene is saved.
+- Actor keeps a depth controller at adjacent Quad seams and refreshes scale in the handoff frame. Depth-only Quads can supply depth over a shared WalkBox, which continues to govern walkability.
+- Updated NavSys.md and GDD.md. Changes were in scene loading, movement, collision and rendering scale. NPC worker still uses XY. Parser, inventory and subscene mechanics had no dedicated contract changes in this work.
+
+### Validation and commits
+
+- Vite/Playwright verified floor and portal routes from both branches of cor2, return via E1, and plant at scale about 0.04541 before frame updates. Plant save/reload preserved UV, P and scale at three camera settings.
+- Browser seam trace covered 465 frames through Quad_756, Quad_138 and Quad, with zero unowned frames and zero base-scale frames. Synthetic tests cover an oblique depth-only seam over a shared WalkBox.
+- Typecheck and focused suites passed, including 80 transition/navigation tests, 26 spawn/persistence tests and 63 targeted seam tests in their respective runs. The last recorded full run of the prop work had 1,101 passes and the known editor Script Events assertion failure OI000154.
+- Observed in Git history: 8a99d3d for pseudo-3D navigation, ac07e0b for surface-anchor persistence, and e05a7b8 for depth scale at Quad junctions. This wrap-up created no commit.
+
+### Remaining work and caveats
+
+- OI000153 tracks camera-independent seam topology and a shared contract with the NPC worker. Projected overlap can still affect route planning.
+- Legacy prop files cannot prove the original UV before their first save with an explicit anchor.
+- Preserved the existing Sessions.md entry and appended this retrospective below it.
+
+## Session Entry - 2026-12-18 05:42 Europe/Bucharest
+
+### Goals
+
+- Diagnose why scripted opacity changes disappeared when a Scene-root Visual Mod affected scene objects.
+- Apply and test the fix, commit the change, and preserve the result for future Quest sessions.
+
+### Implementation and runtime behavior
+
+- Root cause: `VisualModSystem.resolveVisualMods()` constructed effective visual values from authored `target.opacity`, ignoring transient `target.runtimeOpacity` used by script fades. When a root Visual Mod changed brightness, its values map still carried authored opacity; renderer precedence then masked runtime fades on both `Entity` and `QuadObject`.
+- Updated opacity composition to start with `target.runtimeOpacity ?? target.opacity`, so Visual Mod deltas apply on top of active script fades while authored opacity remains the fallback and serialization source.
+- Added regression coverage for `Entity` and `QuadObject` under a scene-level brightness modifier.
+- The prior `blockExternal` workaround remains valid, but is no longer needed to preserve script opacity.
+- No scene JSON, GDD, or gameplay/parser contracts changed.
+
+### Validation
+
+- `tests/systems/visual-mod-system.test.ts`: 9 passed.
+- `tests/scene/quad-occlusion-fade.test.ts`: 1 passed.
+- `tests/graphics/scene-renderer.test.ts`: 26 passed.
+- `npm run typecheck`: passed.
+- `git diff --check`: passed. Commit hooks ran Prettier and ESLint successfully.
+- User confirmed the fix works in the scene.
+
+### Commit
+
+- `f6aea71cab6cb102d0c7678830c1147d0986afaa` — `fix(rendering): preserve scripted opacity under VisualMods`.
+
+### Remaining work and caveats
+
+- No follow-up work is known. The full test suite was not run; focused suites and typecheck passed. User confirmed the scene behavior works.
+- No user-owned uncommitted changes were left behind at commit time.
+
+## Session Entry - 2026-12-18 05:48 Europe/Bucharest
+
+### Goals
+
+- Wrap up the completed TASK-17 work in the current Quest checkout and preserve a practical handoff.
+- Confirm the current `dev` branch, commit and working-tree state before synchronizing project notes.
+
+### Implemented behavior
+
+- Added the Entity `Fill Color` toggle, defaulting to enabled for both new entities and legacy scene data without an explicit `filled` value. Disabling it suppresses only the fallback color fill; sprite rendering remains available.
+- Unified Entity and Quad pointer hit behavior: effective opacity (`runtimeOpacity ?? opacity`) at or below zero prevents mouse hits. Positive-opacity empty objects remain geometrically hittable, and textured objects continue to use alpha-aware hit testing.
+- Updated the Opacity help text and GDD/tech-spec documentation. The user confirmed the behavior works and TASK-17 was marked Done.
+
+### Validation and commit
+
+- Commit on `dev`: `5104c92845c9778b383e21b11d95e079f779e56e` — `improvement: Unification of visual invisibility and transparency rules for the mouse in relation to Entity & Quad objects. TASK-17`.
+- The task notes record `git diff --check` as passed and the user's manual confirmation. They also say no behavior tests or post-edit typecheck were run in that implementation turn; the startup health check had reported typecheck passing with two test failures out of 1,158, without preserving their names.
+- `codex-doctor -Fast` passed its workstation/project checks, including NotebookLM CLI readiness, Xerj, and local RAG.
+- NotebookLM CLI `auth check`, `list`, and a project notebook ask succeeded for the `Scanline Engine` notebook.
+
+### Working tree and remaining work
+
+- At wrap-up, `dev` was at `5104c92` and matched `origin/dev`. Source files had no local modifications.
+- `Sessions.md` and the Backlog TASK-17 Markdown file already had local changes before this wrap-up. The TASK-17 edits mark acceptance criteria complete and add the user's confirmation/final summary. They were preserved; no commit was created during wrap-up.
+- No parser, mechanics, scene, subscene, inventory, or Box3D contracts changed in TASK-17.
+- Follow-up caveat: legacy zero-opacity interactive portals will no longer receive pointer hits. Audit such scene objects and give them positive opacity with fill disabled or use dedicated trigger areas where needed.
+
+## Session Entry - 2026-12-18 06:06 Europe/Bucharest
+
+### Session goals
+
+- Wrap up the completed TASK-1 Portal implementation and its follow-up fixes.
+- Preserve the root-cause findings for the 3d-parallax landing and editor marker regressions.
+- Leave a reproducible validation and worktree handoff for the next session.
+
+### Implemented and fixed
+
+- TASK-1 Portal supports paired portals, State synchronization by matching State id and type, neighboring-scene background preloading, save-state persistence, portal audio rules, player/NPC transfer, and editor properties.
+- Cross-scene transfer now clears scene-local actor movement state so `OnActorMove`-driven scripts continue to work after entering a new scene.
+- Portal landing on a 3d-parallax floor now reuses Entry-style surface UV placement and the destination Entry P. The actor is bound to the target floor spatial, keeping initial scale, UV projection, and subsequent movement consistent.
+- The Scene Editor Entry arrow now follows the same projected floor point as a surface-bound actor when the portal is attached to a 3d-parallax floor. Ordinary non-surface portals retain their existing projection path.
+- Shared surface-candidate logic was extracted to `src/scene/portalEntrySurface.ts` and reused by runtime landing and editor marker rendering.
+
+### Important root-cause decisions
+
+- The first marker implementation applied `P` to the portal's raw world coordinates. That is insufficient for a portal/actor spatially attached to a 3d-parallax surface because the surface reprojects the actor through floor UV coordinates.
+- Correct behavior requires resolving the destination point on the same surface with the configured Entry P, then projecting that surface point each frame. This avoids symptom-only fixes such as holding an actor P until its first movement.
+- The runtime and editor now share the candidate selection logic, reducing divergence between the marker preview and actual spawn placement.
+
+### Tests and verification
+
+- Focused suites: 29 tests passed, including the editor marker regression and adjacent scene/parallax tests.
+- Full suite: `npm test -- --silent` passed, 107 files / 1154 tests.
+- TypeScript: `npm run typecheck` passed.
+- Live cor3 verification with `door_miles_flat` Entry P `0.675`: marker and actor camera deltas matched within floating-point noise after a camera shift; the actor remained stable on first frame and on movement.
+
+### Backlog and memory
+
+- TASK-1 remains Done; implementation feedback and root-cause/debugging guidance were added to its task comments/notes.
+- Durable incident knowledge was stored in `agent_memory`, including the marker drift cause and the shared runtime/editor UV projection fix.
+- The session-close raw summary was stored; one newly extracted procedural item remains in the memory review queue for optional later consolidation.
+
+### Remaining work and caveats
+
+- The working tree intentionally remains uncommitted and contains pre-existing/user-owned scene changes; no user files were reverted.
+- No additional real scenes beyond the live cor3 scenario were manually checked in this wrap-up.
+- Editor marker candidate selection does not perform runtime actor walkability/collision filtering; if blocked-spawn visualization becomes a requirement, extend the shared helper with the same validity predicate rather than adding a second projection path.
+- The final `codex-doctor -ForceMemoryReview` test sweep was not green because the existing TASK-17 pointer-opacity contract tests in `tests/scene/scene-interaction.test.ts` still expect zero-opacity/empty Quads to receive pointer input (2 failures, 1156/1158 passed). Typecheck and all TASK-1-focused tests remain green; this was not changed during wrap-up.

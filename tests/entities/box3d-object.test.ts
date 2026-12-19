@@ -16,6 +16,10 @@ import {
 import { expandPolygonForCoverage, QuadObject } from '../../src/entities/QuadObject';
 import { Scene } from '../../src/scene/Scene';
 
+const attachEntitiesToScene = (scene: any) => {
+  for (const entity of scene.entities) entity.scene = scene;
+};
+
 describe('Box3DObject', () => {
   it('keeps the focal length fixed when optical zoom is enabled', () => {
     expect(getBox3DProjectionFocal({ zoom: 2 }, true)).toBe(getBox3DProjectionFocal({ zoom: 1 }));
@@ -193,6 +197,7 @@ describe('Box3DObject', () => {
       camera: { x: 0, y: 0, zoom: 1 },
       box3dPerspective: 1,
     };
+    attachEntitiesToScene(scene);
     box.syncFaces(scene);
 
     const visible = getVisibleBox3DFaces(scene);
@@ -338,6 +343,7 @@ describe('Box3DObject', () => {
       box3dPerspective: 1,
     };
 
+    attachEntitiesToScene(scene);
     box.syncFaces(scene);
     const visible = getVisibleBox3DFaces(scene);
     const fragments = buildBox3DRenderFragments(scene, visible);
@@ -410,6 +416,7 @@ describe('Box3DObject', () => {
       camera: { x: 0, y: 0, zoom: 1 },
       box3dPerspective: 0,
     };
+    attachEntitiesToScene(scene);
     box.syncFaces(scene);
 
     expect(raycastBox3DFace(scene, 320, 180)).toBe(face);
@@ -620,6 +627,7 @@ describe('Box3DObject', () => {
       }
     }
     const scene: any = { game, entities, camera: { x: 0, y: 0, zoom: 1 }, box3dPerspective: 1 };
+    attachEntitiesToScene(scene);
     entities.filter((value) => value instanceof Box3DObject).forEach((box) => box.syncFaces(scene));
     const faces = getVisibleBox3DFaces(scene);
     const fragments = buildBox3DRenderFragments(scene, faces);
@@ -647,6 +655,7 @@ describe('Box3DObject', () => {
       camera: { x: 0, y: 0, zoom: 1 },
       box3dPerspective: 1,
     };
+    attachEntitiesToScene(scene);
     box.syncFaces(scene);
 
     expect(raycastBox3DFace(scene, 320, 180)).toBeInstanceOf(QuadObject);
@@ -740,6 +749,7 @@ describe('Box3DObject', () => {
       camera: { x: 0, y: 0, zoom: 1 },
       box3dPerspective: 1,
     };
+    attachEntitiesToScene(scene);
     boxes.forEach((box) => box.syncFaces(scene));
 
     const cutFaces = getVisibleBox3DFaces(scene);
@@ -771,6 +781,7 @@ describe('Box3DObject', () => {
       camera: { x: 0, y: 0, zoom: 1 },
       box3dPerspective: 1,
     };
+    attachEntitiesToScene(scene);
     box.syncFaces(scene);
 
     const fragments = buildBox3DRenderFragments(scene, getVisibleBox3DFaces(scene));

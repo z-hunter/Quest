@@ -1,10 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { saveProjectFile } = vi.hoisted(() => ({ saveProjectFile: vi.fn() }));
+const { saveProjectFile, readProjectFileExisting } = vi.hoisted(() => ({
+  saveProjectFile: vi.fn(),
+  readProjectFileExisting: vi.fn(),
+}));
 vi.mock('../../src/platform/fileApi', () => ({
   saveProjectFile,
   isTauriRuntime: () => false,
-  readProjectFileExisting: vi.fn(),
+  readProjectFileExisting,
 }));
 
 import { EditorPersistenceManager } from '../../src/tools/editor/EditorPersistenceManager';
@@ -58,6 +61,46 @@ describe('EditorPersistenceManager', () => {
     expect(saveProjectFile).toHaveBeenCalledWith('public/scenes/room.json', '{\n  "id": "room"\n}');
     expect(saved).toBe(true);
     expect(editor.undoManager.markSaved).toHaveBeenCalled();
+  });
+
+  it('persists the reverse Portal link without overwriting unrelated target scene data', async () => {
+    const fixture = createSceneFixture('a');
+    const source = fixture.addEntity('door-a', {
+      components: [{ type: 'Portal', targetSceneId: 'b', targetPortalId: 'door-b' }] as any,
+    });
+    const target = fixture.addScene('b');
+    const targetObject = {
+      name: 'door-b',
+      components: [{ type: 'Portal', targetSceneId: 'a', targetPortalId: 'door-a' }],
+    };
+    fixture.game.sceneManager.sceneRegistry.get('b')!.sourceData = { entities: [targetObject] };
+    readProjectFileExisting.mockResolvedValue(
+      JSON.stringify({
+        custom: 'preserve',
+        entities: [
+          {
+            name: 'door-b',
+            components: [{ type: 'Portal', targetSceneId: '', targetPortalId: '' }],
+          },
+        ],
+      })
+    );
+    fixture.game.sceneManager.syncSceneRegistration = vi.fn();
+    fixture.game.textAssets.carrySceneAssetIfNeeded = vi.fn();
+    const manager = new EditorPersistenceManager({
+      game: fixture.game,
+      undoManager: { markSaved: vi.fn() },
+    } as any);
+    manager.stagePortalLink(fixture.scene.id, source.name, target.id, 'door-b');
+    expect(await manager.performSaveScene('a', 'a')).toBe(true);
+    const saved = JSON.parse(
+      saveProjectFile.mock.calls.find((call) => call[0] === 'public/scenes/b.json')![1]
+    );
+    expect(saved.custom).toBe('preserve');
+    expect(saved.entities[0].components[0]).toMatchObject({
+      targetSceneId: 'a',
+      targetPortalId: 'door-a',
+    });
   });
 
   it('saves a real scene with an orphaned spatial parent using Scene.toJSON', async () => {

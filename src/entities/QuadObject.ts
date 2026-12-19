@@ -28,6 +28,7 @@ export interface QuadPoint {
 }
 
 export interface QuadRenderOptions {
+  sharedEdgeMask?: number;
   skipFilters?: boolean;
   opacity?: number;
   blendMode?: GlobalCompositeOperation;
@@ -50,11 +51,25 @@ export interface QuadSurfaceMetrics {
   referenceAxisV: QuadPoint;
 }
 
-function flipTexturePoint(point: QuadPoint, flipX: boolean, flipY: boolean): QuadPoint {
-  return {
-    x: flipX ? 1 - point.x : point.x,
-    y: flipY ? 1 - point.y : point.y,
-  };
+function mapTexturePoint(
+  point: QuadPoint,
+  flipX: boolean,
+  flipY: boolean,
+  rotation: number
+): QuadPoint {
+  let { x, y } = point;
+  if (flipX) x = 1 - x;
+  if (flipY) y = 1 - y;
+  switch (rotation) {
+    case 90:
+      return { x: y, y: 1 - x };
+    case 180:
+      return { x: 1 - x, y: 1 - y };
+    case 360:
+      return { x, y };
+    default:
+      return { x, y };
+  }
 }
 
 /** Maps the unit square (u, v) to a Quad's screen-space vertices. */
@@ -460,8 +475,7 @@ export interface QuadTextureMeshCell {
 
 const MAX_TEXTURE_REPEATS = 32;
 const MAX_TEXTURE_TRIANGLES = 32;
-const MAX_STRONG_PERSPECTIVE_TEXTURE_TRIANGLES = 64;
-const MAX_HQ_TEXTURE_TRIANGLES = 128;
+const MAX_AFFINE_TEXTURE_TRIANGLES = 128;
 const DEFAULT_TEXTURE_MESH_ERROR = 0.75;
 let textureLayerCanvas: HTMLCanvasElement | null = null;
 
@@ -587,8 +601,7 @@ function chooseTextureMeshSubdivisions(
   mapPoint: QuadTexturePointMapper,
   repeatsX: number,
   repeatsY: number,
-  maxError: number,
-  hqTexture: boolean
+  maxError: number
 ): { x: number; y: number } {
   let subdivisionsX = 1;
   let subdivisionsY = 1;
@@ -603,9 +616,6 @@ function chooseTextureMeshSubdivisions(
   const breaks = getBreaks(subdivisionsX, subdivisionsY);
   let error = getMeshApproximationError(mapPoint, breaks.u, breaks.v);
   let triangleLimit = MAX_TEXTURE_TRIANGLES;
-  const maxTriangleLimit = hqTexture
-    ? MAX_HQ_TEXTURE_TRIANGLES
-    : MAX_STRONG_PERSPECTIVE_TEXTURE_TRIANGLES;
 
   while (error > maxError) {
     const candidates = [
@@ -613,8 +623,8 @@ function chooseTextureMeshSubdivisions(
       { x: subdivisionsX, y: subdivisionsY + 1 },
     ].filter((candidate) => triangleCount(candidate.x, candidate.y) <= triangleLimit);
     if (candidates.length === 0) {
-      if (triangleLimit < maxTriangleLimit) {
-        triangleLimit = Math.min(triangleLimit * 2, maxTriangleLimit);
+      if (triangleLimit < MAX_AFFINE_TEXTURE_TRIANGLES) {
+        triangleLimit = Math.min(triangleLimit * 2, MAX_AFFINE_TEXTURE_TRIANGLES);
         continue;
       }
       break;
@@ -654,8 +664,7 @@ export function buildQuadTextureMesh(
   perspectiveAmount: number = 1,
   maxError: number = DEFAULT_TEXTURE_MESH_ERROR,
   authoredCompactness?: number,
-  stabilityOverride?: number,
-  hqTexture: boolean = false
+  stabilityOverride?: number
 ): QuadTextureMeshCell[] {
   const repeatsX = mode === 'tile' ? 1 / clampTextureTileScale(tileScaleX) : 1;
   const repeatsY = mode === 'tile' ? 1 / clampTextureTileScale(tileScaleY) : 1;
@@ -689,13 +698,7 @@ export function buildQuadTextureMesh(
     row.set(v, point);
     return point;
   };
-  const subdivisions = chooseTextureMeshSubdivisions(
-    mapPoint,
-    repeatsX,
-    repeatsY,
-    maxError,
-    hqTexture
-  );
+  const subdivisions = chooseTextureMeshSubdivisions(mapPoint, repeatsX, repeatsY, maxError);
   const uBreaks = buildTextureAxisBreaks(repeatsX, subdivisions.x);
   const vBreaks = buildTextureAxisBreaks(repeatsY, subdivisions.y);
   const cells: QuadTextureMeshCell[] = [];
@@ -752,7 +755,7 @@ type Box3DTextureProfile = {
 
 function drawTexturedTriangle(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: CanvasImageSource,
   frame: { x: number; y: number; w: number; h: number },
   p0: QuadPoint,
   p1: QuadPoint,
@@ -802,18 +805,35 @@ function drawTexturedTriangle(
 
 function drawAffineTexture(
   ctx: CanvasRenderingContext2D,
-  image: HTMLImageElement,
+  image: CanvasImageSource,
   frame: { x: number; y: number; w: number; h: number },
   p0: QuadPoint,
   p1: QuadPoint,
   p2: QuadPoint,
   p3: QuadPoint,
   flipX = false,
-  flipY = false
+  flipY = false,
+  rotation = 0
 ): void {
-  const origin = flipX ? (flipY ? p2 : p1) : flipY ? p3 : p0;
-  const xTarget = flipY ? (flipX ? p3 : p2) : flipX ? p0 : p1;
-  const yTarget = flipY ? (flipX ? p1 : p0) : flipX ? p2 : p3;
+  const corners = [p0, p1, p2, p3];
+  const destinationFor = (x: number, y: number) =>
+    corners.find((_, index) => {
+      const uv = mapTexturePoint(
+        [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+          { x: 1, y: 1 },
+          { x: 0, y: 1 },
+        ][index],
+        flipX,
+        flipY,
+        rotation
+      );
+      return uv.x === x && uv.y === y;
+    })!;
+  const origin = destinationFor(0, 0);
+  const xTarget = destinationFor(1, 0);
+  const yTarget = destinationFor(0, 1);
   ctx.save();
   ctx.transform(
     (xTarget.x - origin.x) / frame.w,
@@ -861,7 +881,11 @@ export function expandTriangleForCoverage(
 }
 
 /** Adds subpixel overlap without changing the geometry used for UV projection. */
-export function expandPolygonForCoverage(vertices: QuadPoint[], amount: number): QuadPoint[] {
+export function expandPolygonForCoverage(
+  vertices: QuadPoint[],
+  amount: number,
+  edgeMask?: number
+): QuadPoint[] {
   if (vertices.length < 3 || amount <= 0) return vertices;
 
   // BSP produces convex pieces. Offset their edges rather than pulling their
@@ -899,10 +923,12 @@ export function expandPolygonForCoverage(vertices: QuadPoint[], amount: number):
       const next = vertices[(index + 1) % vertices.length];
       const u = outward[previous]!;
       const v = outward[index]!;
-      const p = { x: a.x + u.x * amount, y: a.y + u.y * amount };
-      const q = { x: b.x + v.x * amount, y: b.y + v.y * amount };
-      const r = { x: b.x + u.x * amount, y: b.y + u.y * amount };
-      const s = { x: next.x + v.x * amount, y: next.y + v.y * amount };
+      const previousAmount = edgeMask === undefined || edgeMask & (1 << previous) ? amount : 0;
+      const nextAmount = edgeMask === undefined || edgeMask & (1 << index) ? amount : 0;
+      const p = { x: a.x + u.x * previousAmount, y: a.y + u.y * previousAmount };
+      const q = { x: b.x + v.x * nextAmount, y: b.y + v.y * nextAmount };
+      const r = { x: b.x + u.x * previousAmount, y: b.y + u.y * previousAmount };
+      const s = { x: next.x + v.x * nextAmount, y: next.y + v.y * nextAmount };
       const sx = r.x - p.x;
       const sy = r.y - p.y;
       const tx = s.x - q.x;
@@ -919,6 +945,7 @@ export function expandPolygonForCoverage(vertices: QuadPoint[], amount: number):
       if (Math.hypot(intersection.x - b.x, intersection.y - b.y) <= maxMiter) {
         expanded.push(intersection);
       } else {
+        if (edgeMask !== undefined) return vertices;
         // Bevel this one near-flat corner while preserving the edge offsets
         // around it. This prevents an infinite miter/ray without reopening
         // the BSP seam along the healthy parts of the split.
@@ -930,6 +957,7 @@ export function expandPolygonForCoverage(vertices: QuadPoint[], amount: number):
     }
     if (expanded.length === vertices.length) return expanded;
   }
+  if (edgeMask !== undefined) return vertices;
 
   // Author-authored non-convex Quads are not BSP pieces. Keep the safe
   // radial fallback instead of producing a self-intersecting outline.
@@ -951,6 +979,8 @@ export function expandPolygonForCoverage(vertices: QuadPoint[], amount: number):
 }
 
 export class QuadObject extends Entity {
+  private static _quadHitTestCanvas: HTMLCanvasElement | null = null;
+  private static _quadHitTestCtx: CanvasRenderingContext2D | null = null;
   vertices: QuadVertex[];
   /** Numeric owner-local face index when this Quad is controlled by a Box3D. */
   box3dFaceIndex?: number;
@@ -1001,15 +1031,18 @@ export class QuadObject extends Entity {
 
   // Texture Props
   textureMode: QuadTextureMode = 'stretch';
+  textureOffsetX = 0;
+  textureOffsetY = 0;
+  private shiftedTexture?: { source: HTMLImageElement; key: string; canvas: HTMLCanvasElement };
+  textureRotation: 0 | 90 | 180 | 360 = 0;
   tileScaleX: number = 1.0;
   tileScaleY: number = 1.0;
-  hqTexture: boolean = false;
+  affineTexture: boolean = false;
   separateTextureFiltering = true;
   farTextureBlurStart = 8;
   farTextureBlur = 0;
 
   // Fill Props
-  filled: boolean = true;
   checkerboard: boolean = false;
   secondColor: string = '#000000';
 
@@ -1038,10 +1071,13 @@ export class QuadObject extends Entity {
     'spriteName',
     'flipX',
     'flipY',
+    'textureRotation',
     'textureMode',
+    'textureOffsetX',
+    'textureOffsetY',
     'tileScaleX',
     'tileScaleY',
-    'hqTexture',
+    'affineTexture',
     'separateTextureFiltering',
     'farTextureBlurStart',
     'farTextureBlur',
@@ -1077,13 +1113,41 @@ export class QuadObject extends Entity {
     super.setSprite(filename, keepSize);
   }
 
+  private getShiftedTexture(
+    source: HTMLImageElement,
+    frame: { x: number; y: number; w: number; h: number }
+  ): HTMLCanvasElement | undefined {
+    const wrap = (offset: number, size: number) =>
+      Number.isFinite(offset) ? ((Math.round(offset) % size) + size) % size : 0;
+    const x = wrap(this.textureOffsetX, frame.w);
+    const y = wrap(this.textureOffsetY, frame.h);
+    if ((!x && !y) || typeof document === 'undefined') return undefined;
+    const key = [source.currentSrc, frame.x, frame.y, frame.w, frame.h, x, y].join('|');
+    const cached = this.shiftedTexture;
+    if (cached?.source === source && cached.key === key) return cached.canvas;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = frame.w;
+    canvas.height = frame.h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return undefined;
+    ctx.imageSmoothingEnabled = false;
+    for (const dx of x ? [x, x - frame.w] : [0]) {
+      for (const dy of y ? [y, y - frame.h] : [0]) {
+        ctx.drawImage(source, frame.x, frame.y, frame.w, frame.h, dx, dy, frame.w, frame.h);
+      }
+    }
+    this.shiftedTexture = { source, key, canvas };
+    return canvas;
+  }
+
   private renderTexture(
     ctx: CanvasRenderingContext2D,
     screenVerts: QuadPoint[],
     clipVerts = screenVerts,
     options?: QuadRenderOptions
   ): boolean {
-    const frame = this.animator?.getCurrentFrame();
+    let frame = this.animator?.getCurrentFrame();
     if (
       !this.spriteName ||
       !this.image ||
@@ -1094,6 +1158,12 @@ export class QuadObject extends Entity {
     ) {
       return false;
     }
+    const shifted =
+      this.textureOffsetX || this.textureOffsetY
+        ? this.getShiftedTexture(this.image, frame)
+        : undefined;
+    const image = shifted || this.image;
+    if (shifted) frame = { ...frame, x: 0, y: 0 };
 
     const [v0, v1, v2, v3] = screenVerts;
     const matrix = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
@@ -1105,7 +1175,7 @@ export class QuadObject extends Entity {
     const pixelOverlap = 1.25 / screenScale;
     const blendMode = options?.blendMode ?? this.blendMode;
     const needsTextureLayer =
-      (options?.visualMods?.opacity ?? this.opacity) < 1 ||
+      (options?.visualMods?.opacity ?? this.runtimeOpacity ?? this.opacity) < 1 ||
       (options?.visualMods?.blur ?? this.blur) > 0;
     const textureCtx = needsTextureLayer ? getTextureLayerContext(ctx.canvas) : ctx;
     if (!textureCtx) return false;
@@ -1123,47 +1193,55 @@ export class QuadObject extends Entity {
     }
     textureCtx.save();
     clipToQuad(textureCtx, clipVerts);
-    if (flatTexture && !this.hqTexture) {
-      drawAffineTexture(textureCtx, this.image, frame, v0, v1, v2, v3, this.flipX, this.flipY);
-      textureCtx.restore();
-      if (needsTextureLayer) this.drawTextureLayer(ctx, screenVerts, blendMode);
-      return true;
-    }
-
     const profile = (textureCtx as any).__box3dProfile as Box3DTextureProfile | undefined;
     const mode = this.textureMode === 'tile' ? 'tile' : 'stretch';
     const perspectiveAmount = this.perspective === false ? 0 : this.perspectiveAmount;
     const maxError = 0.75 / screenScale;
     const compactness = this.getAuthoredProjectiveCompactness();
     const stability = this.getPerspectiveStabilityOverride(screenVerts);
-    if (
-      this.hqTexture &&
-      matrix &&
-      perspectiveAmount === 1 &&
-      (stability ?? getProjectiveStability(v0, v1, v2, v3, compactness)) === 1
-    ) {
-      const points = [v0, v1, v2, v3].map(({ x, y }) => ({
+    // Let the homography reject unsafe geometry without changing renderers as perspective compresses the Quad.
+    const sharedEdgeMask = options?.sharedEdgeMask ?? 0;
+    if ((!this.affineTexture || sharedEdgeMask) && matrix && Number.isFinite(perspectiveAmount)) {
+      const toDevice = ({ x, y }: QuadPoint) => ({
         x: matrix.a * x + matrix.c * y + matrix.e,
         y: matrix.b * x + matrix.d * y + matrix.f,
-      })) as [QuadPoint, QuadPoint, QuadPoint, QuadPoint];
+      });
+      const points = [toDevice(v0), toDevice(v1), toDevice(v2), toDevice(v3)] as const;
       const homography = createQuadHomography(...points);
-      const raster =
+      const renderRaster = (coverageVerts?: QuadPoint[], opaqueOnly = false) =>
         homography &&
         rasterizeQuadTexture({
-          source: this.image,
+          source: image,
           frame,
           homography,
+          perspectiveAmount,
           screenVerts: points,
+          coverageVerts: coverageVerts?.map(toDevice),
+          opaqueOnly,
           width: textureCtx.canvas.width,
           height: textureCtx.canvas.height,
-          repeatsX: isStretch ? 1 : 1 / clampTextureTileScale(this.tileScaleX),
-          repeatsY: isStretch ? 1 : 1 / clampTextureTileScale(this.tileScaleY),
+          repeatsX: isStretch
+            ? 1
+            : 1 /
+              clampTextureTileScale(
+                this.textureRotation === 90 ? this.tileScaleY : this.tileScaleX
+              ),
+          repeatsY: isStretch
+            ? 1
+            : 1 /
+              clampTextureTileScale(
+                this.textureRotation === 90 ? this.tileScaleX : this.tileScaleY
+              ),
           flipX: this.flipX,
           flipY: this.flipY,
+          textureRotation: this.textureRotation,
           separateFiltering: this.separateTextureFiltering,
           farBlurStart: this.farTextureBlurStart,
           farBlur: this.farTextureBlur,
         });
+      const raster = this.affineTexture
+        ? null
+        : renderRaster(sharedEdgeMask ? clipVerts : undefined);
       if (raster) {
         textureCtx.setTransform(1, 0, 0, 1, 0, 0);
         textureCtx.drawImage(raster.canvas, raster.rect.x, raster.rect.y);
@@ -1171,18 +1249,57 @@ export class QuadObject extends Entity {
         if (needsTextureLayer) this.drawTextureLayer(ctx, screenVerts, blendMode);
         return true;
       }
+      if (sharedEdgeMask && clipVerts !== screenVerts) {
+        // Retro texture triangles can leave their own AA gaps; back only the shared seam.
+        textureCtx.save();
+        textureCtx.setTransform(1, 0, 0, 1, 0, 0);
+        for (let i = 0; i < 4; i++) {
+          if (!(sharedEdgeMask & (1 << i))) continue;
+          const next = (i + 1) % 4;
+          const a = screenVerts[i];
+          const b = screenVerts[next];
+          const c = clipVerts[next];
+          const d = clipVerts[i];
+          const strip = renderRaster(
+            [d, c, { x: 2 * b.x - c.x, y: 2 * b.y - c.y }, { x: 2 * a.x - d.x, y: 2 * a.y - d.y }],
+            true
+          );
+          if (strip) textureCtx.drawImage(strip.canvas, strip.rect.x, strip.rect.y);
+        }
+        textureCtx.restore();
+      }
     }
+    const meshVerts = options?.sharedEdgeMask ? clipVerts : screenVerts;
+    const [m0, m1, m2, m3] = meshVerts;
+    if (flatTexture && !options?.sharedEdgeMask) {
+      drawAffineTexture(
+        textureCtx,
+        image,
+        frame,
+        v0,
+        v1,
+        v2,
+        v3,
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
+      textureCtx.restore();
+      if (needsTextureLayer) this.drawTextureLayer(ctx, screenVerts, blendMode);
+      return true;
+    }
+
     const meshKey = [
       screenScale,
       mode,
       this.tileScaleX,
       this.tileScaleY,
+      this.textureRotation,
       perspectiveAmount,
       maxError,
-      this.hqTexture,
       compactness,
       stability,
-      ...screenVerts.flatMap((point) => [point.x, point.y]),
+      ...meshVerts.flatMap((point) => [point.x, point.y]),
     ].join('|');
     const frameId = options?.textureMeshFrameId;
     let mesh =
@@ -1196,19 +1313,19 @@ export class QuadObject extends Entity {
       if (profile) profile.textureMeshCacheHits = (profile.textureMeshCacheHits || 0) + 1;
     } else {
       const meshStarted = profile ? performance.now() : 0;
+      const quarterTurn = this.textureRotation === 90;
       mesh = buildQuadTextureMesh(
-        v0,
-        v1,
-        v2,
-        v3,
+        m0,
+        m1,
+        m2,
+        m3,
         mode,
-        this.tileScaleX,
-        this.tileScaleY,
+        quarterTurn ? this.tileScaleY : this.tileScaleX,
+        quarterTurn ? this.tileScaleX : this.tileScaleY,
         perspectiveAmount,
         maxError,
         compactness,
-        stability,
-        this.hqTexture
+        stability
       );
       if (frameId !== undefined) this.textureMeshCache = { frameId, key: meshKey, mesh };
       if (profile) {
@@ -1219,14 +1336,34 @@ export class QuadObject extends Entity {
     }
     for (const cell of mesh) {
       const [p00, p10, p11, p01] = cell.points;
-      const uv00 = flipTexturePoint({ x: cell.u0, y: cell.v0 }, this.flipX, this.flipY);
-      const uv10 = flipTexturePoint({ x: cell.u1, y: cell.v0 }, this.flipX, this.flipY);
-      const uv11 = flipTexturePoint({ x: cell.u1, y: cell.v1 }, this.flipX, this.flipY);
-      const uv01 = flipTexturePoint({ x: cell.u0, y: cell.v1 }, this.flipX, this.flipY);
+      const uv00 = mapTexturePoint(
+        { x: cell.u0, y: cell.v0 },
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
+      const uv10 = mapTexturePoint(
+        { x: cell.u1, y: cell.v0 },
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
+      const uv11 = mapTexturePoint(
+        { x: cell.u1, y: cell.v1 },
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
+      const uv01 = mapTexturePoint(
+        { x: cell.u0, y: cell.v1 },
+        this.flipX,
+        this.flipY,
+        this.textureRotation
+      );
       if (cell.diagonal === 'forward') {
         drawTexturedTriangle(
           textureCtx,
-          this.image,
+          image,
           frame,
           p00,
           p10,
@@ -1238,7 +1375,7 @@ export class QuadObject extends Entity {
         );
         drawTexturedTriangle(
           textureCtx,
-          this.image,
+          image,
           frame,
           p00,
           p11,
@@ -1251,7 +1388,7 @@ export class QuadObject extends Entity {
       } else {
         drawTexturedTriangle(
           textureCtx,
-          this.image,
+          image,
           frame,
           p00,
           p10,
@@ -1263,7 +1400,7 @@ export class QuadObject extends Entity {
         );
         drawTexturedTriangle(
           textureCtx,
-          this.image,
+          image,
           frame,
           p10,
           p11,
@@ -1305,7 +1442,8 @@ export class QuadObject extends Entity {
     const camY = scene.camera.y;
 
     ctx.save();
-    const opacity = options?.opacity ?? options?.visualMods?.opacity ?? this.opacity;
+    const opacity =
+      options?.opacity ?? options?.visualMods?.opacity ?? this.runtimeOpacity ?? this.opacity;
     const blendMode = options?.blendMode ?? this.blendMode;
     const blur = options?.visualMods?.blur ?? this.blur;
     const brightness = options?.visualMods?.brightness ?? this.brightness;
@@ -1341,7 +1479,9 @@ export class QuadObject extends Entity {
       !!this.box3dCameraProjected && opacity >= 1 && blur <= 0 && blendMode === 'source-over';
     const coverageVerts = useBoxCoverage
       ? expandPolygonForCoverage(screenVerts, 1.25 / screenScale)
-      : screenVerts;
+      : options?.sharedEdgeMask
+        ? expandPolygonForCoverage(screenVerts, 1.5 / screenScale, options.sharedEdgeMask)
+        : screenVerts;
     screenVerts.forEach(({ x: vx, y: vy }) => {
       if (vx < minX) minX = vx;
       if (vx > maxX) maxX = vx;
@@ -1385,7 +1525,7 @@ export class QuadObject extends Entity {
       ctx.globalCompositeOperation = useBoxCoverage ? 'source-over' : blendMode;
       ctx.fillStyle = this.color;
       ctx.beginPath();
-      (useBoxCoverage ? coverageVerts : screenVerts).forEach((v, i) => {
+      coverageVerts.forEach((v, i) => {
         if (i === 0) ctx.moveTo(v.x, v.y);
         else ctx.lineTo(v.x, v.y);
       });
@@ -1548,9 +1688,55 @@ export class QuadObject extends Entity {
   }
 
   hitTest(x: number, y: number): boolean {
-    // @ts-ignore
-    const scene = this.scene;
-    if (!scene) return false;
+    if ((this.runtimeOpacity ?? this.opacity) <= 0) return false;
+    if (this.spriteName && this.image?.complete && (this.image.naturalWidth || this.image.width)) {
+      const frame = this.animator?.getCurrentFrame();
+      if (frame && frame.w > 0 && frame.h > 0) {
+        const metrics = this.getSurfaceMetricsAt(x, y, true);
+        if (!metrics) return false;
+
+        if (!QuadObject._quadHitTestCanvas && typeof document !== 'undefined') {
+          QuadObject._quadHitTestCanvas = document.createElement('canvas');
+          QuadObject._quadHitTestCanvas.width = 1;
+          QuadObject._quadHitTestCanvas.height = 1;
+          QuadObject._quadHitTestCtx = QuadObject._quadHitTestCanvas.getContext('2d', {
+            willReadFrequently: true,
+          });
+        }
+        const ctx = QuadObject._quadHitTestCtx;
+        if (ctx) {
+          let u = metrics.u;
+          let v = metrics.v;
+          if (this.textureMode === 'tile') {
+            u /= clampTextureTileScale(
+              this.textureRotation === 90 ? this.tileScaleY : this.tileScaleX
+            );
+            v /= clampTextureTileScale(
+              this.textureRotation === 90 ? this.tileScaleX : this.tileScaleY
+            );
+            u -= Math.floor(u);
+            v -= Math.floor(v);
+          }
+          const texturePoint = mapTexturePoint(
+            { x: u, y: v },
+            this.flipX,
+            this.flipY,
+            this.textureRotation
+          );
+          const offsetX = Math.round(this.textureOffsetX || 0);
+          const offsetY = Math.round(this.textureOffsetY || 0);
+          const sourceX =
+            frame.x +
+            ((((Math.floor(texturePoint.x * frame.w) - offsetX) % frame.w) + frame.w) % frame.w);
+          const sourceY =
+            frame.y +
+            ((((Math.floor(texturePoint.y * frame.h) - offsetY) % frame.h) + frame.h) % frame.h);
+          ctx.clearRect(0, 0, 1, 1);
+          ctx.drawImage(this.image, sourceX, sourceY, 1, 1, 0, 0, 1, 1);
+          return ctx.getImageData(0, 0, 1, 1).data[3] > 10;
+        }
+      }
+    }
 
     return Geometry.isPointInPolygon({ x, y }, this.getVisualVertices());
   }

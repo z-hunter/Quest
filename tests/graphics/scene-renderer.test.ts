@@ -74,6 +74,39 @@ function createRetainedBitmap() {
 }
 
 describe('SceneRenderer Quad depth sorting', () => {
+  it('extends only the earlier opaque Quad along a coincident shared edge', () => {
+    const fixture = createSceneFixture();
+    const [left, right] = addSimpleFlatQuads(fixture, 2);
+    left.vertices = [
+      { x: 0, y: 0, p: 1 },
+      { x: 40, y: 0, p: 1 },
+      { x: 60, y: 40, p: 1 },
+      { x: 0, y: 40, p: 1 },
+    ];
+    right.vertices = [
+      { x: 40, y: 0, p: 1 },
+      { x: 100, y: 0, p: 1 },
+      { x: 100, y: 40, p: 1 },
+      { x: 60, y: 40, p: 1 },
+    ];
+    const drawLeft = vi.spyOn(left, 'render');
+    const drawRight = vi.spyOn(right, 'render');
+    const renderer = new SceneRenderer(fixture.game);
+    const ctx = createMockContext();
+    renderer.render(ctx, fixture.scene);
+    expect(drawLeft).toHaveBeenLastCalledWith(ctx, expect.objectContaining({ sharedEdgeMask: 2 }));
+    expect(drawRight).toHaveBeenLastCalledWith(
+      ctx,
+      expect.objectContaining({ sharedEdgeMask: undefined })
+    );
+    right.opacity = 0.5;
+    renderer.render(ctx, fixture.scene);
+    expect(drawLeft).toHaveBeenLastCalledWith(
+      ctx,
+      expect.objectContaining({ sharedEdgeMask: undefined })
+    );
+  });
+
   it.each([
     ['readback-optimized', { willReadFrequently: true }],
     ['wide-gamut', { colorSpace: 'display-p3' }],
