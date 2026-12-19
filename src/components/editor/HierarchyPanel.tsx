@@ -1142,11 +1142,11 @@ export const HierarchyPanel: React.FC = () => {
               data-hierarchy-type={item.type}
               style={{
                 position: 'relative',
-                padding: '4px',
+                padding: '2px 4px 2px',
                 paddingLeft,
                 marginBottom: '2px',
                 cursor: dragState.dragging ? dragCursor : 'pointer',
-                borderRadius: '4px',
+                borderRadius: '1px',
                 background: dropIntoColor
                   ? dropIntoColor
                   : isSelected
@@ -1213,6 +1213,7 @@ export const HierarchyPanel: React.FC = () => {
                       : 'grayscale(100%) sepia(100%) hue-rotate(75deg) saturate(400%)',
                     marginRight: '6px',
                     display: 'inline-block',
+                    fontSize: item.type === 'Static' ? '0.85em' : undefined,
                     textDecoration: item.disabled ? 'line-through' : 'none',
                   }}
                 >

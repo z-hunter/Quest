@@ -14,6 +14,7 @@ interface SelectProps {
   style?: React.CSSProperties;
   className?: string; // Additional classes
   filterable?: boolean; // Enable inline filtering input when open
+  dropdownMaxHeight?: string;
 }
 
 export const Select: React.FC<SelectProps> = ({
@@ -24,6 +25,7 @@ export const Select: React.FC<SelectProps> = ({
   style,
   className,
   filterable = false,
+  dropdownMaxHeight = '200px',
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -207,15 +209,11 @@ export const Select: React.FC<SelectProps> = ({
                 boxSizing: 'border-box',
                 paddingRight: filterQuery ? '20px' : '4px',
                 height: '18px',
-                border: 'none',
-                background: 'transparent',
-                color: 'var(--ui-input-text, #79efa4)',
                 fontFamily: 'inherit',
                 fontSize: 'inherit',
-                outline: 'none',
                 paddingTop: 0,
                 paddingBottom: 0,
-                paddingLeft: 0,
+                paddingLeft: '4px',
               }}
             />
             {filterQuery && (
@@ -284,7 +282,7 @@ export const Select: React.FC<SelectProps> = ({
             minWidth: '100%',
             width: 'max-content',
             zIndex: 1000,
-            maxHeight: '200px',
+            maxHeight: dropdownMaxHeight,
             overflowY: 'auto',
           }}
         >
