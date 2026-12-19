@@ -53,23 +53,56 @@ Now that the script is registered, you need to attach it to an object in your sc
 
 ## Chapter 2: API Reference
 
-The `ScriptContext` provides access to the `api` object.
+The `ScriptContext` provides access to `game`, `entity`, `api`, and `args`.
+
+### Script Context vs. Browser Console
+
+A normal gameplay script should only use what is passed in `ScriptContext` (`game`, `entity`, `api`, `game.sceneManager.currentScene`, `api.getEntity(name)`, `api.getActor(name)`, `api.getQuad(name)`, `scene.findEntity(name)`). Calls like `Hero.walkTo(100, 100)` rely on `window` debug globals for the browser console and should not be used in gameplay scripts.
+
+Scripts attached through **Script Events** can declare positional parameters after the context. Enter comma-separated values in **Params**: numbers such as `0.95`, booleans `true`/`false`, or strings in single or double quotes such as `"window_near"`. For example, `0.95, "window_near", true` calls `register('my_event', (context, threshold, objectId, enabled) => ...)` with a number, string, and boolean. The full list is also available as `context.params`. By default, the number of parameters is limited by the function's declared positional parameters after the context; extra values produce a console warning and the event is skipped. Scripts that accept a rest parameter can opt into an unlimited count with `ScriptRegistry.register('my_event', fn, Infinity)`.
+
+Scripts can subscribe to scene entry with `ScriptRegistry.onSceneEnter('my_script', handler)`. When a scene is entered, the handler runs for each scene object already bound to `my_script` in Script Events. It receives the same `ScriptContext` and Params as that object's binding. This is useful for reconciling derived state after loading or returning to a scene; it does not add another Script Events row or run the normal event handler.
 
 | Method                 | Description                                             |
 | :--------------------- | :------------------------------------------------------ |
 | `api.log(message)`     | Prints a message to the in-game console.                |
+| `api.text(key, params?)` | Returns a localized/service string from the system TA by key (does not print it). |
 | `api.wait(ms)`         | Async helper that resolves after `ms` game-time milliseconds. Automatically pauses if scene is inactive. |
+| `api.setTimeout(fn, ms)` / `api.clearTimeout(id)` | Scene-bound timeout timers. |
+| `api.setInterval(fn, ms)` / `api.clearInterval(id)` | Scene-bound interval timers. |
 | `api.makeGlobal()`     | Declares the script as global, meaning its timers will continue ticking regardless of the active scene. |
 | `api.getQuad(name)`    | Returns a `QuadObject` by name, or `null`.              |
 | `api.getActor(name)`   | Returns an `Actor` instance by name, or `null`.         |
 | `api.getEntity(name)`  | Returns a generic `Entity` instance by name, or `null`. |
+| `api.transferActor(actorName, targetSceneId, targetEntryId?)` | Transfers an Actor to another scene via `SceneManager.transferActorToScene`. |
 | `api.saveCheckpoint()` | Saves the current scene state to the Undo History.      |
+| `api.setWorldChanged(reason?)` | Marks a meaningful world change for NPCs in the scene bound to this script. Pending plans replan after their current action, movement, or wait barrier, regardless of `interruptOn`; it does not immediately cancel movement. Global scripts remain bound to their original scene. The optional `reason` is currently not included in NPC context. |
 | `api.setVisual(target, partial)` | Sets base visual properties in engine units; target is an Entity/Actor or Quad. |
 | `api.setVisualMod(target, partial)` | Patches `enabled`, `blockExternal`, or `modifiers` on the target's single VisualMod component. |
 
 Visual Mod component modifiers use percentage points for opacity, brightness, saturation, and contrast; blur uses pixels and hue shift uses degrees. For example, `{ brightness: 20, blur: 2 }` adds 20 percentage points of brightness and 2 px of blur to overlapping renderable objects. The source/target geometry, blocker behavior, and overlap rules are documented in [Dynamic Visual Mods](docs/dynamic-visual.md).
 
 Pass the script context’s `scene` to `api.getState`, `api.setState`, or `api.setVisualMod` to work with components on the scene root. A root boolean State handler can call `api.setVisualMod(scene, { enabled: args.value === true })`. The `state:<id>` and `state:<id>=<value>` event keys also apply to root State components.
+
+### 2.0 `game` Runtime API & Current Scene
+
+`game` (`Game.instance`) is the core runtime API used by scripts, the parser, and component systems:
+
+- `game.showMessage(text)` / `game.log(text)`: Prints a message to the in-game console / console buffer.
+- `game.text(key, params?)`: Returns a string from the system TA by key.
+- `game.playSound(filename)`: Plays a sound from `public/sounds`.
+- `game.inventory`: Array of items in the player's inventory.
+- `game.sceneManager.currentScene`: Reference to the active scene.
+- `game.sceneManager.switchTo(sceneId)` / `game.sceneManager.transferActorToScene(actor, targetSceneId, options?)`: Scene switching and centralized actor transfer (including inventory/spatial-owned descendants).
+- `game.look(target?)`, `game.take(target?)`, `game.showInventory()`, `game.goTo(target?)`: Semantic APIs returning a **structured outcome** (`{ status: 'ok' | 'failed' | 'needs_clarification' | 'escalate', code, message, data, effects, recoverable }`).
+  - `game.goTo(target?)` resolves loaded scenes (`id`, `name`, TA `title`) via visible `Exit` (or `switchTo` fallback) or navigates the player to a current-scene object via `ActorNavigationService`; it handles local physical navigation, not high-level story conditions.
+
+Useful `scene` (`game.sceneManager.currentScene`) members:
+
+- `scene.findEntity(name)`: Finds an object by `id`, `customName`, or TA `title`.
+- `scene.resolveTarget(targetStr)`: Resolves a target by `id`, `#group`, or mixed target list.
+- `scene.activeSubscene` / `scene.player`: Active subscene state and player actor reference.
+- `scene.setTextRedirect(field, targetField)` / `scene.clearTextRedirect(field)`: Runtime TA field redirection (e.g. redirecting `description` to `description_evening`). Saved with the game state; falls back to the standard field if missing.
 
 ### 2.1 QuadObject Methods
 
@@ -82,9 +115,16 @@ Pass the script context’s `scene` to `api.getState`, `api.setState`, or `api.s
 | Property          | Type      | Description                                                       |
 | :---------------- | :-------- | :---------------------------------------------------------------- |
 | `x`, `y`          | `number`  | World coordinates. Setters automatically update the Scene Editor. |
+| `scale`           | `number`  | Object scale factor.                                              |
 | `parallax`        | `number`  | Depth plane factor (1.0 = Default, <1.0 = Far, >1.0 = Near).      |
 | `width`, `height` | `number`  | Visual dimensions (scaled by model scale and depth).              |
 | `visible`         | `boolean` | Toggles rendering.                                                |
+| `disabled`        | `boolean` | Disables interaction/updates.                                     |
+| `locked`          | `boolean` | Locks the object in the editor.                                   |
+| `layer`           | `number`  | Render/hierarchy layer.                                           |
+| `groupID`         | `string`  | Group tag (e.g. `'#tag'`).                                        |
+| `customName`      | `string`  | Custom display/lookup name.                                       |
+| `description`     | `string`  | Runtime description text.                                         |
 | `opacity`         | `number`  | Alpha value (0.0 to 1.0).                                         |
 | `blur`            | `number`  | Blur filter in pixels.                                            |
 | `blendMode`       | `string`  | Canvas `globalCompositeOperation` (e.g., 'screen', 'multiply').   |
@@ -92,7 +132,8 @@ Pass the script context’s `scene` to `api.getState`, `api.setState`, or `api.s
 
 **Methods:**
 
-- `setSprite(filename)`: Changes the object's visual sprite.
+- `setSprite(filename, keepSize?)`: Changes the object's visual sprite.
+- `setTextRedirect(field, targetField)` / `clearTextRedirect(field)`: Runtime TA field redirection on the object.
 
 ### 2.3 Actor Methods (Player & NPC)
 
@@ -100,8 +141,10 @@ Pass the script context’s `scene` to `api.getState`, `api.setState`, or `api.s
 | :------------------ | :----------------------------------------------------------- |
 | `walkTo(x, y)`      | Moves the actor to target coordinates, respecting walkboxes. |
 | `moveTo(x, y)`      | Teleports or moves the actor linearly (ignores walkboxes).   |
+| `getMoveResult()`   | Returns movement status (`started`, `arrived`, `blocked`, `unreachable`). |
 | `stop()`            | Stops current movement and sets state to 'idle'.             |
 | `playAnimSet(id)`   | Changes the animation set (e.g., 'dance', 'run').            |
+| `resetAnimSet()`    | Resets the animation set to default.                         |
 | `setDirection(dir)` | Sets facing direction: 'up', 'down', 'left', 'right'.        |
 | `setState(state)`   | Sets actor state (e.g., 'idle', 'walk').                     |
 

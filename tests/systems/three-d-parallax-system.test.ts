@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { QuadObject } from '../../src/entities/QuadObject';
+import { Entity } from '../../src/entities/Entity';
 import { Box3DObject, createBox3DSurfaceAnchor } from '../../src/entities/Box3DObject';
+import { SceneManager } from '../../src/scene/SceneManager';
 import { ThreeDParallaxSystem } from '../../src/systems/ThreeDParallaxSystem';
 import { toVisualPosition } from '../../src/utils/Parallax';
 import { createSceneFixture } from '../fixtures/sceneFactory';
@@ -120,6 +122,109 @@ describe('ThreeDParallaxSystem', () => {
     );
   });
 
+  it('restores a serialized surface anchor before the first scene update', () => {
+    const fixture = createSceneFixture();
+    const floor = new QuadObject(fixture.game, 'anchored-floor');
+    floor.vertices = [
+      { x: 0, y: 0, p: 0.5 },
+      { x: 100, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    floor.components = [
+      { type: '3d-parallax' },
+      { type: 'Depth scaling controller', min: 0.2, max: 1 },
+    ];
+    fixture.scene.addEntity(floor);
+
+    const prop = fixture.addEntity('anchored-prop');
+    prop.type = 'Static';
+    const u = 0.35;
+    const v = 0.65;
+    const initialPoint = floor.getGridPointAt(u, v, true);
+    prop.x = initialPoint.x;
+    prop.y = initialPoint.y;
+    prop.spatial = { parentNodeId: floor.name, relation: 'on' };
+    ThreeDParallaxSystem.update(floor, { type: '3d-parallax' });
+
+    const saved = fixture.scene.toJSON() as any;
+    const persistedAnchor = saved.entities.find(
+      (entity: any) => entity.name === prop.name
+    ).surfaceAnchor;
+    expect(persistedAnchor.parentNodeId).toBe(floor.name);
+    expect(persistedAnchor.u).toBeCloseTo(u, 6);
+    expect(persistedAnchor.v).toBeCloseTo(v, 6);
+    // Load the authored scene at a different camera position; restoration runs before update().
+    saved.camera = { x: 80, y: 25, zoom: 1 };
+    const manager = fixture.game.sceneManager as SceneManager;
+    const restored = (SceneManager.prototype as any).instantiateScene.call(
+      manager,
+      'restored',
+      saved
+    );
+    const savedFloor = restored.getObjectByName(floor.name) as QuadObject;
+    const savedProp = restored.getObjectByName(prop.name) as Entity;
+
+    const expectedPoint = savedFloor.getGridPointAt(u, v, true);
+    const visualPoint = toVisualPosition(savedProp, restored.camera, savedProp.parallax);
+    const expectedScale = restored.getDepthScaleFor(savedProp, {
+      surface: savedFloor,
+      u,
+      v,
+      y: savedProp.y,
+    });
+    expect(visualPoint.x).toBeCloseTo(expectedPoint.x, 6);
+    expect(visualPoint.y).toBeCloseTo(expectedPoint.y, 6);
+    expect(savedProp.scale).toBeCloseTo(savedProp.modelScale * expectedScale, 6);
+    expect((savedProp as any).__surfaceParallaxBinding?.u).toBeCloseTo(u, 6);
+    expect((savedProp as any).__surfaceParallaxBinding?.v).toBeCloseTo(v, 6);
+
+    persistedAnchor.u = 1;
+    const edgeScene = (SceneManager.prototype as any).instantiateScene.call(manager, 'edge', saved);
+    const edgeProp = edgeScene.getObjectByName(prop.name);
+    expect(edgeProp.__surfaceParallaxBinding?.u).toBe(1);
+    expect(edgeProp.scale).toBeCloseTo(savedProp.scale, 5);
+  });
+
+  it('only repairs legacy surface anchors close to the Quad edge', () => {
+    const fixture = createSceneFixture();
+    const floor = new QuadObject(fixture.game, 'legacy-floor');
+    floor.vertices = [
+      { x: 0, y: 0, p: 0.5 },
+      { x: 100, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    floor.components = [{ type: '3d-parallax' }];
+    fixture.scene.addEntity(floor);
+    const near = fixture.addEntity('legacy-near');
+    near.type = 'Entity';
+    near.x = -5;
+    near.y = 56;
+    near.parallax = 0.8;
+    near.spatial = { parentNodeId: floor.name, relation: 'on' };
+    const far = fixture.addEntity('legacy-far');
+    far.type = 'Static';
+    far.x = 150;
+    far.y = 150;
+    far.spatial = { parentNodeId: floor.name, relation: 'on' };
+
+    const saved = fixture.scene.toJSON();
+    expect(
+      saved.entities.find((entity) => entity.name === near.name)?.surfaceAnchor
+    ).toBeUndefined();
+    const restored = (SceneManager.prototype as any).instantiateScene.call(
+      fixture.game.sceneManager,
+      'legacy-restored',
+      saved
+    );
+
+    const restoredNear = restored.getObjectByName(near.name);
+    expect(restoredNear.__surfaceParallaxBinding?.v).toBeCloseTo(0.6, 6);
+    expect(restoredNear.parallax).toBeCloseTo(0.8, 6);
+    expect((restored.getObjectByName(far.name) as any).__surfaceParallaxBinding).toBeUndefined();
+  });
+
   it('follows the same perspective-corrected grid point after camera movement', () => {
     const fixture = createSceneFixture();
     const floor = new QuadObject(fixture.game, 'perspective-floor');
@@ -182,6 +287,89 @@ describe('ThreeDParallaxSystem', () => {
     expect(toVisualPosition(actor.route[0], fixture.scene.camera, actor.parallax)).toEqual(
       oldTargetVisual
     );
+  });
+
+  it('does not rebase a route target twice when actor movement follows a surface P change', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.camera.y = 40;
+    const floor = new QuadObject(fixture.game, 'floor');
+    floor.vertices = [
+      { x: 0, y: 0, p: 0.5 },
+      { x: 100, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    floor.components = [{ type: '3d-parallax' }];
+    fixture.scene.addEntity(floor);
+    const actor = fixture.addPlayer('Hero', 50, 60);
+    actor.spatial = { parentNodeId: floor.name, relation: 'on' };
+    actor.moveTo(80, 80);
+    const routeTargetVisual = toVisualPosition(actor.target!, fixture.scene.camera, actor.parallax);
+
+    ThreeDParallaxSystem.update(floor, { type: '3d-parallax' });
+    expect(actor.parallax).toBeLessThan(1);
+
+    actor.update(10000, () => true);
+
+    expect(actor.getMoveResult().status).toBe('arrived');
+    expect(toVisualPosition(actor, fixture.scene.camera, actor.parallax)).toEqual(
+      routeTargetVisual
+    );
+  });
+
+  it('keeps moveToVisual aimed at its surface point after the camera changes', () => {
+    const fixture = createSceneFixture();
+    const floor = new QuadObject(fixture.game, 'walkable-floor');
+    floor.vertices = [
+      { x: 0, y: 0, p: 0.5 },
+      { x: 100, y: 0, p: 0.5 },
+      { x: 100, y: 100, p: 0.5 },
+      { x: 0, y: 100, p: 0.5 },
+    ];
+    floor.components = [{ type: 'WalkBox', mode: 'Add' }, { type: '3d-parallax' }];
+    fixture.scene.addEntity(floor);
+    const actor = fixture.addPlayer('Hero', 50, 50);
+    actor.parallax = 1;
+    actor.speed = 1;
+
+    expect(actor.moveToVisual(80, 80).status).toBe('started');
+
+    // The target lies on the P=0.5 surface while the actor is at P=1. The
+    // surface point moves left on screen when the camera moves left, so the
+    // actor must follow it rather than keep chasing the stale world point.
+    fixture.scene.camera.x = -100;
+    actor.update(1);
+
+    expect(actor.x).toBeLessThan(50);
+  });
+
+  it('plans moveToVisual with the destination surface scaled collider', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.scaling.enabled = false;
+    const floor = new QuadObject(fixture.game, 'narrow-depth-scaled-floor');
+    floor.vertices = [
+      { x: 45, y: 0, p: 1 },
+      { x: 55, y: 0, p: 1 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    floor.components = [
+      { type: 'WalkBox', mode: 'Add' },
+      { type: '3d-parallax' },
+      { type: 'Depth scaling controller', min: 0.1, max: 1 },
+    ];
+    fixture.scene.addEntity(floor);
+
+    const actor = fixture.addPlayer('Hero', 50, 90);
+    actor.colliderWidth = 40;
+    actor.colliderHeight = 30;
+
+    expect(fixture.scene.isWalkable(50, 90, actor)).toBe(true);
+    expect(fixture.scene.isWalkable(50, 20, actor)).toBe(false);
+    expect(
+      fixture.scene.isWalkable(50, 20, actor, false, { x: 50, y: 20, width: 10, height: 8 })
+    ).toBe(true);
+    expect(actor.moveToVisual(50, 20).status).toBe('started');
   });
 
   it('does not resolve an interior lower-edge point as the P=1 boundary', () => {

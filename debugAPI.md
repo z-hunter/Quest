@@ -25,12 +25,12 @@ Controls switching between gameplay and built-in editor tools.
 | Method | Signature | Description |
 | :--- | :--- | :--- |
 | `getMode()` | `() => 'game' \| 'scene-editor' \| 'sprite-editor'` | Returns the currently active application mode. |
-| `setMode(mode)` | `(mode: 'game' \| 'scene-editor' \| 'sprite-editor') => void` | Cleanly switches to the specified mode. |
+| `setMode(mode)` | `(mode: 'game' \| 'scene-editor' \| 'sprite-editor') => void \| Promise<void>` | Switches modes. Await it to include the first load of an editor. The promise rejects if that load fails. |
 
 #### Mode Behavior:
 - `'game'`: Closes Scene Editor and Sprite Editor; restores gameplay parser input focus.
-- `'scene-editor'`: Closes Sprite Editor; enables Scene Editor; synchronizes scene hierarchy; disables parser input.
-- `'sprite-editor'`: Closes Scene Editor; enables Sprite Editor; disables parser input.
+- `'scene-editor'`: Closes Sprite Editor; enables Scene Editor; synchronizes scene hierarchy; disables parser input while the console is closed.
+- `'sprite-editor'`: Closes Scene Editor; enables Sprite Editor; disables parser input while the console is closed.
 - Both `api.getMode()` / `api.setMode()` and `api.modes.getMode()` / `api.modes.setMode()` are supported.
 
 ---

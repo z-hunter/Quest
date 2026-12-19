@@ -1,7 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
-import { Game } from '../core/Game';
-import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH } from '../core/Resolution';
-import { getQuestScreenMode } from '../core/displaySettings';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Game, SPRITE_EDITOR_HASH } from '../core/Game';
+import {
+  GAME_DESIGN_HEIGHT,
+  GAME_DESIGN_WIDTH,
+  getGameDesignResolution,
+  subscribeGameDesignResolution,
+} from '../core/Resolution';
 import { useEditorStore } from '../store/editorStore';
 
 interface GameCanvasProps {
@@ -23,7 +27,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
     height: GAME_DESIGN_HEIGHT,
     scale: 1,
   });
-  const objectVersion = useEditorStore((state) => state.objectVersion);
 
   useEffect(() => {
     if (
@@ -35,16 +38,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
       // Initialize Game with BOTH canvases
       // canvasRef -> WebGL (CRT)
       // uiCanvasRef -> 2D (UI/Input)
+      // Fast Refresh can recreate the engine while the editor store stays mounted.
+      const { enabled, spriteEditorEnabled } = useEditorStore.getState();
+      if (enabled || spriteEditorEnabled) {
+        useEditorStore.setState({ enabled: false, spriteEditorEnabled: false });
+      }
       const game = new Game(canvasRef.current, uiCanvasRef.current, editorOverlayCanvasRef.current);
       gameRef.current = game;
-      // Fast Refresh can recreate the engine while the editor store stays mounted.
-      if (useEditorStore.getState().enabled) game.editor.toggle();
-
-      // Start Game Loop
       game.start();
-
-      // Pass game instance up to parent (for UI to bind)
       onGameInit(game);
+      if (window.location.hash !== SPRITE_EDITOR_HASH) {
+        if (spriteEditorEnabled) game.requestEditorMode('sprite-editor');
+        else if (enabled) game.requestEditorMode('scene-editor');
+      }
 
       const savedZoom = game.settings.editor?.viewportZoom;
       if (savedZoom === 'fit' || savedZoom === '1' || savedZoom === '1.5' || savedZoom === '2') {
@@ -60,56 +66,57 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
     };
   }, [onGameInit]);
 
-  useEffect(() => {
-    const handleResize = () => {
-      if (shellRef.current && viewportRef.current && canvasRef.current && gameRef.current) {
-        const { clientWidth, clientHeight } = shellRef.current;
-        if (clientWidth <= 0 || clientHeight <= 0) return;
+  const handleResize = useCallback(() => {
+    if (shellRef.current && viewportRef.current && canvasRef.current && gameRef.current) {
+      const { clientWidth, clientHeight } = shellRef.current;
+      if (clientWidth <= 0 || clientHeight <= 0) return;
 
-        const mode = getQuestScreenMode(
-          gameRef.current.settings.screenProfile.virtualScreen.modeId
-        );
-        const designWidth = mode.width ?? GAME_DESIGN_WIDTH;
-        const designHeight = mode.height ?? GAME_DESIGN_HEIGHT;
-        const fitScale = Math.min(clientWidth / designWidth, clientHeight / designHeight);
-        const requestedScale = zoomMode === 'fit' ? fitScale : Number.parseFloat(zoomMode);
-        const appliedScale = zoomMode === 'fit' ? fitScale : Math.min(fitScale, requestedScale);
-        const width = Math.max(1, Math.round(designWidth * appliedScale));
-        const height = Math.max(1, Math.round(designHeight * appliedScale));
-        setViewportSize({ width, height, scale: appliedScale });
-        const offsetX = Math.max(0, Math.round((clientWidth - width) / 2));
-        const offsetY = Math.max(0, Math.round((clientHeight - height) / 2));
+      const { width: designWidth, height: designHeight } = getGameDesignResolution();
+      const fitScale = Math.min(clientWidth / designWidth, clientHeight / designHeight);
+      const requestedScale = zoomMode === 'fit' ? fitScale : Number.parseFloat(zoomMode);
+      const appliedScale = zoomMode === 'fit' ? fitScale : Math.min(fitScale, requestedScale);
+      const width = Math.max(1, Math.round(designWidth * appliedScale));
+      const height = Math.max(1, Math.round(designHeight * appliedScale));
+      setViewportSize((current) =>
+        current.width === width && current.height === height && current.scale === appliedScale
+          ? current
+          : { width, height, scale: appliedScale }
+      );
+      const offsetX = Math.max(0, Math.round((clientWidth - width) / 2));
+      const offsetY = Math.max(0, Math.round((clientHeight - height) / 2));
 
-        const container = shellRef.current.parentElement;
-        if (container) {
-          container.style.setProperty('--game-viewport-width', `${width}px`);
-          container.style.setProperty('--game-viewport-height', `${height}px`);
-          container.style.setProperty('--game-viewport-left', `${offsetX}px`);
-          container.style.setProperty('--game-viewport-top', `${offsetY}px`);
-          container.style.setProperty(
-            '--game-console-height',
-            `${Math.round(34 * appliedScale)}px`
-          );
-        }
-
-        const dpr = window.devicePixelRatio || 1;
-
-        const pixelWidth = Math.max(1, Math.round(width * dpr));
-        const pixelHeight = Math.max(1, Math.round(height * dpr));
-
-        // Keep every post-SVS canvas in sync before the next game frame.
-        gameRef.current.resize(pixelWidth, pixelHeight);
-        if (uiCanvasRef.current) {
-          uiCanvasRef.current.width = pixelWidth;
-          uiCanvasRef.current.height = pixelHeight;
-        }
-        if (editorOverlayCanvasRef.current) {
-          editorOverlayCanvasRef.current.width = pixelWidth;
-          editorOverlayCanvasRef.current.height = pixelHeight;
-        }
+      const container = shellRef.current.parentElement;
+      if (container) {
+        container.style.setProperty('--game-viewport-width', `${width}px`);
+        container.style.setProperty('--game-viewport-height', `${height}px`);
+        container.style.setProperty('--game-viewport-left', `${offsetX}px`);
+        container.style.setProperty('--game-viewport-top', `${offsetY}px`);
+        container.style.setProperty('--game-console-height', `${Math.round(34 * appliedScale)}px`);
       }
-    };
 
+      const dpr = window.devicePixelRatio || 1;
+
+      const pixelWidth = Math.max(1, Math.round(width * dpr));
+      const pixelHeight = Math.max(1, Math.round(height * dpr));
+
+      // Keep every post-SVS canvas in sync before the next game frame.
+      if (canvasRef.current.width !== pixelWidth || canvasRef.current.height !== pixelHeight) {
+        gameRef.current.resize(pixelWidth, pixelHeight);
+      }
+      if (uiCanvasRef.current) {
+        if (uiCanvasRef.current.width !== pixelWidth) uiCanvasRef.current.width = pixelWidth;
+        if (uiCanvasRef.current.height !== pixelHeight) uiCanvasRef.current.height = pixelHeight;
+      }
+      if (editorOverlayCanvasRef.current) {
+        if (editorOverlayCanvasRef.current.width !== pixelWidth)
+          editorOverlayCanvasRef.current.width = pixelWidth;
+        if (editorOverlayCanvasRef.current.height !== pixelHeight)
+          editorOverlayCanvasRef.current.height = pixelHeight;
+      }
+    }
+  }, [zoomMode]);
+
+  useEffect(() => {
     // Initial resize (best-effort)
     handleResize();
 
@@ -125,7 +132,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
     });
     const t = window.setTimeout(() => handleResize(), 75);
 
-    // Listen for window resize
+    // The logical resolution can change without resizing the container.
+    const unsubscribeResolution = subscribeGameDesignResolution(handleResize);
     window.addEventListener('resize', handleResize);
 
     // Also use ResizeObserver for container changes
@@ -141,13 +149,14 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({ onGameInit }) => {
     }
 
     return () => {
+      unsubscribeResolution();
       window.removeEventListener('resize', handleResize);
       resizeObserver.disconnect();
       window.cancelAnimationFrame(raf1);
       window.cancelAnimationFrame(raf2);
       window.clearTimeout(t);
     };
-  }, [objectVersion, zoomMode]);
+  }, [handleResize]);
 
   useEffect(() => {
     if (gameRef.current?.settings.editor) {

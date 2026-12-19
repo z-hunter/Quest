@@ -2392,7 +2392,11 @@ export class GameSemanticAPI {
       }
       const moveResult = this.game.actorNavigation.moveActorToTarget(currentScene.player, entity);
       if (!moveResult) {
-        if (entity.components?.some((component: any) => component?.type === 'Exit')) {
+        if (
+          entity.components?.some(
+            (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+          )
+        ) {
           this.game.showMessage(this.game.text('engine.too_far_generic'));
         }
         return {
@@ -2404,7 +2408,11 @@ export class GameSemanticAPI {
         };
       }
       if (moveResult.status === 'unreachable' || moveResult.status === 'blocked') {
-        if (entity.components?.some((component: any) => component?.type === 'Exit')) {
+        if (
+          entity.components?.some(
+            (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+          )
+        ) {
           this.game.showMessage(this.game.text('engine.too_far_generic'));
         }
         return {
@@ -2417,9 +2425,9 @@ export class GameSemanticAPI {
       }
       const traverseExit = options?.traverseExit ?? false;
       if (traverseExit) {
-        const exit = entity.components?.find((component: any) => component?.type === 'Exit') as
-          | { portal?: boolean; collider?: boolean }
-          | undefined;
+        const exit = entity.components?.find(
+          (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+        ) as { portal?: boolean; collider?: boolean } | undefined;
         if (exit && (exit.portal === true || exit.collider !== false)) {
           if (moveResult.status === 'arrived') {
             currentScene.activateObject(entity, 0, currentScene.player);

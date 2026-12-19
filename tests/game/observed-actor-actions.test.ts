@@ -106,6 +106,78 @@ describe('observed Actor actions', () => {
     expect(log).not.toHaveBeenCalled();
   });
 
+  it('records an NPC action for both the player and nearby NPC observers', () => {
+    const fixture = createGameSemanticFixture();
+    const player = fixture.addPlayer('Hero', 0, 0);
+    const actor = addActor(fixture, 'Linda', 20, true);
+    const observer = addActor(fixture, 'Kermit', 40, true);
+    player.perceptionRadius = 100;
+    observer.perceptionRadius = 100;
+    const sofa = fixture.addEntity('sofa', { title: 'Sofa' });
+    (fixture.game as any).console = { log: vi.fn() };
+
+    Game.prototype.emitActorAction.call(fixture.game, actor, 'look', sofa, {
+      targetId: sofa.name,
+    });
+
+    expect(fixture.scene.sceneLog.entries[0].knownByActorIds).toEqual(['Hero', 'Kermit']);
+  });
+
+  it('limits player command observations to NPCs in perception range', () => {
+    const fixture = createGameSemanticFixture();
+    const player = fixture.addPlayer('Hero', 0, 0);
+    const nearObserver = addActor(fixture, 'Linda', 20, true);
+    const farObserver = addActor(fixture, 'Kermit', 500, true);
+    nearObserver.perceptionRadius = 100;
+    farObserver.perceptionRadius = 100;
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_scene_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: [fixture.scene.id],
+        plan: [{ type: 'showText', text: 'The light turns on.' }],
+      },
+    ]);
+
+    const result = fixture.game.actorCommands.executeCommand(player, 'turn_scene_light_on');
+
+    expect(result.status).toBe('ok');
+    expect(fixture.scene.sceneLog.entries).toHaveLength(1);
+    expect(fixture.scene.sceneLog.entries[0].knownByActorIds).toEqual([nearObserver.name]);
+  });
+
+  it('shows an NPC command to the player and nearby NPCs only', () => {
+    const fixture = createGameSemanticFixture();
+    const player = fixture.addPlayer('Hero', 0, 0);
+    const actor = addActor(fixture, 'Linda', 20, true);
+    const nearObserver = addActor(fixture, 'Kermit', 40, true);
+    const farObserver = addActor(fixture, 'Miles', 500, true);
+    player.perceptionRadius = 100;
+    nearObserver.perceptionRadius = 100;
+    farObserver.perceptionRadius = 100;
+    const log = vi.fn();
+    (fixture.game as any).console = { log };
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_scene_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: [fixture.scene.id],
+        plan: [{ type: 'showText', text: 'The light turns on.' }],
+      },
+    ]);
+
+    const result = fixture.game.actorCommands.executeCommand(actor, 'turn_scene_light_on');
+
+    expect(result.status).toBe('ok');
+    expect(fixture.scene.sceneLog.entries[0].knownByActorIds).toEqual([
+      player.name,
+      nearObserver.name,
+    ]);
+    expect(log).toHaveBeenCalledWith('[ Linda: turn on light ]', 'info', { showInClosed: true });
+  });
+
   it('formats item, relation, use and Exit observations from structured payloads', () => {
     const fixture = createGameSemanticFixture();
     const player = fixture.addPlayer('Hero', 0, 0);

@@ -3,6 +3,87 @@ import { ParserWorldModelBuilder } from '../../src/mechanics/ParserWorldModelBui
 import { createSceneFixture } from '../fixtures/sceneFactory';
 
 describe('Parser world model context', () => {
+  it('projects Portal destinations from an unloaded scene descriptor', () => {
+    const fixture = createSceneFixture();
+    fixture.addPlayer('Hero', 0, 0);
+    const targetScene = fixture.addScene('portal_target', 'Portal Room');
+    const targetPortal = fixture.addEntity('target_portal', {
+      title: 'Linked arch',
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: fixture.scene.id,
+          targetPortalId: 'source_portal',
+          entryOffsetX: -5,
+          entryOffsetY: 9,
+          entryParallax: 0.88,
+        },
+      ],
+    });
+    targetPortal.x = 120;
+    targetPortal.y = 80;
+    fixture.scene.removeEntity(targetPortal);
+    targetScene.addEntity(targetPortal);
+    const targetEntry = fixture.addEntity('target_entry', {
+      components: [{ type: 'Entry' }],
+    });
+    targetEntry.x = 45;
+    targetEntry.y = 36;
+    fixture.scene.removeEntity(targetEntry);
+    targetScene.addEntity(targetEntry);
+    fixture.addEntity('source_portal', {
+      title: 'Blue arch',
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: targetScene.id,
+          targetPortalId: targetPortal.name,
+          portal: true,
+          collider: false,
+          depthTolerance: 0.25,
+          entryOffsetX: 7,
+          entryOffsetY: -3,
+          entryParallax: 0.42,
+        },
+      ],
+    });
+    fixture.addEntity('ordinary_exit', {
+      title: 'Doorway',
+      components: [{ type: 'Exit', targetSceneId: targetScene.id, targetEntryId: 'target_entry' }],
+    });
+    fixture.game.sceneManager.sceneRegistry.get(targetScene.id)!.sourceData = targetScene.toJSON();
+    fixture.game.sceneManager.scenes.delete(targetScene.id);
+
+    const model = new ParserWorldModelBuilder(fixture.game as any).build('look around', null);
+
+    expect(model.context.entities?.find((entity) => entity.id === 'source_portal')?.exit).toEqual({
+      targetSceneId: targetScene.id,
+      targetPortalId: targetPortal.name,
+      targetObjectId: targetPortal.name,
+      targetX: 120,
+      targetY: 80,
+      entryX: 115,
+      entryY: 89,
+      entryParallax: 0.88,
+      depthTolerance: 0.25,
+      targetSceneTitle: 'Portal Room',
+      portal: true,
+      collider: false,
+    });
+    expect(model.context.entities?.find((entity) => entity.id === 'ordinary_exit')?.exit).toEqual({
+      targetSceneId: targetScene.id,
+      targetEntryId: 'target_entry',
+      targetObjectId: 'target_entry',
+      targetX: 45,
+      targetY: 36,
+      entryX: 45,
+      entryY: 36,
+      targetSceneTitle: 'Portal Room',
+      portal: false,
+      collider: true,
+    });
+  });
+
   it('excludes a navigation-only Exit from all parser-facing context', () => {
     const fixture = createSceneFixture();
     fixture.addPlayer('Hero', 0, 0);

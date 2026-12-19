@@ -294,7 +294,7 @@ export function resolveVisualMods(scene: Scene): Map<Entity, VisualValues> {
     const applied = blockers.length ? blockers : active;
     if (!applied.length) continue;
     const values: VisualValues = {
-      opacity: target.opacity,
+      opacity: target.runtimeOpacity ?? target.opacity,
       blur: target.blur,
       brightness: target.brightness,
       saturation: target.saturation,

@@ -37,6 +37,8 @@ import type { SceneSoundEnv } from '../systems/SoundManager';
 import { SceneLog } from './SceneLog';
 import { ScriptEventSystem } from '../systems/ScriptEventSystem';
 
+const WALKBOX_SEAM_TOLERANCE = 2;
+
 interface PickupAnimation {
   entity: Entity;
   startY: number;
@@ -78,6 +80,7 @@ export interface SceneData {
   scripts?: { gameStart?: string; firstEnter?: string };
   components?: AnyComponent[];
   interactions?: Record<string, string>;
+  interactionParams?: Record<string, string>;
   filename?: string;
   walkbox: {
     poly: { x: number; y: number }[];
@@ -127,6 +130,7 @@ export class Scene {
   entities: Entity[];
   components: AnyComponent[] = [];
   interactions: Record<string, string> = {};
+  interactionParams: Record<string, string> = {};
   folders: Folder[] = [];
   displayOrder: string[] = [];
   loadWarnings: string[] = [];
@@ -245,7 +249,9 @@ export class Scene {
     if (!this._physicalExitsCache) {
       this._physicalExitsCache = this.triggerboxes.filter((tb) => {
         if (tb.disabled || !tb.poly || tb.poly.length < 3) return false;
-        const exit = tb.components?.find((c: any) => c.type === 'Exit') as any;
+        const exit = tb.components?.find(
+          (c: any) => c.type === 'Exit' || c.type === 'Portal'
+        ) as any;
         return exit && !ComponentSystem.isNavigationOnlyExit(tb as any);
       });
     }
@@ -673,6 +679,16 @@ export class Scene {
 
   removeEntity(entity: Entity): void {
     this.game.inventoryManager?.removeEntityFromCurrentStorage?.(entity);
+    for (const actor of this.entities) {
+      if (
+        actor instanceof Actor &&
+        actor !== entity &&
+        actor.spatial?.relation === 'on' &&
+        actor.spatial.parentNodeId === entity.name
+      ) {
+        actor.spatial = {};
+      }
+    }
     const index = this.entities.indexOf(entity);
     if (index > -1) {
       this.entities.splice(index, 1);
@@ -874,7 +890,10 @@ export class Scene {
     return this.scaling.min + t * (this.scaling.max - this.scaling.min);
   }
 
-  getDepthScaleFor(entity: Entity): number {
+  getDepthScaleFor(
+    entity: Entity,
+    position?: { surface: QuadObject; u: number; v: number; y: number }
+  ): number {
     if (entity.ignoreScaling) return 1;
 
     const surfaceAnchor =
@@ -896,30 +915,49 @@ export class Scene {
       const max = Number.isFinite(controller.max) ? controller.max! : 1;
       return min + v * (max - min);
     };
-    const owner = this.getNearestSpatialQuadWithComponent(entity, 'Depth scaling controller');
+    const owner = position
+      ? position.surface
+      : this.getNearestSpatialQuadWithComponent(entity, 'Depth scaling controller');
     const controller = owner?.components?.find(
       (component: any) => component?.type === 'Depth scaling controller'
     ) as { min?: number; max?: number } | undefined;
     const surfaceBinding = (entity as any).__surfaceParallaxBinding as
       | { quadName?: string; u?: number; v?: number }
       | undefined;
-    const point =
-      owner &&
-      surfaceBinding?.quadName === owner.name &&
-      Number.isFinite(surfaceBinding.u) &&
-      Number.isFinite(surfaceBinding.v)
-        ? owner.getGridPointAt(surfaceBinding.u!, surfaceBinding.v!, false, false)
-        : surfaceAnchor;
-    const metrics = owner?.getSurfaceMetricsAt(point.x, point.y, false, false, false);
-    if (controller && metrics) return getScale(controller, metrics.v);
+    // The controller uses authored distance even when the binding uses a corrected grid.
+    if (controller && owner) {
+      const local =
+        position ??
+        (surfaceBinding?.quadName === owner.name &&
+        Number.isFinite(surfaceBinding.u) &&
+        Number.isFinite(surfaceBinding.v)
+          ? { u: surfaceBinding.u!, v: surfaceBinding.v! }
+          : entity instanceof Actor && this.getActorSurfaceQuad(owner)
+            ? this.getActorWalkboxCoordinates(entity, owner)
+            : null);
+      const point = local ? owner.getGridPointAt(local.u, local.v, false, false) : surfaceAnchor;
+      let metrics = owner.getSurfaceMetricsAt(point.x, point.y, false, false, false);
+      if (!metrics && local) {
+        // A stored grid point can lie exactly on an edge the inverse excludes.
+        const interior = owner.getGridPointAt(
+          local.u + (0.5 - local.u) * 0.000002,
+          local.v + (0.5 - local.v) * 0.000002,
+          false,
+          false
+        );
+        metrics = owner.getSurfaceMetricsAt(interior.x, interior.y, false, false, false);
+      }
+      if (metrics) return getScale(controller, metrics.v);
+    }
 
     // Scene Depth Scaling is world-space fallback behavior. Unlike a Quad
     // controller, it must not react to camera motion or an Entity's P layer.
     const sceneScalingY =
-      entity.type === 'Quad'
+      position?.y ??
+      (entity.type === 'Quad'
         ? (entity as QuadObject).vertices.reduce((sum, vertex) => sum + vertex.y, 0) /
           (entity as QuadObject).vertices.length
-        : entity.y;
+        : entity.y);
     return this.scaling.enabled ? this.getScaling(sceneScalingY) : 1;
   }
 
@@ -1094,13 +1132,16 @@ export class Scene {
     x: number,
     y: number,
     sourceEntity?: Entity,
-    ignorePhysicalExits: boolean = false
+    ignorePhysicalExits: boolean = false,
+    projectedCollider?: { x: number; y: number; width: number; height: number }
   ): boolean {
     // console.log(`[Scene] isWalkable(${x}, ${y}) source=${sourceEntity?.name} Collider=${sourceEntity?.colliderWidth}x${sourceEntity?.colliderHeight}`);
 
     // 0. Zero Collider / Check
     // If entity has explicitly 0 size collider, it's a ghost.
-    if (sourceEntity && sourceEntity.colliderWidth === 0 && sourceEntity.colliderHeight === 0) {
+    const width = projectedCollider?.width ?? sourceEntity?.colliderWidth ?? 0;
+    const height = projectedCollider?.height ?? sourceEntity?.colliderHeight ?? 0;
+    if (sourceEntity && width === 0 && height === 0) {
       // console.log("  -> Ghost (Zero Collider)");
       return true;
     }
@@ -1118,7 +1159,7 @@ export class Scene {
     );
     let sourceRect = null;
     const cam = hasQuadWalkbox ? this.camera : this.collisionCamera || this.camera;
-    if (sourceEntity && sourceEntity.colliderWidth > 0 && sourceEntity.colliderHeight > 0) {
+    if (sourceEntity && width > 0 && height > 0) {
       // Apply Source Parallax & Visual correction to Source Rect (Visual Collider)
       const sp = sourceEntity.parallax !== undefined ? sourceEntity.parallax : 1.0;
       const svOx = (sourceEntity as any).visualOffset ? (sourceEntity as any).visualOffset.x : 0;
@@ -1137,18 +1178,20 @@ export class Scene {
         Number.isFinite(surfaceBinding?.worldY)
           ? surfaceQuad.getGridPointAt(surfaceBinding?.u ?? 0, surfaceBinding?.v ?? 0, true)
           : null;
-      const sourceVisual = surfacePoint
-        ? {
-            x: surfacePoint.x + (x - (surfaceBinding?.worldX ?? x)) + svOx,
-            y: surfacePoint.y + (y - (surfaceBinding?.worldY ?? y)) + svOy,
-          }
-        : toVisualPosition({ x, y }, cam, sp, { x: svOx, y: svOy });
+      const sourceVisual = projectedCollider
+        ? { x: projectedCollider.x + svOx, y: projectedCollider.y + svOy }
+        : surfacePoint
+          ? {
+              x: surfacePoint.x + (x - (surfaceBinding?.worldX ?? x)) + svOx,
+              y: surfacePoint.y + (y - (surfaceBinding?.worldY ?? y)) + svOy,
+            }
+          : toVisualPosition({ x, y }, cam, sp, { x: svOx, y: svOy });
 
       sourceRect = {
-        x: sourceVisual.x - sourceEntity.colliderWidth / 2,
-        y: sourceVisual.y - sourceEntity.colliderHeight,
-        w: sourceEntity.colliderWidth,
-        h: sourceEntity.colliderHeight,
+        x: sourceVisual.x - width / 2,
+        y: sourceVisual.y - height,
+        w: width,
+        h: height,
       };
       // console.log(`  -> SourceRect: ${sourceRect.x},${sourceRect.y} ${sourceRect.w}x${sourceRect.h}`);
 
@@ -1429,22 +1472,21 @@ export class Scene {
     }
   }
 
-  private getWalkboxQuad(object: SceneObject | null | undefined): QuadObject | null {
-    if (
-      !object ||
-      object.type !== 'Quad' ||
-      object.disabled ||
-      !object.components?.some((component: any) => component?.type === 'WalkBox')
-    ) {
-      return null;
-    }
+  private getActorSurfaceQuad(object: SceneObject | null | undefined): QuadObject | null {
+    if (!object || object.type !== 'Quad' || object.disabled) return null;
     const walkbox = object.components.find(
       (component: any) => component?.type === 'WalkBox'
     ) as any;
-    return walkbox?.mode === 'Subtract' ? null : (object as QuadObject);
+    if (walkbox?.mode === 'Subtract') return null;
+    return walkbox || this.hasDepthController(object) ? (object as QuadObject) : null;
   }
 
-  private syncActorSurfaceRelations(): void {
+  private hasDepthController(object: SceneObject): boolean {
+    return object.components.some((component) => component.type === 'Depth scaling controller');
+  }
+
+  private syncActorSurfaceRelations(): Actor[] {
+    const changed: Actor[] = [];
     for (const actor of this.entities) {
       if (!(actor instanceof Actor) || actor.disabled) continue;
 
@@ -1456,30 +1498,94 @@ export class Scene {
       const placement = this.normalizeSpatialPlacement(actor.spatial);
       const current =
         placement?.relation === 'on'
-          ? this.getWalkboxQuad(this.getObjectByName(placement.parentNodeId || ''))
+          ? this.getActorSurfaceQuad(this.getObjectByName(placement.parentNodeId || ''))
           : null;
       let next =
-        current && Geometry.isPointInPolygonWithEpsilon(visual, current.getVisualVertices(), 2)
+        current &&
+        Geometry.isPointInPolygonWithEpsilon(
+          visual,
+          current.getVisualVertices(),
+          WALKBOX_SEAM_TOLERANCE
+        )
           ? current
           : null;
 
-      if (!next) {
+      if (!next || !this.hasDepthController(next)) {
+        let seamCandidate: QuadObject | null = null;
+        let seamCoverage = 0;
+        let depthSeamCoverage = 0;
         for (let index = this.entities.length - 1; index >= 0; index--) {
-          const candidate = this.getWalkboxQuad(this.entities[index]);
-          if (candidate?.getSurfaceMetricsAt(visual.x, visual.y, true)) {
-            next = candidate;
-            break;
+          const candidate = this.getActorSurfaceQuad(this.entities[index]);
+          if (!candidate) continue;
+          const vertices = candidate.getVisualVertices();
+          const controlled = this.hasDepthController(candidate);
+          if (Geometry.isPointInPolygonWithEpsilon(visual, vertices, 0.001)) {
+            if (controlled) {
+              next = candidate;
+              break;
+            }
+            next ??= candidate;
           }
+          if (Geometry.getPointToPolygonDistance(visual, vertices) <= WALKBOX_SEAM_TOLERANCE) {
+            if (!seamCandidate || (controlled && !this.hasDepthController(seamCandidate))) {
+              seamCandidate = candidate;
+            }
+            seamCoverage++;
+            if (controlled) depthSeamCoverage++;
+          }
+        }
+        if (
+          (!next && seamCoverage >= 2) ||
+          (next && !this.hasDepthController(next) && depthSeamCoverage >= 2)
+        ) {
+          next = seamCandidate;
         }
       }
 
       if (next) {
         if (placement?.parentNodeId === next.name && placement.relation === 'on') continue;
         actor.spatial = { parentNodeId: next.name, relation: 'on' };
+        changed.push(actor);
       } else if (current) {
         actor.spatial = {};
+        changed.push(actor);
       }
     }
+    return changed;
+  }
+
+  private getActorWalkboxCoordinates(
+    actor: Actor,
+    surface: QuadObject
+  ): { u: number; v: number } | null {
+    const visual = toVisualPosition(actor, this.camera, actor.parallax);
+    const metrics = surface.getSurfaceMetricsAt(visual.x, visual.y, true);
+    if (metrics) return metrics;
+
+    const vertices = surface.getVisualVertices();
+    let nearest: { x: number; y: number } | null = null;
+    let distance = WALKBOX_SEAM_TOLERANCE;
+    for (let index = 0; index < vertices.length; index++) {
+      const point = Geometry.getClosestPointOnSegment(
+        visual,
+        vertices[index],
+        vertices[(index + 1) % vertices.length]
+      );
+      const separation = Math.hypot(point.x - visual.x, point.y - visual.y);
+      if (separation <= distance) {
+        nearest = point;
+        distance = separation;
+      }
+    }
+    if (!nearest) return null;
+
+    // Sample just inside the retained surface without changing the Actor's position.
+    const center = surface.getGridPointAt(0.5, 0.5, true);
+    return surface.getSurfaceMetricsAt(
+      nearest.x + (center.x - nearest.x) * 0.0001,
+      nearest.y + (center.y - nearest.y) * 0.0001,
+      true
+    );
   }
 
   update(deltaTime: number): void {
@@ -1527,8 +1633,9 @@ export class Scene {
       }
     });
     this.actorsMoving = actorsMovingThisUpdate;
-    this.syncActorSurfaceRelations();
+    const changedSurfaces = this.syncActorSurfaceRelations();
     this.updateSurfaceParallax();
+    for (const actor of changedSurfaces) actor.refreshDepthScale();
 
     if (this.pickupAnimations.length > 0) {
       const nextAnimations: PickupAnimation[] = [];
@@ -1575,6 +1682,10 @@ export class Scene {
     }
   }
 
+  forgetActorMovement(actor: Actor): void {
+    this.actorsMoving.delete(actor);
+  }
+
   /**
    * Advance NPC actors in a cached scene that is not currently rendered.
    * Scene-level systems, camera, player input, and visual-only animations stay
@@ -1616,6 +1727,8 @@ export class Scene {
     );
     const savedEntities = this.entities.map((entity) => {
       const data = entity.toJSON();
+      const surfaceAnchor = ThreeDParallaxSystem.getSavedPropAnchor(this, entity);
+      if (surfaceAnchor) data.surfaceAnchor = surfaceAnchor;
       if (
         entity instanceof QuadObject &&
         box3dNames.has(entity.spatial?.parentNodeId || '') &&
@@ -1640,6 +1753,9 @@ export class Scene {
       scripts: this.scripts,
       components: this.components.length ? JSON.parse(JSON.stringify(this.components)) : undefined,
       interactions: Object.keys(this.interactions).length ? { ...this.interactions } : undefined,
+      interactionParams: Object.keys(this.interactionParams).length
+        ? { ...this.interactionParams }
+        : undefined,
       filename: this.filename,
       walkbox: this.walkbox.map((wb) => wb.toJSON()),
       triggerboxes: this.triggerboxes.map((tb) => tb.toJSON()),

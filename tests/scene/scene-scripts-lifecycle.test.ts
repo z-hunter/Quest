@@ -226,6 +226,47 @@ describe('scene script lifecycle', () => {
     expect(manager.getSceneScriptProgress().firstEnteredSceneIds).toEqual(['editor-room']);
   });
 
+  it('defers lifecycle scripts while the requested editor is still loading', () => {
+    const fixture = createSceneFixture('loading-editor-room');
+    fixture.addPlayer();
+    const manager = useRuntimeSceneManager(fixture);
+    fixture.scene.scripts = { firstEnter: 'lifecycle.loading-editor-enter' };
+    const enter = vi.fn();
+    ScriptRegistry.register('lifecycle.loading-editor-enter', enter);
+    let editorRequested = true;
+    Object.defineProperty(fixture.game, 'isEditorModeRequested', { get: () => editorRequested });
+
+    manager.switchTo('loading-editor-room');
+    manager.activateCurrentSceneScripts();
+    expect(enter).not.toHaveBeenCalled();
+    expect(manager.getSceneScriptProgress().gameStarted).toBe(false);
+
+    editorRequested = false;
+    manager.activateCurrentSceneScripts();
+    expect(enter).toHaveBeenCalledOnce();
+    expect(manager.getSceneScriptProgress().firstEnteredSceneIds).toEqual(['loading-editor-room']);
+  });
+
+  it('dispatches Script Event scene-enter handlers in the editor once per scene activation', () => {
+    const fixture = createSceneFixture('editor-event-room');
+    const player = fixture.addPlayer();
+    player.interactions = { onactormove: 'lifecycle.editor-event' };
+    const manager = useRuntimeSceneManager(fixture);
+    const onSceneEnter = vi.fn();
+    ScriptRegistry.onSceneEnter('lifecycle.editor-event', onSceneEnter);
+    fixture.game.editor.enabled = true;
+
+    manager.switchTo('editor-event-room');
+    manager.update(16);
+    expect(onSceneEnter).toHaveBeenCalledOnce();
+    expect(manager.getSceneScriptProgress().gameStarted).toBe(false);
+
+    fixture.game.editor.enabled = false;
+    manager.activateCurrentSceneScripts();
+    manager.update(16);
+    expect(onSceneEnter).toHaveBeenCalledOnce();
+  });
+
   it('keeps progress through scene eviction and save restore, including legacy saves', () => {
     const fixture = createSceneFixture('persistent-room');
     fixture.addPlayer();
@@ -289,5 +330,31 @@ describe('scene script lifecycle', () => {
       kind: 'object',
       fields: { name: { kind: 'replace', value: 'Runtime name' } },
     });
+  });
+
+  it('starts text and audio preloads together and waits for both before refreshing the editor', async () => {
+    const fixture = createSceneFixture('preload-room');
+    const manager = useRuntimeSceneManager(fixture);
+    const audio = Promise.withResolvers<void>();
+    const text = Promise.withResolvers<void>();
+    const preloadAudio = vi
+      .spyOn(manager as any, 'preloadSwitchSounds')
+      .mockReturnValue(audio.promise);
+    const preloadText = vi
+      .spyOn(fixture.game.textAssets, 'preloadScene')
+      .mockReturnValue(text.promise);
+    const refresh = vi.spyOn(fixture.game.editor as any, 'refreshHierarchy');
+
+    const load = manager.loadSceneData(fixture.scene.toJSON(), 'preload-room');
+
+    expect(preloadAudio).toHaveBeenCalledOnce();
+    expect(preloadText).toHaveBeenCalledOnce();
+    text.resolve();
+    await text.promise;
+    expect(refresh).not.toHaveBeenCalled();
+
+    audio.resolve();
+    await load;
+    expect(refresh).toHaveBeenCalledOnce();
   });
 });

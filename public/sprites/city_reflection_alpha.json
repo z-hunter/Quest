@@ -1,0 +1,9 @@
+{
+  "id": "city_reflection_alpha",
+  "imageFile": "public/assets/city_reflection_alpha.png",
+  "x": 0,
+  "y": 0,
+  "width": 500,
+  "height": 500,
+  "frames": 1
+}

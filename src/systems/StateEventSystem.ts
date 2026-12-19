@@ -56,6 +56,49 @@ export class StateEventSystem {
       };
     }
 
+    if ('scene' in entity && source !== 'portal-sync') {
+      const portal = entity.components?.find((item: any) => item.type === 'Portal') as any;
+      const scene = entity.scene;
+      const targetSceneId = portal?.targetSceneId?.trim() || scene?.id;
+      if (portal && targetSceneId) {
+        const sync = () => {
+          const targetScene = game.sceneManager?.scenes.get(targetSceneId);
+          const rawScene = game.sceneManager?.sceneRegistry.get(targetSceneId)?.sourceData;
+          const target =
+            targetScene?.getObjectByName(portal.targetPortalId) ||
+            (rawScene &&
+              [
+                ...(rawScene.entities || []),
+                ...(rawScene.triggerboxes || []),
+                ...(rawScene.walkbox || []),
+              ].find((item: any) => item.name === portal.targetPortalId));
+          const reverse = target?.components?.find((item: any) => item.type === 'Portal') as any;
+          const targetState = ComponentSystem.getStateComponent(target, component.id);
+          if (
+            target &&
+            target !== entity &&
+            reverse?.targetPortalId === entity.name &&
+            (reverse.targetSceneId?.trim() || targetSceneId) === scene?.id &&
+            targetState?.valueType === component.valueType
+          ) {
+            const currentValue = ComponentSystem.getStateValue(entity, component.id);
+            if (currentValue !== undefined) {
+              if (targetScene)
+                this.setState(game, target, component.id, currentValue, 'portal-sync');
+              else ComponentSystem.setStateValue(target, component.id, currentValue);
+            }
+          }
+        };
+        if (
+          game.sceneManager?.scenes.has(targetSceneId) ||
+          game.sceneManager?.sceneRegistry.get(targetSceneId)?.sourceData
+        )
+          sync();
+        else if (game.sceneManager?.waitForSceneRegistry)
+          void game.sceneManager.waitForSceneRegistry().then(sync);
+      }
+    }
+
     const dispatchedScripts = this.dispatchStateEvents(game, entity, component.id, {
       stateId: component.id,
       previousValue,
@@ -160,7 +203,7 @@ export class StateEventSystem {
     const interactions = entity.interactions || {};
     const genericKey = this.normalizeEventKey(`state:${stateId}`);
     const valueKey = this.normalizeEventKey(`state:${stateId}=${String(args.value)}`);
-    const scriptIds: string[] = [];
+    const scriptIds: { id: string; eventKey: string }[] = [];
     const seen = new Set<string>();
 
     for (const eventKey of [genericKey, valueKey]) {
@@ -169,16 +212,17 @@ export class StateEventSystem {
         const scriptId = typeof rawScriptId === 'string' ? rawScriptId.trim() : '';
         if (!scriptId || key !== eventKey || seen.has(scriptId)) continue;
         seen.add(scriptId);
-        scriptIds.push(scriptId);
+        scriptIds.push({ id: scriptId, eventKey: rawKey });
       }
     }
 
-    for (const scriptId of scriptIds) {
+    for (const { id: scriptId, eventKey } of scriptIds) {
       if (ScriptRegistry.has(scriptId)) {
         ScriptRegistry.execute(scriptId, {
           game,
           entity,
           args,
+          params: ScriptRegistry.parseParams(entity.interactionParams?.[eventKey] || ''),
           scene: 'scene' in entity ? entity.scene : entity,
         });
       } else {
@@ -186,7 +230,7 @@ export class StateEventSystem {
       }
     }
 
-    return scriptIds;
+    return scriptIds.map(({ id }) => id);
   }
 
   private static normalizeEventKey(key: string): string {

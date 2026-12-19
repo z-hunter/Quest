@@ -21,6 +21,7 @@ interface EntityObject {
   colliderWidth: number;
   ignoreScaling: boolean;
   color: string;
+  filled: boolean;
   blendMode: string;
   opacity: number;
   blur: number;
@@ -206,29 +207,42 @@ export const EntityProperties: React.FC = () => {
             style={{ display: 'grid', gridTemplateColumns: '1.5fr 1fr', gap: '5px' }}
           >
             <div>
-              <label className="e-label">Fill Color</label>
-              <div style={{ display: 'flex', gap: '5px' }}>
+              <label
+                className="e-label"
+                style={{ display: 'flex', alignItems: 'center', marginBottom: '4px' }}
+              >
                 <input
-                  type="color"
-                  className="e-input"
-                  style={{
-                    width: '30px',
-                    padding: 0,
-                    height: '20px',
-                    cursor: 'pointer',
-                    border: 'none',
-                  }}
-                  value={entity.color || '#AAAAAA'}
-                  onChange={(e) => handleChange('color', e.target.value)}
+                  type="checkbox"
+                  style={{ marginRight: '5px' }}
+                  checked={entity.filled !== false}
+                  onChange={(e) => handleChange('filled', e.target.checked)}
                 />
-                <input
-                  type="text"
-                  className="e-input"
-                  style={{ flex: 1, minWidth: 0 }}
-                  value={entity.color || ''}
-                  onChange={(e) => handleChange('color', e.target.value)}
-                />
-              </div>
+                Fill Color
+              </label>
+              {entity.filled !== false && (
+                <div style={{ display: 'flex', gap: '5px' }}>
+                  <input
+                    type="color"
+                    className="e-input"
+                    style={{
+                      width: '30px',
+                      padding: 0,
+                      height: '20px',
+                      cursor: 'pointer',
+                      border: 'none',
+                    }}
+                    value={entity.color || '#AAAAAA'}
+                    onChange={(e) => handleChange('color', e.target.value)}
+                  />
+                  <input
+                    type="text"
+                    className="e-input"
+                    style={{ flex: 1, minWidth: 0 }}
+                    value={entity.color || ''}
+                    onChange={(e) => handleChange('color', e.target.value)}
+                  />
+                </div>
+              )}
             </div>
             <div>
               <label className="e-label">Blend Mode</label>

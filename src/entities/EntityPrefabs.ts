@@ -12,6 +12,7 @@ export const DefaultEntityData: EntityData = {
   width: 30,
   height: 30,
   color: '#AAAAAA',
+  filled: true,
   scale: 1.0,
   modelScale: 1.0,
   layer: 0,

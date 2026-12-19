@@ -478,7 +478,7 @@ export class Parser {
             scope: 'target' as const,
           },
         ];
-    const labels = options.map((option) => option.label);
+    const labels = options.map((option) => option.entityId || option.label);
     const scope = options[0]?.scope || 'target';
     const patchSingle = (label: string): ParserToolAction => {
       if (action.type === 'lookTarget') return { ...action, target: label };
@@ -2606,6 +2606,11 @@ export class Parser {
       .toUpperCase();
     if (!normalizedTarget) return { status: 'not_found' };
 
+    const idMatch = candidates.find(
+      (sceneObject) => sceneObject.name.toUpperCase() === normalizedTarget
+    );
+    if (idMatch) return { status: 'found', entity: idMatch };
+
     const exactMatches = candidates.filter((sceneObject: SceneObject) =>
       this.getObjectLookupTokens(sceneObject).includes(normalizedTarget)
     );
@@ -4269,9 +4274,9 @@ export class Parser {
 
     const normalizedDestination = cleanTarget.trim().toUpperCase();
     const destinationExit = this.getScopeCandidates(['visible']).find((candidate) => {
-      const exit = candidate.components?.find((component: any) => component?.type === 'Exit') as
-        | { targetSceneId?: string }
-        | undefined;
+      const exit = candidate.components?.find(
+        (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+      ) as { targetSceneId?: string } | undefined;
       if (!exit) return false;
       const targetSceneId = String(exit.targetSceneId || '')
         .trim()
@@ -4330,7 +4335,9 @@ export class Parser {
 
   private resolveQuitTarget(rawTarget: string | null): GameActionOutcome {
     const exits = this.getScopeCandidates(['visible']).filter((candidate) =>
-      candidate.components?.some((component: any) => component?.type === 'Exit')
+      candidate.components?.some(
+        (component: any) => component?.type === 'Exit' || component?.type === 'Portal'
+      )
     );
     if (!rawTarget) {
       if (exits.length === 1) return this.game.goToEntity(exits[0], { traverseExit: true });

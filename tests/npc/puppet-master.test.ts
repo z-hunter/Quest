@@ -6,6 +6,9 @@ import { NpcWorldModelBuilder } from '../../src/mechanics/NpcWorldModelBuilder';
 import { NpcPuppetMaster } from '../../src/mechanics/NpcPuppetMaster';
 import { SlmInferenceEngine } from '../../src/mechanics/slm/SlmInferenceEngine';
 import { SceneManager } from '../../src/scene/SceneManager';
+import { ScriptAPI } from '../../src/core/ScriptAPI';
+import { Game } from '../../src/core/Game';
+import { ScriptRegistry } from '../../src/core/ScriptRegistry';
 import { ComponentSystem } from '../../src/systems/ComponentSystem';
 import type {
   ILlmProvider,
@@ -1577,6 +1580,63 @@ describe('NpcPuppetMaster', () => {
     expect(context.entities.find((entity) => entity.id === door.name)?.exit).toEqual({
       targetSceneId: targetScene.id,
       targetEntryId: entry.name,
+      targetObjectId: entry.name,
+      targetX: 100,
+      targetY: 100,
+      entryX: 100,
+      entryY: 100,
+      targetSceneTitle: 'Corridor',
+      portal: true,
+      collider: false,
+    });
+
+    const targetPortal = fixture.addEntity('target_portal', {
+      title: 'Linked arch',
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: fixture.scene.id,
+          targetPortalId: 'blue_portal',
+          entryOffsetX: 11,
+          entryOffsetY: -2,
+          entryParallax: 0.17,
+        },
+      ],
+    });
+    fixture.scene.removeEntity(targetPortal);
+    targetScene.addEntity(targetPortal);
+    targetPortal.x = 110;
+    targetPortal.y = 70;
+    fixture.addEntity('blue_portal', {
+      title: 'Blue arch',
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: targetScene.id,
+          targetPortalId: targetPortal.name,
+          portal: true,
+          collider: false,
+          depthTolerance: 0.3,
+          entryOffsetX: 4,
+          entryOffsetY: 6,
+          entryParallax: 0.55,
+        },
+      ],
+    });
+    expect(
+      new NpcWorldModelBuilder(fixture.game)
+        .buildStaticEntityProjection(fixture.scene)
+        .find((entity) => entity.id === 'blue_portal')?.exit
+    ).toEqual({
+      targetSceneId: targetScene.id,
+      targetPortalId: targetPortal.name,
+      targetObjectId: targetPortal.name,
+      targetX: 110,
+      targetY: 70,
+      entryX: 121,
+      entryY: 68,
+      entryParallax: 0.17,
+      depthTolerance: 0.3,
       targetSceneTitle: 'Corridor',
       portal: true,
       collider: false,
@@ -1608,9 +1668,25 @@ describe('NpcPuppetMaster', () => {
       expect.objectContaining({ status: 'ok', code: 'npc_memory_updated' }),
     ]);
     expect(ComponentSystem.getNpcComponent(npc)?.memory).toEqual(['Reached the corridor.']);
+
+    fixture.game.sceneManager.sceneRegistry.get(targetScene.id)!.sourceData = targetScene.toJSON();
+    fixture.game.sceneManager.scenes.delete(targetScene.id);
+    expect(
+      new NpcWorldModelBuilder(fixture.game)
+        .buildStaticEntityProjection(fixture.scene)
+        .find((entity) => entity.id === 'blue_portal')?.exit
+    ).toEqual(
+      expect.objectContaining({
+        targetX: 110,
+        targetY: 70,
+        entryX: 121,
+        entryY: 68,
+        entryParallax: 0.17,
+      })
+    );
   });
 
-  it('omits a navigation-only Exit from PM context and NPC known-entity memory', () => {
+  it('projects an untitled ordinary Exit into PM context without adding it to NPC memory', () => {
     const fixture = createSceneFixture();
     fixture.addPlayer('Hero');
     const npc = addNpc(fixture, 'guard');
@@ -1630,10 +1706,10 @@ describe('NpcPuppetMaster', () => {
     const context = world.npcs.find((entry) => entry.id === npc.name);
     const component = ComponentSystem.getNpcComponent(npc);
 
-    expect(builder.buildStaticEntityProjection(fixture.scene)).not.toContainEqual(
-      expect.objectContaining({ id: serviceLink.name })
+    expect(builder.buildStaticEntityProjection(fixture.scene)).toContainEqual(
+      expect.objectContaining({ id: serviceLink.name, title: serviceLink.name })
     );
-    expect(context?.entities.some((entity) => entity.id === serviceLink.name)).toBe(false);
+    expect(context?.entities.some((entity) => entity.id === serviceLink.name)).toBe(true);
     expect(context?.knownEntities.some((entity) => entity.id === serviceLink.name)).toBe(false);
     expect(component?.knownEntities?.[serviceLink.name]).toBeUndefined();
   });
@@ -3477,6 +3553,68 @@ describe('NpcPuppetMaster', () => {
     expect(component.memory).toBe('I searched the sofa and desk.');
   });
 
+  it('interrupts a synchronous search as soon as its first anchor reveals the requested item', async () => {
+    vi.useFakeTimers();
+    const fixture = createGameSemanticFixture();
+    const player = fixture.addPlayer('Hero', 5, 5);
+    const npc = addNpc(fixture, 'guard');
+    npc.x = 20;
+    npc.y = 20;
+    const sofa = fixture.addEntity('Sofa', { title: 'Sofa' });
+    sofa.x = 22;
+    sofa.y = 20;
+    const desk = fixture.addEntity('Desk', { title: 'Desk' });
+    const remote = fixture.addEntity('tv_rc', {
+      title: 'TV remote',
+      spatial: { parentNodeId: sofa.name, relation: 'under' },
+      components: [{ type: 'Item' }],
+    });
+    remote.hidden = 'examinable';
+    (fixture.game as any).sayAsActor = () => {};
+    fixture.scene.sceneLog.appendSpeech({
+      actorId: player.name,
+      displayName: 'Miles',
+      text: 'Find the remote.',
+      knownByNpcIds: [npc.name],
+      timestamp: 1000,
+    });
+    const provider = new MockProvider([
+      JSON.stringify({
+        kind: 'pm_response',
+        plans: [
+          {
+            npcId: npc.name,
+            steps: [
+              { type: 'EXAMINE', targetId: sofa.name, relation: 'under' },
+              { type: 'EXAMINE', targetId: desk.name, relation: 'on' },
+            ],
+            interruptOn: [{ type: 'ITEM_FOUND', itemId: 'tv_rc' }, { type: 'ACTION_FAILED' }],
+            memory: 'I searched the sofa and desk.',
+          },
+        ],
+      }),
+      JSON.stringify({ kind: 'pm_response', plans: [] }),
+    ]);
+    const examine = vi.spyOn(fixture.game, 'examineEntityForActor');
+    const pm = new NpcPuppetMaster(fixture.game, provider);
+    const executePlan = vi.spyOn((pm as any).executor, 'executePlan');
+
+    await pm.processScene(fixture.scene);
+    await vi.advanceTimersByTimeAsync(400);
+
+    expect(examine).toHaveBeenCalledWith(npc, sofa, { relation: 'under' });
+    expect(executePlan.mock.results[0]?.value?.[0]?.discoveredEntityIds).toContain('tv_rc');
+    expect(examine).toHaveBeenCalledTimes(1);
+    expect(provider.calls).toHaveLength(2);
+    const interruptPrompt = provider.calls[1].messages
+      .map((message) => (typeof message.content === 'string' ? message.content : ''))
+      .join('\n');
+    expect(interruptPrompt).toContain('plan_interrupted');
+    expect(interruptPrompt).toContain('"reason": "ITEM_FOUND"');
+    expect(interruptPrompt).toContain('"itemId": "tv_rc"');
+    vi.useRealTimers();
+  });
+
   it('does not treat an item already held before a barrier as newly found', () => {
     const fixture = createSceneFixture();
     const npc = addNpc(fixture, 'guard');
@@ -3551,6 +3689,99 @@ describe('NpcPuppetMaster', () => {
         }
       )
     ).toEqual({ type: 'ITEM_FOUND', itemId: 'discovered_item' });
+  });
+
+  it('prioritizes ITEM_FOUND over a simultaneous world-change revision', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const pending = {
+      state: 'awaiting_barrier' as const,
+      npcId: npc.name,
+      barrierStep: { type: 'EXAMINE' as const, targetId: 'Desk' },
+      steps: [],
+      interruptOn: [
+        { type: 'WORLD_CHANGED' as const },
+        { type: 'ITEM_FOUND' as const, itemId: 'discovered_item' },
+      ],
+      completedSteps: [],
+      trackCompletion: true,
+      worldChangeRevision: 0,
+      inventoryItemIds: [],
+      observableItemIds: [],
+    };
+    pm.notifyWorldChanged(fixture.scene, [npc.name]);
+
+    const interrupt = (pm as any).getPlanInterrupt(
+      fixture.scene,
+      pending,
+      { type: 'action_completed' },
+      {
+        status: 'ok',
+        code: 'entity_details',
+        npcId: npc.name,
+        targetId: 'Desk',
+        actionType: 'EXAMINE',
+        worldChanged: true,
+        discoveredEntityIds: ['discovered_item'],
+      }
+    );
+
+    expect(interrupt).toEqual({ type: 'ITEM_FOUND', itemId: 'discovered_item' });
+  });
+
+  it('uses WORLD_CHANGED for unrelated discovery after an external world revision', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const pending = {
+      state: 'awaiting_barrier' as const,
+      npcId: npc.name,
+      barrierStep: { type: 'TAKE' as const, targetId: 'known_item' },
+      steps: [],
+      interruptOn: [{ type: 'WORLD_CHANGED' as const }, { type: 'ITEM_FOUND' as const }],
+      completedSteps: [],
+      trackCompletion: true,
+      worldChangeRevision: 0,
+      inventoryItemIds: ['known_item'],
+      observableItemIds: ['known_item'],
+    };
+    pm.notifyWorldChanged(fixture.scene, [npc.name]);
+    fixture.addEntity('newly_visible_item', {
+      title: 'Newly visible item',
+      components: [{ type: 'Item' }],
+    });
+
+    const externalChangeInterrupt = (pm as any).getPlanInterrupt(
+      fixture.scene,
+      pending,
+      { type: 'action_completed' },
+      {
+        status: 'ok',
+        code: 'item_taken',
+        npcId: npc.name,
+        targetId: 'known_item',
+        actionType: 'TAKE',
+        worldChanged: true,
+      }
+    );
+    const explicitDiscoveryInterrupt = (pm as any).getPlanInterrupt(
+      fixture.scene,
+      pending,
+      { type: 'action_completed' },
+      {
+        status: 'ok',
+        code: 'entity_details',
+        npcId: npc.name,
+        targetId: 'Desk',
+        actionType: 'EXAMINE',
+        worldChanged: true,
+        discoveredEntityIds: ['discovered_item'],
+      }
+    );
+
+    expect(externalChangeInterrupt).toEqual({ type: 'WORLD_CHANGED' });
+    expect(explicitDiscoveryInterrupt).toEqual({ type: 'ITEM_FOUND', itemId: 'discovered_item' });
   });
 
   it('interrupts a multi-step plan when WORLD_CHANGED is requested', async () => {
@@ -3896,6 +4127,166 @@ describe('NpcPuppetMaster', () => {
         }),
       ])
     );
+  });
+
+  it('projects scene commands only in their scene with evaluated state conditions', () => {
+    const fixture = createSceneFixture('test_room');
+    fixture.addPlayer('Hero', 5, 5);
+    const npc = addNpc(fixture, 'guard');
+    fixture.scene.components = [
+      { type: 'State', id: 'Light', valueType: 'boolean', initialValue: false, value: false },
+    ];
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_room_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: ['test_room'],
+        plan: [
+          { type: 'requireSceneState', stateId: 'Light', operator: 'eq', value: false },
+          { type: 'setSceneState', stateId: 'Light', value: true },
+        ],
+      },
+    ]);
+
+    const builder = new NpcWorldModelBuilder(fixture.game);
+    const context = builder
+      .build(fixture.scene)
+      .npcs.find((candidate) => candidate.id === npc.name);
+    const command = context?.sceneCommands?.find(
+      (candidate) => candidate.id === 'turn_room_light_on'
+    );
+    const otherScene = fixture.addScene('other_room');
+
+    expect(command).toEqual(
+      expect.objectContaining({
+        available: true,
+        executable: true,
+        preconditions: [
+          expect.objectContaining({
+            type: 'state',
+            sceneId: 'test_room',
+            stateId: 'Light',
+            actualValue: false,
+            expectedValue: false,
+            satisfied: true,
+          }),
+        ],
+      })
+    );
+    expect(fixture.game.actorCommands.getAffordancesForScene(otherScene, npc)).toEqual([]);
+
+    fixture.game.actorCommands.executeCommand(npc, 'turn_room_light_on');
+    const updated = builder
+      .build(fixture.scene)
+      .npcs.find((candidate) => candidate.id === npc.name)
+      ?.sceneCommands?.find((candidate) => candidate.id === 'turn_room_light_on');
+    expect(updated).toEqual(expect.objectContaining({ executable: false }));
+  });
+
+  it('accepts and executes an authored scene COMMAND step for an NPC', async () => {
+    vi.useFakeTimers();
+    const fixture = createSceneFixture('test_room');
+    const npc = addNpc(fixture, 'guard');
+    fixture.scene.components = [
+      { type: 'State', id: 'Light', valueType: 'boolean', initialValue: false, value: false },
+    ];
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_room_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: ['test_room'],
+        plan: [
+          { type: 'requireSceneState', stateId: 'Light', operator: 'eq', value: false },
+          { type: 'setSceneState', stateId: 'Light', value: true },
+        ],
+      },
+    ]);
+    const provider = new MockProvider(
+      JSON.stringify({
+        kind: 'pm_response',
+        plans: [{ npcId: npc.name, steps: [{ type: 'COMMAND', commandId: 'turn_room_light_on' }] }],
+      })
+    );
+    const pm = new NpcPuppetMaster(fixture.game, provider);
+
+    const plans = await pm.processNpc(fixture.scene, npc.name);
+
+    expect(plans[0].steps).toEqual([{ type: 'COMMAND', commandId: 'turn_room_light_on' }]);
+    expect(ComponentSystem.getStateValue(fixture.scene, 'Light')).toBe(true);
+  });
+
+  it('continues from an expected scene COMMAND change into EXAMINE without a barrier replan', async () => {
+    vi.useFakeTimers();
+    const fixture = createSceneFixture('test_room');
+    const npc = addNpc(fixture, 'guard');
+    const panel = fixture.addEntity('panel', { title: 'Control panel' });
+    panel.x = 22;
+    panel.y = 20;
+    fixture.scene.components = [
+      { type: 'State', id: 'Light', valueType: 'boolean', initialValue: false, value: false },
+    ];
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_room_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: ['test_room'],
+        plan: [
+          { type: 'requireSceneState', stateId: 'Light', operator: 'eq', value: false },
+          { type: 'setSceneState', stateId: 'Light', value: true },
+        ],
+      },
+    ]);
+    const provider = new MockProvider([
+      JSON.stringify({
+        kind: 'pm_response',
+        plans: [
+          {
+            npcId: npc.name,
+            steps: [
+              { type: 'COMMAND', commandId: 'turn_room_light_on' },
+              { type: 'EXAMINE', targetId: panel.name },
+            ],
+          },
+        ],
+      }),
+      JSON.stringify({ kind: 'pm_response', plans: [] }),
+    ]);
+    const examine = vi.spyOn(fixture.game, 'examineEntityForActor');
+    const executeCommand = vi.spyOn(fixture.game.actorCommands, 'executeCommand');
+    const pm = new NpcPuppetMaster(fixture.game, provider);
+
+    await pm.processNpc(fixture.scene, npc.name);
+    await vi.advanceTimersByTimeAsync(400);
+
+    expect(ComponentSystem.getStateValue(fixture.scene, 'Light')).toBe(true);
+    expect(executeCommand.mock.results[0]?.value).toEqual(
+      expect.objectContaining({ status: 'ok', expectedWorldChange: true })
+    );
+    expect(examine).toHaveBeenCalledWith(npc, panel, undefined);
+    expect(provider.calls).toHaveLength(1);
+  });
+
+  it('does not mark a runScript COMMAND as an expected world change', () => {
+    const fixture = createSceneFixture('test_room');
+    const npc = addNpc(fixture, 'guard');
+    const scriptId = 'test.command.expected-world-change.false';
+    ScriptRegistry.register(scriptId, () => undefined);
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'run_test_script',
+        phrases: ['run test script'],
+        arguments: [],
+        scenes: ['test_room'],
+        plan: [{ type: 'runScript', scriptId }],
+      },
+    ]);
+
+    const outcome = fixture.game.actorCommands.executeCommand(npc, 'run_test_script');
+
+    expect(outcome).toEqual(expect.objectContaining({ status: 'ok', expectedWorldChange: false }));
   });
 
   it('accepts and executes TAKE from a held nested inventory before PUT replacement', async () => {
@@ -4408,7 +4799,8 @@ describe('NpcPuppetMaster', () => {
     const npc = addNpc(fixture, 'guard');
     const npcComponent = npc.components.find((component: any) => component.type === 'NPC') as any;
     npcComponent.memory = 'The TV is still off.';
-    (fixture.game as any).sayAsActor = vi.fn();
+    const sayAsActor = vi.fn();
+    (fixture.game as any).sayAsActor = sayAsActor;
     const provider = new MockProvider('{"kind":"pm_response","plans":[]}');
     const pm = new NpcPuppetMaster(fixture.game, provider);
 
@@ -4447,6 +4839,428 @@ describe('NpcPuppetMaster', () => {
     ]);
 
     expect(npcComponent.memory).toEqual(['The TV is still off.']);
+    expect(sayAsActor).not.toHaveBeenCalled();
+  });
+
+  it('continues a COMMAND tail after a successful scene change by default', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const panel = fixture.addEntity('panel', { title: 'Control panel' });
+    panel.x = 22;
+    panel.y = 20;
+    const sayAsActor = vi.fn();
+    (fixture.game as any).sayAsActor = sayAsActor;
+    const examine = vi.spyOn(fixture.game, 'examineEntityForActor');
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'COMMAND' as const, commandId: 'turn_room_light_on' },
+        { type: 'EXAMINE' as const, targetId: panel.name },
+        { type: 'SAY' as const, text: 'The light is on.' },
+      ],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      {
+        status: 'scheduled',
+        code: 'actor_command_scheduled',
+        npcId: npc.name,
+        actionType: 'COMMAND',
+      },
+    ]);
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'action_completed',
+        result: {
+          status: 'ok',
+          code: 'actor_command_executed',
+          npcId: npc.name,
+          actionType: 'COMMAND',
+          commandId: 'turn_room_light_on',
+          worldChanged: true,
+          expectedWorldChange: true,
+        },
+      },
+    ]);
+
+    expect(examine).toHaveBeenCalledWith(npc, panel, undefined);
+    expect(sayAsActor).not.toHaveBeenCalled();
+  });
+
+  it('executes a known-item TAKE then COMMAND plan without an intervening replan', async () => {
+    vi.useFakeTimers();
+    const fixture = createSceneFixture('test_room');
+    const npc = addNpc(fixture, 'guard');
+    npc.x = 20;
+    npc.y = 20;
+    const item = fixture.addEntity('known_item', {
+      title: 'Known item',
+      components: [{ type: 'Item' }],
+    });
+    item.x = 22;
+    item.y = 20;
+    fixture.game.inventoryManager.ensureInventoryComponent(npc, 'in');
+    fixture.scene.components = [
+      { type: 'State', id: 'Light', valueType: 'boolean', initialValue: false, value: false },
+    ];
+    fixture.textAssets.setParserCommands([
+      {
+        id: 'turn_room_light_on',
+        phrases: ['turn on light'],
+        arguments: [],
+        scenes: ['test_room'],
+        plan: [
+          { type: 'requireSceneState', stateId: 'Light', operator: 'eq', value: false },
+          { type: 'setSceneState', stateId: 'Light', value: true },
+        ],
+      },
+    ]);
+    const provider = new MockProvider([
+      JSON.stringify({
+        kind: 'pm_response',
+        plans: [
+          {
+            npcId: npc.name,
+            steps: [
+              { type: 'TAKE', targetId: item.name },
+              { type: 'COMMAND', commandId: 'turn_room_light_on' },
+            ],
+          },
+        ],
+      }),
+      JSON.stringify({ kind: 'pm_response', plans: [] }),
+    ]);
+    const pm = new NpcPuppetMaster(fixture.game, provider);
+
+    await pm.processNpc(fixture.scene, npc.name);
+    await vi.advanceTimersByTimeAsync(500);
+
+    expect(fixture.game.inventoryManager.hasInventoryEntity(npc, item, 'in')).toBe(true);
+    expect(ComponentSystem.getStateValue(fixture.scene, 'Light')).toBe(true);
+    expect(provider.calls).toHaveLength(2);
+    expect(String(provider.calls[1].messages[0].content)).toContain('plan_completed');
+    vi.useRealTimers();
+  });
+
+  it('continues a COMMAND tail after successfully taking a known item by default', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const item = fixture.addEntity('known_item', {
+      title: 'Known item',
+      components: [{ type: 'Item' }],
+    });
+    item.x = npc.x + 2;
+    item.y = npc.y;
+    fixture.game.inventoryManager.ensureInventoryComponent(npc, 'in');
+    const executeCommand = vi.spyOn(fixture.game.actorCommands, 'executeCommand');
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'TAKE' as const, targetId: 'known_item' },
+        { type: 'COMMAND' as const, commandId: 'turn_room_light_on' },
+      ],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      { status: 'scheduled', code: 'npc_action_scheduled', npcId: npc.name, actionType: 'TAKE' },
+    ]);
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'action_completed',
+        result: {
+          status: 'ok',
+          code: 'item_taken',
+          npcId: npc.name,
+          targetId: 'known_item',
+          actionType: 'TAKE',
+          worldChanged: true,
+        },
+      },
+    ]);
+
+    expect(executeCommand).toHaveBeenCalledWith(npc, 'turn_room_light_on', {});
+  });
+
+  it('stops a COMMAND tail when TAKE fails', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const executeCommand = vi.spyOn(fixture.game.actorCommands, 'executeCommand');
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'TAKE' as const, targetId: 'known_item' },
+        { type: 'COMMAND' as const, commandId: 'turn_room_light_on' },
+      ],
+      interruptOn: [{ type: 'ACTION_FAILED' as const }],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      { status: 'scheduled', code: 'npc_action_scheduled', npcId: npc.name, actionType: 'TAKE' },
+    ]);
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'action_completed',
+        result: {
+          status: 'failed',
+          code: 'item_not_reachable',
+          npcId: npc.name,
+          targetId: 'known_item',
+          actionType: 'TAKE',
+          worldChanged: false,
+        },
+      },
+    ]);
+
+    expect(executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('interrupts a TAKE tail when WORLD_CHANGED is explicitly requested', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const executeCommand = vi.spyOn(fixture.game.actorCommands, 'executeCommand');
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'TAKE' as const, targetId: 'known_item' },
+        { type: 'COMMAND' as const, commandId: 'turn_room_light_on' },
+      ],
+      interruptOn: [{ type: 'WORLD_CHANGED' as const }],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      { status: 'scheduled', code: 'npc_action_scheduled', npcId: npc.name, actionType: 'TAKE' },
+    ]);
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'action_completed',
+        result: {
+          status: 'ok',
+          code: 'item_taken',
+          npcId: npc.name,
+          targetId: 'known_item',
+          actionType: 'TAKE',
+          worldChanged: true,
+        },
+      },
+    ]);
+
+    expect(executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('interrupts a TAKE tail when the action discovers a new item', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const executeCommand = vi.spyOn(fixture.game.actorCommands, 'executeCommand');
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'TAKE' as const, targetId: 'known_item' },
+        { type: 'COMMAND' as const, commandId: 'turn_room_light_on' },
+      ],
+      interruptOn: [{ type: 'ITEM_FOUND' as const, itemId: 'discovered_item' }],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      { status: 'scheduled', code: 'npc_action_scheduled', npcId: npc.name, actionType: 'TAKE' },
+    ]);
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'action_completed',
+        result: {
+          status: 'ok',
+          code: 'item_taken',
+          npcId: npc.name,
+          targetId: 'known_item',
+          actionType: 'TAKE',
+          worldChanged: true,
+          discoveredEntityIds: ['discovered_item'],
+        },
+      },
+    ]);
+
+    expect(executeCommand).not.toHaveBeenCalled();
+  });
+
+  it('interrupts a COMMAND tail when WORLD_CHANGED is explicitly requested', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const sayAsActor = vi.fn();
+    (fixture.game as any).sayAsActor = sayAsActor;
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'COMMAND' as const, commandId: 'turn_room_light_on' },
+        { type: 'SAY' as const, text: 'The light is on.' },
+      ],
+      interruptOn: [{ type: 'WORLD_CHANGED' as const }],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      {
+        status: 'scheduled',
+        code: 'actor_command_scheduled',
+        npcId: npc.name,
+        actionType: 'COMMAND',
+      },
+    ]);
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'action_completed',
+        result: {
+          status: 'ok',
+          code: 'actor_command_executed',
+          npcId: npc.name,
+          actionType: 'COMMAND',
+          commandId: 'turn_room_light_on',
+          worldChanged: true,
+        },
+      },
+    ]);
+
+    expect(sayAsActor).not.toHaveBeenCalled();
+  });
+
+  it('uses the ScriptAPI world-change signal to interrupt an opted-in COMMAND tail', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    const sayAsActor = vi.fn();
+    (fixture.game as any).sayAsActor = sayAsActor;
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    (fixture.game as any).notifyWorldChanged = (scene: any) =>
+      pm.notifyWorldChanged(scene, [npc.name]);
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'COMMAND' as const, commandId: 'turn_room_light_on' },
+        { type: 'SAY' as const, text: 'The script changed the world.' },
+      ],
+      interruptOn: [],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      {
+        status: 'scheduled',
+        code: 'actor_command_scheduled',
+        npcId: npc.name,
+        actionType: 'COMMAND',
+      },
+    ]);
+    new ScriptAPI(fixture.game as any, fixture.scene).setWorldChanged('script side effect');
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'action_completed',
+        result: {
+          status: 'ok',
+          code: 'actor_command_executed',
+          npcId: npc.name,
+          actionType: 'COMMAND',
+          commandId: 'turn_room_light_on',
+          worldChanged: false,
+        },
+      },
+    ]);
+
+    expect(sayAsActor).not.toHaveBeenCalled();
+  });
+
+  it('interrupts a pending MOVE_TO tail when a nearby external actor changes the world', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    npc.x = 20;
+    npc.y = 20;
+    npc.perceptionRadius = 100;
+    const externalActor = new Actor(fixture.game, 40, 20, 10, 10, 'Technician');
+    externalActor.components = [{ type: 'Actor' }];
+    fixture.scene.addEntity(externalActor);
+    const subject = fixture.addEntity('panel', { title: 'Control panel' });
+    subject.x = 40;
+    subject.y = 20;
+    const sayAsActor = vi.fn();
+    (fixture.game as any).sayAsActor = sayAsActor;
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const game = Object.assign(Object.create(Game.prototype), fixture.game);
+    (game as any).npcPuppetMaster = pm;
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'MOVE_TO' as const, x: 80, y: 20 },
+        { type: 'SAY' as const, text: 'I will inspect the panel.' },
+      ],
+      interruptOn: [{ type: 'WORLD_CHANGED' as const }],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      {
+        status: 'scheduled',
+        code: 'move_started',
+        npcId: npc.name,
+        actionType: 'MOVE_TO',
+      },
+    ]);
+    Game.prototype.emitActorAction.call(game, externalActor, 'command', subject);
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'move_completed',
+        result: { status: 'arrived', code: 'arrived', target: { x: 80, y: 20 }, route: [] },
+      },
+    ]);
+
+    expect(sayAsActor).not.toHaveBeenCalled();
+  });
+
+  it('does not interrupt a pending MOVE_TO tail for an external action outside NPC perception', () => {
+    const fixture = createSceneFixture();
+    const npc = addNpc(fixture, 'guard');
+    npc.x = 20;
+    npc.y = 20;
+    npc.perceptionRadius = 100;
+    const externalActor = new Actor(fixture.game, 500, 20, 10, 10, 'Technician');
+    externalActor.components = [{ type: 'Actor' }];
+    fixture.scene.addEntity(externalActor);
+    const subject = fixture.addEntity('panel', { title: 'Control panel' });
+    subject.x = 500;
+    subject.y = 20;
+    const sayAsActor = vi.fn();
+    (fixture.game as any).sayAsActor = sayAsActor;
+    const pm = new NpcPuppetMaster(fixture.game, new MockProvider(''));
+    const game = Object.assign(Object.create(Game.prototype), fixture.game);
+    (game as any).npcPuppetMaster = pm;
+    const plan = {
+      npcId: npc.name,
+      steps: [
+        { type: 'MOVE_TO' as const, x: 80, y: 20 },
+        { type: 'SAY' as const, text: 'The panel is unchanged to me.' },
+      ],
+      interruptOn: [{ type: 'WORLD_CHANGED' as const }],
+    };
+
+    (pm as any).storePendingContinuationAfterScheduledOutcome(fixture.scene, plan, [
+      {
+        status: 'scheduled',
+        code: 'move_started',
+        npcId: npc.name,
+        actionType: 'MOVE_TO',
+      },
+    ]);
+    Game.prototype.emitActorAction.call(game, externalActor, 'command', subject);
+    (pm as any).tryExecutePendingContinuation(fixture.scene, npc.name, [
+      {
+        type: 'move_completed',
+        result: { status: 'arrived', code: 'arrived', target: { x: 80, y: 20 }, route: [] },
+      },
+    ]);
+
+    expect(sayAsActor).toHaveBeenCalledWith(
+      npc,
+      'The panel is unchanged to me.',
+      expect.objectContaining({ triggerPuppetMaster: true })
+    );
   });
 
   it('rejects unavailable COMMAND item requirements and retries with details', async () => {

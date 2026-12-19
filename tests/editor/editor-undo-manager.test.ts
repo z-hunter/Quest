@@ -66,9 +66,11 @@ describe('EditorUndoManager', () => {
       transformManager: { drawMode: false },
       refreshHierarchy: vi.fn(),
     };
-    const undo = new EditorUndoManager(editor);
+    const undo = new EditorUndoManager(editor.game);
     undo.markSaved();
     undo.saveUndoState();
+    undo.attach(editor);
+    undo.ensureCurrentSceneBaseline();
     scene.cameraSpeed = 12;
     scene.autoZoom = true;
     scene.autoZoomMinHeight = 24;

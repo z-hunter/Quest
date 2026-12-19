@@ -13,10 +13,17 @@ export const useGame = (): Game => {
   return Game.instance;
 };
 
-/**
- * Helper hook to access the Editor module specifically.
- */
-export const useEditor = () => {
+export type SceneEditorGame = Game & { editor: NonNullable<Game['editor']> };
+type SpriteEditorGame = Game & { spriteEditor: NonNullable<Game['spriteEditor']> };
+
+export const useSceneEditorGame = (): SceneEditorGame => {
   const game = useGame();
-  return game.editor;
+  if (!game.editor) throw new Error('Scene Editor not initialized!');
+  return game as SceneEditorGame;
+};
+
+export const useSpriteEditorGame = (): SpriteEditorGame => {
+  const game = useGame();
+  if (!game.spriteEditor) throw new Error('Sprite Editor not initialized!');
+  return game as SpriteEditorGame;
 };

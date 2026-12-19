@@ -1,13 +1,16 @@
 import type { Scene } from '../scene/Scene';
 import type { SceneObject } from '../entities/SceneObject';
 import { normalizeGroupIdList } from '../utils/GroupIds';
+import { getBundledObjectTextIds } from './bundledObjectTexts';
 import type { ParserLexiconAsset, ParserTrainingAsset } from '../mechanics/parserLanguage';
 import type { ParserCommandSpec } from '../mechanics/parserTypes';
 import { buildParserCommandCatalog } from '../mechanics/parserCommands';
 import {
   deleteProjectFile,
   ensureProjectFile,
+  isTauriRuntime,
   openProjectFile,
+  readProjectFileExisting,
   saveProjectFile,
 } from '../platform/fileApi';
 import { assertTextAssetData, ContractValidationError } from '../contracts/runtimeSchemas';
@@ -142,7 +145,7 @@ const DEFAULT_SERVICE_ASSETS: Record<string, TextAssetData> = {
     observed_put_target: '[ {actor} puts {item} on {target} ]',
     observed_drop: '[ {actor} puts down {item} ]',
     observed_use: '[ {actor} uses {item} on {target} ]',
-    observed_command: '[ {actor} operates {subject} ]',
+    observed_command: '[ {actor}: {subject} ]',
     observed_traverse_exit: '[ {actor} goes through {subject} ]',
     observed_left_immediate_area: '[ {actor} left the immediate area ]',
   },
@@ -476,6 +479,12 @@ const DEFAULT_PARSER_COMMANDS: ParserCommandSpec[] = [
 ];
 
 export class TextAssetManager {
+  // Dev and Tauri read the editable project directly.
+  private readonly bundledObjectIds =
+    import.meta.env.PROD && !isTauriRuntime()
+      ? new Map(getBundledObjectTextIds().map((id) => [this.normalizeId(id), id]))
+      : null;
+
   private sceneCache = new Map<string, SceneTextAssetData | null>();
   private objectCache = new Map<string, ObjectTextAssetData | null>();
   private serviceCache = new Map<string, TextAssetData>();
@@ -679,12 +688,17 @@ export class TextAssetManager {
   }
 
   async preloadScene(scene: Scene): Promise<void> {
-    await this.readSceneAsset(scene, true);
-    await Promise.all(
-      [...(scene.entities || []), ...(scene.triggerboxes || [])].flatMap((object: SceneObject) =>
-        this.getObjectTextAssetIds(object).map((id) => this.readObjectAssetById(id, true))
-      )
-    );
+    const ids = new Set<string>();
+    for (const object of [...(scene.entities ?? []), ...(scene.triggerboxes ?? [])]) {
+      for (const id of this.getObjectTextAssetIds(object)) {
+        const pathId = this.bundledObjectIds ? this.bundledObjectIds.get(this.normalizeId(id)) : id;
+        if (pathId) ids.add(pathId);
+      }
+    }
+    await Promise.all([
+      this.readSceneAsset(scene, true),
+      ...[...ids].map((id) => this.readObjectAssetById(id, true)),
+    ]);
   }
 
   async preloadServiceAssets(domains?: string[]): Promise<void> {
@@ -1095,7 +1109,6 @@ export class TextAssetManager {
   private async fetchUnknownJson(url: string): Promise<unknown | null> {
     try {
       // In Tauri distributions, read from local filesystem instead of bundled assets
-      const { isTauriRuntime, readProjectFileExisting } = await import('../platform/fileApi');
       const projectPath = `public${decodeURIComponent(url.split('?')[0])}`;
       if (isTauriRuntime()) {
         try {
@@ -1116,8 +1129,14 @@ export class TextAssetManager {
       }
       const contentType = response.headers.get('content-type') || '';
       if (!contentType.includes('application/json')) {
-        if (url.includes('%23')) {
-          const content = await readProjectFileExisting(projectPath);
+        if (import.meta.env.DEV && url.includes('%23')) {
+          let content: string;
+          try {
+            content = await readProjectFileExisting(projectPath);
+          } catch (error) {
+            if (String(error).includes('File not found:')) return null;
+            throw error;
+          }
           const parsed: unknown = JSON.parse(content);
           assertTextAssetData(parsed, `TextAsset(${url})`);
           return parsed;

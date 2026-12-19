@@ -64,19 +64,20 @@ function renderProperties(object: any, selectedObjectType: string, textAssets: a
   const container = document.createElement('div');
   document.body.appendChild(container);
   const root = createRoot(container);
-  act(() => {
-    root.render(
-      React.createElement(
-        PropertiesContext.Provider,
-        { value: context as any },
-        React.createElement(SectionComponents)
-      )
+  const tree = () =>
+    React.createElement(
+      PropertiesContext.Provider,
+      { value: context as any },
+      React.createElement(SectionComponents)
     );
+  act(() => {
+    root.render(tree());
   });
   return {
     container,
     component: object.components[0] as any,
     incrementObjectVersion,
+    rerender: () => act(() => root.render(tree())),
     cleanup: () =>
       act(() => {
         root.unmount();
@@ -114,7 +115,7 @@ function renderNpcProperties() {
 
 afterAll(() => domWindow.happyDOM.close());
 
-describe('SectionComponents NPC cognition editor', () => {
+describe('SectionComponents editor', () => {
   it('edits newline memory and a two-space objective tree while regenerating IDs', () => {
     const rendered = renderNpcProperties();
     const [memory, objectives] = Array.from(rendered.container.querySelectorAll('textarea'));
@@ -183,6 +184,39 @@ describe('SectionComponents NPC cognition editor', () => {
     expect(object.components).toEqual([
       expect.objectContaining({ type: 'Surface', relation: 'on' }),
     ]);
+    rendered.cleanup();
+  });
+
+  it('keeps the spatial relation menu open and focused after a panel update', () => {
+    const object = {
+      name: 'chest',
+      components: [{ type: 'Inventory', relation: 'in', capacity: 8, groups: [], items: [] }],
+    };
+    const textAssets = { getResolvedObjectField: vi.fn(() => 'Chest') };
+    const rendered = renderProperties(object, 'Entity', textAssets);
+    const relationRow = Array.from(rendered.container.querySelectorAll('.e-row')).find(
+      (row) => row.querySelector('.e-label')?.textContent?.trim() === 'Spatial Relation'
+    );
+    const select = relationRow?.querySelector('.custom-select-container') as HTMLElement;
+    const trigger = select?.querySelector('.custom-select-trigger') as HTMLElement;
+
+    expect(select).toBeTruthy();
+    act(() => trigger.click());
+    expect(select.querySelector('.custom-select-options')).not.toBeNull();
+    expect(document.activeElement).toBe(select);
+
+    rendered.rerender();
+
+    expect(relationRow?.querySelector('.custom-select-container')).toBe(select);
+    expect(select.querySelector('.custom-select-options')).not.toBeNull();
+    expect(document.activeElement).toBe(select);
+
+    const onOption = Array.from(select.querySelectorAll('.custom-option')).find(
+      (option) => option.textContent === 'ON'
+    ) as HTMLElement;
+    act(() => onOption.click());
+    expect(object.components[0].relation).toBe('on');
+    expect(rendered.incrementObjectVersion).toHaveBeenCalledOnce();
     rendered.cleanup();
   });
 });

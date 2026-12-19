@@ -45,10 +45,18 @@ export type ParserEntityContext = {
   states?: ParserStateContext[];
   exit?: {
     targetSceneId: string;
-    targetEntryId: string | null;
+    targetEntryId?: string | null;
+    targetPortalId?: string | null;
+    targetObjectId?: string | null;
+    targetX?: number;
+    targetY?: number;
+    entryX?: number;
+    entryY?: number;
+    entryParallax?: number;
     targetSceneTitle: string | null;
     portal: boolean;
     collider: boolean;
+    depthTolerance?: number;
   };
 };
 

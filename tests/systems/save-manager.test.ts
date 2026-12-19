@@ -1,10 +1,13 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Console } from '../../src/core/Console';
+import { ScriptRegistry } from '../../src/core/ScriptRegistry';
 import { Entity } from '../../src/entities/Entity';
 import { Actor } from '../../src/entities/Actor';
 import { Scene } from '../../src/scene/Scene';
 import { SceneManager } from '../../src/scene/SceneManager';
 import { SaveManager } from '../../src/systems/SaveManager';
+import { StateEventSystem } from '../../src/systems/StateEventSystem';
+import { ComponentSystem } from '../../src/systems/ComponentSystem';
 import { NpcWorldModelBuilder } from '../../src/mechanics/NpcWorldModelBuilder';
 import { createTestGame } from '../fixtures/gameFactory';
 
@@ -21,8 +24,12 @@ function createHarness() {
     sceneRuntimeSnapshots: new Map(),
     sceneCacheMeta: new Map(),
     sceneCacheBudget: 100000,
+    portalSceneIds: new Set(),
+    registryReady: Promise.resolve(),
     gameStarted: false,
     firstEnteredSceneIds: new Set(),
+    activatingFirstEnterSceneIds: new Set(),
+    quarantinedFirstEnterSceneIds: new Set(),
     completedGameStartSceneIds: new Set(),
     restoringSavedScenes: false,
     pendingEntryId: null,
@@ -75,6 +82,73 @@ function createHarness() {
 }
 
 describe('SaveManager', () => {
+  it('blocks saving during deferred scene startup and lets an initialized scene be saved', async () => {
+    const { game, manager } = createHarness();
+    game.isEditorModeRequested = true;
+
+    await expect(game.saveManager.save('pending')).rejects.toThrow(
+      'Cannot save before scene startup.'
+    );
+
+    game.isEditorModeRequested = false;
+    manager.activateCurrentSceneScripts();
+    game.isEditorModeRequested = true;
+
+    expect(game.saveManager.createState('ready').sceneProgress).toMatchObject({
+      gameStarted: true,
+      firstEnteredSceneIds: ['room'],
+    });
+  });
+
+  it('runs startup scripts after restoring a save made before scene startup', () => {
+    const { game, manager, room } = createHarness();
+    const scriptId = 'lifecycle.restore-before-startup';
+    const firstEnter = vi.fn();
+    ScriptRegistry.register(scriptId, firstEnter);
+    room.scripts = { firstEnter: scriptId };
+    const state = game.saveManager.createState('before-startup');
+
+    try {
+      game.saveManager.restoreState(state);
+
+      expect(firstEnter).toHaveBeenCalledOnce();
+      expect(manager.getSceneScriptProgress()).toMatchObject({
+        gameStarted: true,
+        firstEnteredSceneIds: ['room'],
+      });
+    } finally {
+      ScriptRegistry.stop(scriptId);
+    }
+  });
+
+  it('restores synchronized Portal states from a saved game', () => {
+    const { game, manager, room, hall } = createHarness();
+    const a = new Entity(game, 0, 0, 10, 10, 'door-a');
+    const b = new Entity(game, 0, 0, 10, 10, 'door-b');
+    a.components = [
+      { type: 'Portal', targetSceneId: 'hall', targetPortalId: 'door-b' },
+      { type: 'State', id: 'open', valueType: 'boolean', initialValue: false },
+    ];
+    b.components = [
+      { type: 'Portal', targetSceneId: 'room', targetPortalId: 'door-a' },
+      { type: 'State', id: 'open', valueType: 'boolean', initialValue: false },
+    ];
+    room.addEntity(a);
+    hall.addEntity(b);
+    for (const scene of [room, hall])
+      manager.syncSceneRegistration(scene, undefined, scene.toJSON());
+    StateEventSystem.setState(game, a, 'open', true);
+    const saved = game.saveManager.createState('portal');
+    StateEventSystem.setState(game, a, 'open', false);
+    game.saveManager.restoreState(saved);
+    expect(
+      ComponentSystem.getStateValue(manager.scenes.get('room')!.getObjectByName('door-a'), 'open')
+    ).toBe(true);
+    expect(
+      ComponentSystem.getStateValue(manager.scenes.get('hall')!.getObjectByName('door-b'), 'open')
+    ).toBe(true);
+  });
+
   it('round-trips optional scene script progress and restores legacy saves without it', () => {
     const { game, manager } = createHarness();
     const progress = {

@@ -1,6 +1,6 @@
 import React from 'react';
 import { useEditorStore } from '../../../store/editorStore';
-import { useGame } from '../../../hooks/useGame';
+import { useSceneEditorGame } from '../../../hooks/useGame';
 import { readProjectFile } from '../../../platform/fileApi';
 
 import { PropertiesContext, type PropertiesContextValue } from './PropertiesContext';
@@ -41,17 +41,15 @@ function getEditorTextAssetId(obj: { name?: string; groupID?: string | null }): 
 }
 
 export const PropertiesPanel: React.FC = () => {
-  const game = useGame();
-  const {
-    selectedObjectId,
-    selectedObjectType,
-    incrementHierarchyVersion,
-    incrementObjectVersion,
-    objectVersion,
-    mode,
-    selectedVertexIndex,
-    setPanelConfig,
-  } = useEditorStore();
+  const game = useSceneEditorGame();
+  const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
+  const selectedObjectType = useEditorStore((state) => state.selectedObjectType);
+  const incrementHierarchyVersion = useEditorStore((state) => state.incrementHierarchyVersion);
+  const incrementObjectVersion = useEditorStore((state) => state.incrementObjectVersion);
+  const objectVersion = useEditorStore((state) => state.objectVersion);
+  const mode = useEditorStore((state) => state.mode);
+  const selectedVertexIndex = useEditorStore((state) => state.selectedVertexIndex);
+  const setPanelConfig = useEditorStore((state) => state.setPanelConfig);
 
   const [groupIdDraft, setGroupIdDraft] = React.useState('');
   const [multiSpatialParentDraft, setMultiSpatialParentDraft] = React.useState('');
@@ -789,6 +787,8 @@ export const PropertiesPanel: React.FC = () => {
           const newKey = `${selectedObjectType}:${normalizedName}`;
           useEditorStore.getState().selectObjects([newKey], normalizedName, selectedObjectType);
         }
+      }
+      if (field === 'name' || field === 'locked' || field === 'disabled') {
         incrementHierarchyVersion();
       }
       if (field === 'isPlayer') {
@@ -1028,7 +1028,7 @@ export const PropertiesPanel: React.FC = () => {
               </button>
             )}
           </div>
-          <button className="e-btn" onClick={() => useEditorStore.getState().toggle(false)}>
+          <button className="e-btn" onClick={() => game.requestEditorMode('game')}>
             X
           </button>
         </div>

@@ -7,8 +7,9 @@ import {
 import { Input } from './Input';
 import { Parser } from '../mechanics/Parser';
 import { SceneManager } from '../scene/SceneManager';
-import { SceneEditor } from '../tools/SceneEditor';
-import { SpriteEditor } from '../tools/SpriteEditor';
+import type { SceneEditor } from '../tools/SceneEditor';
+import type { SpriteEditor } from '../tools/SpriteEditor';
+import { EditorUndoManager } from '../tools/editor/EditorUndoManager';
 import { AssetLoader } from './AssetLoader';
 import { Entity } from '../entities/Entity';
 import { SceneObject } from '../entities/SceneObject';
@@ -51,6 +52,10 @@ export type RelationScopedTakeCandidates =
   | { status: 'resolved'; candidates: Entity[]; hasStorage: boolean }
   | GameActionOutcome;
 
+export type QuestAppMode = 'game' | 'scene-editor' | 'sprite-editor';
+type EditorAppMode = Exclude<QuestAppMode, 'game'>;
+export const SPRITE_EDITOR_HASH = '#sprite-editor';
+
 export class Game implements IGame {
   public static instance: Game;
 
@@ -79,8 +84,12 @@ export class Game implements IGame {
   sceneManager: SceneManager;
   assets: AssetLoader;
   textAssets: TextAssetManager;
-  editor: SceneEditor;
-  spriteEditor: SpriteEditor;
+  editor: SceneEditor | null = null;
+  spriteEditor: SpriteEditor | null = null;
+  private readonly editorUndoManager = new EditorUndoManager(this);
+  private requestedEditorMode: QuestAppMode = 'game';
+  private editorModeRequest = 0;
+  private destroyed = false;
   console: Console; // Virtual Console
   score: number = 0;
   cursorBlink: number = 0;
@@ -112,6 +121,7 @@ export class Game implements IGame {
   // Callbacks for React
   onSceneChange: ((sceneName: string) => void) | undefined;
   onMessage: ((text: string) => void) | null = null;
+  loadEditorPanels?: (mode: EditorAppMode) => Promise<unknown>;
   onRequestFileBrowser:
     | ((
         mode: 'save' | 'load',
@@ -222,8 +232,7 @@ export class Game implements IGame {
     this.semantic = new GameSemanticAPI(this);
     this.saveManager = new SaveManager(this);
 
-    this.editor = new SceneEditor(this);
-    this.spriteEditor = new SpriteEditor(this);
+    document.addEventListener('keydown', this.handleEditorShortcut, true);
 
     if (typeof window !== 'undefined') {
       const debugWindow = window as Window & {
@@ -279,6 +288,9 @@ export class Game implements IGame {
 
   destroy(): void {
     this.stop();
+    this.destroyed = true;
+    this.editorModeRequest++;
+    globalThis.document?.removeEventListener('keydown', this.handleEditorShortcut, true);
     this.sceneManager.dispose();
     this.virtualScreen?.dispose();
     this.virtualScreen = null;
@@ -290,6 +302,98 @@ export class Game implements IGame {
       this.input.destroy();
     }
   }
+
+  getEditorMode(): QuestAppMode {
+    if (this.spriteEditor?.active) return 'sprite-editor';
+    return this.editor?.enabled ? 'scene-editor' : 'game';
+  }
+
+  get isEditorModeRequested(): boolean {
+    return this.requestedEditorMode !== 'game';
+  }
+
+  setEditorMode(mode: QuestAppMode): void | Promise<void> {
+    if (this.destroyed) return;
+    const cancelsOpening =
+      mode === 'game' && this.isEditorModeRequested && this.getEditorMode() === 'game';
+    const request = ++this.editorModeRequest;
+    this.requestedEditorMode = mode;
+
+    if (
+      (mode === 'scene-editor' && !this.editor) ||
+      (mode === 'sprite-editor' && !this.spriteEditor)
+    ) {
+      return this.loadEditorMode(mode, request);
+    }
+    this.activateEditorMode(mode);
+    if (cancelsOpening) this.sceneManager.activateCurrentSceneScripts();
+  }
+
+  requestEditorMode(mode: QuestAppMode): void {
+    const opening = this.setEditorMode(mode);
+    void opening?.catch((error) => {
+      console.error(`Could not open ${mode}:`, error);
+      this.showNotification(
+        `Could not open ${mode === 'scene-editor' ? 'Scene Editor' : 'Sprite Editor'}.`
+      );
+    });
+  }
+
+  closeSpriteEditor(): void {
+    if (this.requestedEditorMode === 'sprite-editor') {
+      this.requestEditorMode(this.editor?.enabled ? 'scene-editor' : 'game');
+    }
+  }
+
+  private async loadEditorMode(mode: EditorAppMode, request: number): Promise<void> {
+    try {
+      const panels = this.loadEditorPanels?.(mode);
+      if (mode === 'scene-editor') {
+        const [{ SceneEditor }] = await Promise.all([import('../tools/SceneEditor'), panels]);
+        if (request !== this.editorModeRequest) return;
+        this.editor = new SceneEditor(this, this.editorUndoManager);
+      } else {
+        const [{ SpriteEditor }] = await Promise.all([import('../tools/SpriteEditor'), panels]);
+        if (request !== this.editorModeRequest) return;
+        this.spriteEditor = new SpriteEditor(this);
+      }
+      this.activateEditorMode(mode);
+    } catch (error) {
+      if (request !== this.editorModeRequest) return;
+      this.requestedEditorMode = this.getEditorMode();
+      if (this.requestedEditorMode === 'game') this.sceneManager.activateCurrentSceneScripts();
+      throw error;
+    }
+  }
+
+  private activateEditorMode(mode: QuestAppMode): void {
+    if (mode === 'scene-editor' && this.editor && !this.editor.enabled) this.editor.toggle();
+    if (mode === 'sprite-editor' && this.spriteEditor && !this.spriteEditor.active) {
+      this.spriteEditor.toggle(true);
+    }
+    if (mode !== 'scene-editor' && this.editor?.enabled) this.editor.toggle();
+    if (mode !== 'sprite-editor' && this.spriteEditor?.active) this.spriteEditor.toggle(false);
+
+    if (
+      mode !== 'sprite-editor' &&
+      typeof window !== 'undefined' &&
+      window.location.hash === SPRITE_EDITOR_HASH
+    ) {
+      const { pathname, search } = window.location;
+      window.history.replaceState(window.history.state, '', pathname + search);
+    }
+    document.documentElement.dataset.questMode = mode;
+  }
+
+  private readonly handleEditorShortcut = (event: KeyboardEvent): void => {
+    if (event.key !== 'F1' && event.key !== 'F5') return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat) return;
+
+    const mode = event.key === 'F1' ? 'scene-editor' : 'sprite-editor';
+    this.requestEditorMode(this.requestedEditorMode === mode ? 'game' : mode);
+  };
 
   loop(timestamp: number): void {
     if (!this.isRunning) return;
@@ -323,7 +427,7 @@ export class Game implements IGame {
 
   update(deltaTime: number): void {
     this.sceneManager.update(deltaTime);
-    if (this.editor.enabled) {
+    if (this.editor?.enabled) {
       this.editor.update(deltaTime);
     }
     ScriptRegistry.update(deltaTime, this.sceneManager.currentScene?.id);
@@ -339,13 +443,22 @@ export class Game implements IGame {
           if (obj && obj.x !== undefined && obj.y !== undefined) {
             return { x: obj.x, y: obj.y, parallax: obj.parallax !== undefined ? obj.parallax : 1 };
           }
+          if (obj?.poly?.length) {
+            const x =
+              obj.poly.reduce((sum: number, point: { x: number }) => sum + point.x, 0) /
+              obj.poly.length;
+            const y =
+              obj.poly.reduce((sum: number, point: { y: number }) => sum + point.y, 0) /
+              obj.poly.length;
+            return { x, y, parallax: obj.parallax ?? 1 };
+          }
           return null;
         }
       );
     }
 
     // Cursor Logic
-    if (!this.editor.enabled && this.sceneManager.currentScene) {
+    if (!this.editor?.enabled && this.sceneManager.currentScene) {
       const hoverCursor = this.sceneManager.currentScene.checkHover(
         this.input.mouse.x,
         this.input.mouse.y
@@ -415,13 +528,13 @@ export class Game implements IGame {
       );
     }
 
-    if (this.uiCtx && this.spriteEditor.active) this.spriteEditor.render(this.uiCtx);
+    if (this.uiCtx && this.spriteEditor?.active) this.spriteEditor.render(this.uiCtx);
 
     const overlayCtx = this.editorOverlayCtx;
     const overlayCanvas = this.editorOverlayCanvas;
     const editorCtx = overlayCtx && overlayCanvas ? overlayCtx : this.uiCtx;
     const editorCanvas = overlayCtx && overlayCanvas ? overlayCanvas : this.canvas;
-    if (editorCtx && !this.spriteEditor.active && this.editor.enabled) {
+    if (editorCtx && !this.spriteEditor?.active && this.editor?.enabled) {
       editorCtx.setTransform(
         editorCanvas.width / this.bufferCanvas.width,
         0,
@@ -540,13 +653,13 @@ export class Game implements IGame {
       return;
     }
 
-    if (!this.editor.enabled) {
+    if (!this.editor?.enabled) {
       this.focusCommandInput();
     }
-    if (this.editor.onClick(x, y)) {
+    if (this.editor?.onClick(x, y)) {
       return;
     }
-    if (this.sceneManager.currentScene) {
+    if (!this.sceneManager.hasDeferredSceneScripts && this.sceneManager.currentScene) {
       this.sceneManager.currentScene.onClick(x, y);
     }
   }
@@ -572,6 +685,11 @@ export class Game implements IGame {
   }
 
   async submitGameplayInput(input: string): Promise<void> {
+    if (this.sceneManager.hasDeferredSceneScripts) {
+      this.showNotification('Return to game mode to start playing this scene.');
+      return;
+    }
+
     const preprocessed = this.console.preprocessGameplayInput(input);
     if (!preprocessed) return;
 
@@ -674,6 +792,12 @@ export class Game implements IGame {
     if (!scene) return;
     const observers = this.actorWorld.getActionObservers(actor, subject);
     if (!observers.length) return;
+    if (['open', 'close', 'take', 'give', 'put', 'use', 'command'].includes(action)) {
+      this.npcPuppetMaster?.notifyWorldChanged(
+        scene,
+        observers.map((observer) => observer.name)
+      );
+    }
     const displayName = this.getActorDialogueName(actor);
     const text = this.formatObservedActorAction(displayName, action, subject, payload);
     scene.sceneLog.appendAction({
@@ -690,6 +814,10 @@ export class Game implements IGame {
     if (scene.player && observers.includes(scene.player)) {
       this.console?.log(text, 'info', { showInClosed: true });
     }
+  }
+
+  notifyWorldChanged(scene: import('../scene/Scene').Scene, _reason?: string): void {
+    this.npcPuppetMaster?.notifyWorldChanged(scene);
   }
 
   /**
@@ -1138,15 +1266,19 @@ export class Game implements IGame {
     return this.semantic.closeEntityForActor(actor, entity);
   }
 
-  bindUI(): void {
-    this.editor.initUI();
+  saveEditorCheckpoint(): void {
+    this.editorUndoManager.saveUndoState();
+  }
+
+  hasUnsavedEditorChanges(): boolean {
+    return this.editorUndoManager.isDirty() || (this.spriteEditor?.isDirty ?? false);
   }
 
   resize(width: number, height: number): void {
-    const changed = this.rendererCanvas.width !== width || this.rendererCanvas.height !== height;
-    this.rendererCanvas.width = width;
-    this.rendererCanvas.height = height;
-    if (changed) this.virtualScreen?.clearPersistence();
+    if (this.rendererCanvas.width === width && this.rendererCanvas.height === height) return;
+    if (this.rendererCanvas.width !== width) this.rendererCanvas.width = width;
+    if (this.rendererCanvas.height !== height) this.rendererCanvas.height = height;
+    this.virtualScreen?.clearPersistence();
   }
 
   setScreenProfile(profile: ScreenProfile): void {

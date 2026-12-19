@@ -1,9 +1,43 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 import { Actor } from '../../src/entities/Actor';
 import { SceneManager } from '../../src/scene/SceneManager';
 
 describe('Scene Cache Eviction', () => {
+  it('preloads only direct portal scenes asynchronously and ignores stale requests', async () => {
+    vi.useFakeTimers();
+    const fixture = createSceneFixture('source');
+    const manager = new SceneManager(fixture.game);
+    fixture.game.sceneManager = manager;
+    manager.currentScene = fixture.scene;
+    fixture.addEntity('door', {
+      components: [{ type: 'Portal', targetSceneId: 'target', targetPortalId: 'back' }] as any,
+    });
+    let release!: () => void;
+    (manager as any).registryReady = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = vi.spyOn(manager as any, 'ensureSceneLoaded').mockReturnValue(null);
+    (manager as any).preloadPortalScenes(fixture.scene);
+    expect(load).not.toHaveBeenCalled();
+    release();
+    await Promise.resolve();
+    await vi.runAllTimersAsync();
+    expect(load).toHaveBeenCalledOnce();
+    expect(load).toHaveBeenCalledWith('target');
+
+    (manager as any).registryReady = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    (manager as any).preloadPortalScenes(fixture.scene);
+    manager.currentScene = fixture.addScene('new-current');
+    load.mockClear();
+    release();
+    await Promise.resolve();
+    expect(load).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
   it('preserves autonomous NPC scenes when over soft budget but under hard budget threshold', () => {
     const fixture = createSceneFixture('current_scene');
     const manager = new SceneManager(fixture.game);

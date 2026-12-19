@@ -121,15 +121,7 @@ export class SpriteEditor {
     const newState = force !== undefined ? force : !this.active;
     this.active = newState;
 
-    const parserInput = this.game.getCommandInput();
-
     if (this.active) {
-      // Disable Parser Input to prevent game commands and focus stealing
-      if (parserInput) {
-        parserInput.blur();
-        parserInput.disabled = true;
-      }
-
       // Ensure checkerboard pattern is ready
       if (!this.checkerboardPattern) {
         this.createCheckerboard();
@@ -149,11 +141,6 @@ export class SpriteEditor {
     } else {
       this.drag = null;
       this.game.canvas.style.cursor = '';
-      // Re-enable Parser
-      if (parserInput) {
-        parserInput.disabled = false;
-        // Optional: focus it back? Maybe not if we just closed editor.
-      }
 
       // Fix: Blur any active inputs to prevent them from swallowing keys after editor unmounts
       if (
@@ -230,10 +217,7 @@ export class SpriteEditor {
 
     let handled = false;
 
-    if (e.key === 'F1') {
-      this.switchToSceneEditor();
-      handled = true;
-    } else if (e.key === 'F2') {
+    if (e.key === 'F2') {
       if (e.shiftKey) {
         this.saveSprite(true); // Shift+F2 = Save As
       } else {
@@ -245,9 +229,6 @@ export class SpriteEditor {
       handled = true;
     } else if (e.key === 'F4') {
       this.newSprite();
-      handled = true;
-    } else if (e.key === 'F5') {
-      this.toggle(false);
       handled = true;
     } else if (e.key === 'F6') {
       if (this.isDirty) {
@@ -272,11 +253,6 @@ export class SpriteEditor {
 
     // Only now do we respect input focus for other keys
     if (isInputFocused) return;
-  }
-
-  switchToSceneEditor(): void {
-    if (this.game.editor && !this.game.editor.enabled) this.game.editor.toggle();
-    this.toggle(false);
   }
 
   updateUI(): void {

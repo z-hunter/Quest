@@ -162,6 +162,88 @@ describe('Actor route movement', () => {
     expect(actor.y).toBeCloseTo(exactPlan.point!.y);
   });
 
+  it('plans a same-scene Portal edge using target offsets and absolute entry parallax', () => {
+    const fixture = createSceneFixture();
+    const leftFloor = fixture.addWalkbox('LeftFloor');
+    leftFloor.poly = [
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: 100 },
+      { x: 0, y: 100 },
+    ];
+    const rightFloor = fixture.addWalkbox('RightFloor');
+    rightFloor.poly = [
+      { x: 200, y: 0 },
+      { x: 300, y: 0 },
+      { x: 300, y: 100 },
+      { x: 200, y: 100 },
+    ];
+    const actor = fixture.addPlayer('Hero', 10, 50);
+    actor.colliderWidth = 4;
+    actor.colliderHeight = 4;
+    const destination = fixture.addEntity('DestinationPortal', {
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: fixture.scene.id,
+          targetPortalId: 'SourcePortal',
+          entryOffsetX: 18,
+          entryOffsetY: -4,
+          entryParallax: 0.35,
+        },
+      ],
+    });
+    destination.x = 210;
+    destination.y = 50;
+    const source = fixture.addTriggerbox('SourcePortal', {
+      components: [
+        {
+          type: 'Portal',
+          targetSceneId: fixture.scene.id,
+          targetPortalId: destination.name,
+          entryOffsetX: 2,
+          entryOffsetY: 10,
+          entryParallax: 0.6,
+        },
+      ],
+    });
+    source.poly = [
+      { x: 80, y: 45 },
+      { x: 90, y: 45 },
+      { x: 90, y: 55 },
+      { x: 80, y: 55 },
+    ];
+    const target = fixture.addTriggerbox('RemoteTarget');
+    target.poly = [
+      { x: 285, y: 45 },
+      { x: 295, y: 45 },
+      { x: 295, y: 55 },
+      { x: 285, y: 55 },
+    ];
+
+    const plan = fixture.game.actorNavigation.planApproach(actor, target);
+
+    expect(plan.status).toBe('route_available');
+    expect((fixture.game.actorNavigation as any).getLocalTeleportEntryPoint(actor, source)).toEqual(
+      {
+        point: { x: 228, y: 46 },
+        parallax: 0.35,
+      }
+    );
+
+    destination.components[0] = {
+      type: 'Portal',
+      targetSceneId: fixture.scene.id,
+      targetPortalId: 'NotTheSource',
+      entryOffsetX: 18,
+      entryOffsetY: -4,
+      entryParallax: 0.35,
+    };
+    expect(
+      (fixture.game.actorNavigation as any).getLocalTeleportEntryPoint(actor, source)
+    ).toBeNull();
+  });
+
   it('does not expand teleport alternatives for an ordinary walkable approach', () => {
     const fixture = createSceneFixture();
     const floor = fixture.addWalkbox('Floor');

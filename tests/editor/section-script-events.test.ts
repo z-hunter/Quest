@@ -15,6 +15,7 @@ describe('SectionScriptEvents helpers', () => {
       'Use',
       'Talk',
       'Pickup',
+      'On Actor Move',
     ]);
 
     expect(buildScriptEventAddOptions(['open']).map((option) => option.label)).toEqual([
@@ -22,6 +23,7 @@ describe('SectionScriptEvents helpers', () => {
       'Use',
       'Talk',
       'Pickup',
+      'On Actor Move',
       'State Changed',
     ]);
   });

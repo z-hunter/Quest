@@ -14,8 +14,9 @@ import {
 } from '../entities/Box3DObject';
 import { Folder } from '../entities/Folder';
 import { Scene } from '../scene/Scene';
+import { getPortalEntrySurfaceCandidates } from '../scene/portalEntrySurface';
 import { useEditorStore } from '../store/editorStore';
-import { getParallaxAxisIntersections } from '../utils/Parallax';
+import { getParallaxAxisIntersections, toVisualPosition } from '../utils/Parallax';
 
 import { EditorUndoManager } from './editor/EditorUndoManager';
 import { EditorSelectionManager } from './editor/EditorSelectionManager';
@@ -46,6 +47,17 @@ function convexHull(points: Array<{ x: number; y: number }>): Array<{ x: number;
 }
 
 export class SceneEditor {
+  private portalEntryAnchors = new WeakMap<
+    SceneObject,
+    {
+      surface: QuadObject;
+      x: number;
+      y: number;
+      p: number;
+      u: number;
+      v: number;
+    }
+  >();
   undoManager: EditorUndoManager;
   selectionManager: EditorSelectionManager;
   transformManager: EditorTransformManager;
@@ -76,9 +88,10 @@ export class SceneEditor {
   public boundPasteHandler: (e: ClipboardEvent) => void;
   public boundWheelHandler: (e: WheelEvent) => void;
 
-  constructor(game: any) {
+  constructor(game: any, undoManager = new EditorUndoManager(game)) {
     this.game = game;
-    this.undoManager = new EditorUndoManager(this);
+    this.undoManager = undoManager;
+    this.undoManager.attach(this);
     this.selectionManager = new EditorSelectionManager(this);
     this.transformManager = new EditorTransformManager(this);
     this.persistenceManager = new EditorPersistenceManager(this);
@@ -102,10 +115,6 @@ export class SceneEditor {
     this.ui.initUI();
   }
 
-  initUI(): void {
-    this.ui.initUI();
-  }
-
   destroy(): void {
     this.ui.destroy();
   }
@@ -113,7 +122,7 @@ export class SceneEditor {
   lastCameraPos: { x: number; y: number; zoom: number } = { x: 0, y: 0, zoom: 1 };
 
   update(_deltaTime?: number): void {
-    this.persistenceManager.ensureCurrentSceneBaseline();
+    this.undoManager.ensureCurrentSceneBaseline();
 
     // Check for Camera changes to update UI
     if (this.game.sceneManager.currentScene) {
@@ -305,8 +314,7 @@ export class SceneEditor {
       return;
     }
 
-    // Allows opening editor with F1 or F5 even if disabled
-    if (!this.enabled && e.key !== 'F1' && e.key !== 'F5') return;
+    if (!this.enabled) return;
 
     if (
       this.enabled &&
@@ -326,23 +334,7 @@ export class SceneEditor {
       return;
     }
 
-    // F1: Toggle Scene Editor
-    if (e.key === 'F1') {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-
-      // Ensure Sprite Editor is closed if switching
-      if (this.game.spriteEditor && this.game.spriteEditor.active) {
-        this.game.spriteEditor.toggle(false);
-      }
-      this.toggle();
-      return;
-    } else if (e.key === 'F5') {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      this.game.spriteEditor.toggle();
-      return;
-    } else if (e.key === 'F9') {
+    if (e.key === 'F9') {
       e.preventDefault();
       this.selectObject('SETTINGS');
       return;
@@ -884,7 +876,7 @@ export class SceneEditor {
       newScene.scaling.enabled = true;
       this.game.sceneManager.addScene(newScene);
       this.game.sceneManager.switchTo(newScene.id);
-      this.persistenceManager.ensureCurrentSceneBaseline();
+      this.undoManager.ensureCurrentSceneBaseline();
       this.game.textAssets.ensureSceneAssetFile(newScene).catch((err: unknown) => {
         console.error('Failed to create default scene text asset:', err);
       });
@@ -1252,6 +1244,67 @@ export class SceneEditor {
       : this.selectedObject
         ? [this.selectedObject]
         : [];
+
+    for (const selected of highlighted) {
+      const portal = selected.components?.find((component) => component.type === 'Portal');
+      if (!portal || !scene?.camera) continue;
+      const object = selected as any;
+      const poly = object.poly as Array<{ x: number; y: number }> | undefined;
+      const x =
+        typeof object.x === 'number'
+          ? object.x
+          : poly?.length
+            ? poly.reduce((sum, point) => sum + point.x, 0) / poly.length
+            : null;
+      const y =
+        typeof object.y === 'number'
+          ? object.y
+          : poly?.length
+            ? poly.reduce((sum, point) => sum + point.y, 0) / poly.length
+            : null;
+      if (x === null || y === null) continue;
+      const p = portal.entryParallax ?? selected.parallax;
+      const entryX = x + (portal.entryOffsetX ?? 0);
+      const entryY = y + (portal.entryOffsetY ?? 0);
+      let visual = toVisualPosition({ x: entryX, y: entryY }, scene.camera, p);
+      const surface = scene.getNearestSpatialQuadWithComponent?.(selected, '3d-parallax');
+      if (surface) {
+        let anchor = this.portalEntryAnchors.get(selected);
+        if (
+          !anchor ||
+          anchor.surface !== surface ||
+          anchor.x !== entryX ||
+          anchor.y !== entryY ||
+          anchor.p !== p
+        ) {
+          const candidate = getPortalEntrySurfaceCandidates(surface, visual, p)[0];
+          anchor = candidate ? { surface, x: entryX, y: entryY, p, ...candidate } : undefined;
+          if (anchor) this.portalEntryAnchors.set(selected, anchor);
+          else this.portalEntryAnchors.delete(selected);
+        }
+        if (anchor) visual = surface.getGridPointAt(anchor.u, anchor.v, true);
+      } else {
+        this.portalEntryAnchors.delete(selected);
+      }
+      const screenX = halfW + scene.camera.zoom * (visual.x - camX);
+      const screenY = halfH + scene.camera.zoom * (visual.y - camY);
+      const direction = { right: 0, down: Math.PI / 2, left: Math.PI, up: -Math.PI / 2 }[
+        portal.entryDirection ?? 'down'
+      ];
+      ctx.save();
+      ctx.translate(screenX, screenY);
+      ctx.rotate(direction);
+      ctx.strokeStyle = '#ff9900';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+      ctx.moveTo(2, -4);
+      ctx.lineTo(7, 0);
+      ctx.lineTo(2, 4);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     const selectedQuads = highlighted.filter(
       (object): object is QuadObject => object instanceof QuadObject

@@ -1,14 +1,16 @@
 import React from 'react';
 import { useEditorStore } from '../../store/editorStore';
-import { useGame } from '../../hooks/useGame';
+import { useSceneEditorGame } from '../../hooks/useGame';
 import { Select } from '../../components/common/Select';
 import { EditorToolbar } from './EditorToolbar';
 import { Entity } from '../../entities/Entity';
 import { FilterInput } from '../common/FilterInput';
 
 export const HierarchyPanel: React.FC = () => {
-  const game = useGame();
-  const { hierarchyVersion, selectedObjectId, selectedObjectKeys } = useEditorStore();
+  const game = useSceneEditorGame();
+  const hierarchyVersion = useEditorStore((state) => state.hierarchyVersion);
+  const selectedObjectId = useEditorStore((state) => state.selectedObjectId);
+  const selectedObjectKeys = useEditorStore((state) => state.selectedObjectKeys);
   const [filterText, setFilterText] = React.useState('');
   const [collapsedNodes, setCollapsedNodes] = React.useState<Set<string>>(new Set());
   const filterInputRef = React.useRef<HTMLInputElement | null>(null);

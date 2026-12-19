@@ -25,15 +25,22 @@ export interface CustomTimer {
 export class ScriptAPI {
   public scope: 'scene' | 'global' = 'scene';
   public boundSceneId: string | null = null;
+  public readonly ownerEntity: SceneObject | null;
   public readonly scene: Scene | null;
+  private disposed = false;
 
   private timers: Map<number, CustomTimer> = new Map();
   private nextTimerId: number = 1;
   private game: IGame;
 
-  constructor(game: IGame, scene: Scene | null = game.sceneManager.currentScene) {
+  constructor(
+    game: IGame,
+    scene: Scene | null = game.sceneManager.currentScene,
+    ownerEntity: SceneObject | null = null
+  ) {
     this.game = game;
     this.scene = scene;
+    this.ownerEntity = ownerEntity;
     this.boundSceneId = scene?.id || null;
   }
 
@@ -47,6 +54,10 @@ export class ScriptAPI {
 
   log(message: string) {
     this.game.log(message);
+  }
+
+  setWorldChanged(reason?: string): void {
+    if (this.scene) this.game.notifyWorldChanged?.(this.scene, reason);
   }
 
   text(key: string, params?: Record<string, string | number>): string {
@@ -110,7 +121,12 @@ export class ScriptAPI {
    * Cleans up all active timers created by this script instance.
    */
   dispose() {
+    this.disposed = true;
     this.timers.clear();
+  }
+
+  isDisposed(): boolean {
+    return this.disposed;
   }
 
   /**
@@ -291,9 +307,7 @@ export class ScriptAPI {
    * Useful for creating granular undo points within a script.
    */
   saveCheckpoint() {
-    if (this.game.editor) {
-      this.game.editor.saveUndoState();
-    }
+    this.game.saveEditorCheckpoint();
   }
 
   // --- Audio API ---

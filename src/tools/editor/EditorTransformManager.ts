@@ -845,7 +845,6 @@ export class EditorTransformManager {
           current.scale
         );
         this.dragOffset = worldPos;
-        store.incrementObjectVersion();
         return;
       }
 
