@@ -3,6 +3,7 @@ type: Groma Group
 title: Assets and project integration
 groma:
   id: scanline-web-app-assets-and-project-integration
+  color: pink
 description: Loads typed runtime data and bridges game code to project files and display settings.
 ---
 

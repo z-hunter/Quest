@@ -26,3 +26,4 @@ Projects the current scene into actor-specific context for Puppet Master plannin
 | [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/scene/SceneLog.ts](../../../../../../src/scene/SceneLog.ts) | Builds NPC context from log | TypeScript |
 | [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/mechanics/compactRecord.ts](../../../../../../src/mechanics/compactRecord.ts) | Compacts NPC world snapshot | TypeScript |
 | [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/mechanics/worldModelTarget.ts](../../../../../../src/mechanics/worldModelTarget.ts) | Resolves exit targets | TypeScript |
+| [src/mechanics/NpcWorldModelBuilder.ts](../../../../../../src/mechanics/NpcWorldModelBuilder.ts) | [src/mechanics/npcState.ts](../../../../../../src/mechanics/npcState.ts) | Normalizes NPC cognition state | TypeScript |

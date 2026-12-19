@@ -5,7 +5,7 @@ status: Done
 assignee:
   - Codex
 created_date: '2026-12-18T03:02:45Z'
-updated_date: '2026-12-18T03:34:38Z'
+updated_date: '2026-12-18T03:39:46Z'
 labels: []
 dependencies: []
 references:
@@ -44,11 +44,11 @@ Entity objects currently have no independent way to disable their fallback color
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Entity properties include a Fill Color toggle, enabled by default for new and existing scene data; disabling it hides the fallback color fill when no sprite is assigned.
-- [ ] #2 Entity and Quad objects with no fill, texture, or grid remain valid mouse hit targets in the editor and game when their effective opacity is above zero.
-- [ ] #3 Entity and Quad objects with effective opacity zero do not receive pointer hits, including while runtime opacity overrides authored opacity.
-- [ ] #4 Textured Entity and Quad hit tests continue to pass through texture pixels whose alpha is below the existing threshold.
-- [ ] #5 The Opacity hover help states that 0 disables rendering and mouse handling in the editor and game, while 1 is fully opaque.
+- [x] #1 Entity properties include a Fill Color toggle, enabled by default for new and existing scene data; disabling it hides the fallback color fill when no sprite is assigned.
+- [x] #2 Entity and Quad objects with no fill, texture, or grid remain valid mouse hit targets in the editor and game when their effective opacity is above zero.
+- [x] #3 Entity and Quad objects with effective opacity zero do not receive pointer hits, including while runtime opacity overrides authored opacity.
+- [x] #4 Textured Entity and Quad hit tests continue to pass through texture pixels whose alpha is below the existing threshold.
+- [x] #5 The Opacity hover help states that 0 disables rendering and mouse handling in the editor and game, while 1 is fully opaque.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -69,4 +69,12 @@ Implementation applied to Entity fill serialization/rendering, editor controls, 
 No behavior tests or post-edit typecheck were run in this turn. The startup codex-doctor run before implementation reported typecheck passed and 2 test failures out of 1,158; failing test names were not retained in the returned summary. Acceptance criteria remain unchecked pending behavior-level verification.
 
 Corrected the VISUAL → Opacity hover help to define 0 as invisible and ignored by mouse handlers in editor/game, and 1 as fully opaque. `git diff --check` passed after this text update.
+
+User confirmed the implemented behavior works and declared TASK-17 successfully closed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Added Entity Fill Color control with legacy scenes defaulting to enabled; aligned Entity and Quad hit-testing so effective opacity 0 always disables mouse hits while positive-opacity empty objects remain hittable; preserved texture-alpha pass-through; corrected the Opacity hover help. Updated GDD.md and tech-spec.md. User confirmed the behavior works.
+<!-- SECTION:FINAL_SUMMARY:END -->
