@@ -14,6 +14,10 @@ import { expandPolygonForCoverage, QuadObject } from '../entities/QuadObject';
 import { resolveVisualMods } from '../systems/VisualModSystem';
 import type { VisualValues } from '../systems/VisualModTypes';
 import { getStaticImageCacheToken } from './staticImageCache';
+import { MirrorRenderer } from './MirrorRenderer';
+import { captureMirrorFrameCorners } from './MirrorFrame';
+import { resolveMirrorViewport } from './MirrorViewport';
+import type { MirrorComponent } from '../systems/ComponentSystem';
 
 export interface Box3DLayerDiagnostics {
   layer: number;
@@ -81,6 +85,8 @@ type Box3DBitmapCacheEntry = {
 };
 
 export class SceneRenderer {
+  private readonly mirrorRenderer = new MirrorRenderer();
+  private mirrorHosts = new Set<Entity>();
   private visualMods = new Map<Entity, VisualValues>();
   private sharedQuadEdges = new Map<QuadObject, number>();
   private blurCanvas: HTMLCanvasElement | null = null;
@@ -313,6 +319,16 @@ export class SceneRenderer {
       .forEach((box: Box3DObject) => box.syncFaces(scene));
     this.visualMods = resolveVisualMods(scene);
     const { camera, entities, activeSubscene, subsceneEntities, pickupAnimations } = scene;
+    const activeMirrors = new Set(
+      entities.filter((entity) =>
+        entity.components?.some(
+          (component) => component.type === 'Mirror' && component.enabled !== false
+        )
+      )
+    );
+    for (const host of this.mirrorHosts)
+      if (!activeMirrors.has(host)) this.mirrorRenderer.release(host);
+    this.mirrorHosts = activeMirrors;
     const inventoryPreviewActive = !!this.game?.getInventoryPreviewEntity();
     const focusOverlayActive = !!activeSubscene || inventoryPreviewActive;
 
@@ -394,7 +410,71 @@ export class SceneRenderer {
           this.renderDebugPolygon(ctx, tb, scene, fill, stroke);
         });
       }
+
+      if (selected instanceof Entity) {
+        const mirror = selected.components?.find((component) => component.type === 'Mirror') as
+          | MirrorComponent
+          | undefined;
+        if (mirror) this.renderMirrorEditorOverlay(ctx, scene, selected, mirror);
+      }
     }
+  }
+
+  private renderMirrorEditorOverlay(
+    ctx: CanvasRenderingContext2D,
+    scene: Scene,
+    host: Entity,
+    component: MirrorComponent
+  ): void {
+    const view = {
+      center: { x: ctx.canvas.width / 2, y: ctx.canvas.height / 2 },
+      camera: { x: scene.camera.x, y: scene.camera.y },
+      zoom: scene.camera.zoom,
+    };
+    const viewport = resolveMirrorViewport(component, scene, view);
+    const carrier = captureMirrorFrameCorners(host, view);
+    ctx.save();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#ff8a24';
+    ctx.fillStyle = '#ff8a24';
+    ctx.font = '12px sans-serif';
+    if (viewport) {
+      ctx.beginPath();
+      viewport.forEach(({ screen }, index) => {
+        if (index === 0) ctx.moveTo(screen.x, screen.y);
+        else ctx.lineTo(screen.x, screen.y);
+      });
+      ctx.closePath();
+      ctx.stroke();
+      viewport.forEach(({ screen }, index) => {
+        ctx.beginPath();
+        ctx.arc(screen.x, screen.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillText(`V${index}`, screen.x + 5, screen.y - 5);
+      });
+      if (carrier && component.vertexMap?.length === 4) {
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = 'rgba(255,138,36,0.75)';
+        viewport.forEach(({ screen }, index) => {
+          const mapped = carrier[component.vertexMap[index]]?.screen;
+          if (!mapped) return;
+          ctx.beginPath();
+          ctx.moveTo(screen.x, screen.y);
+          ctx.lineTo(mapped.x, mapped.y);
+          ctx.stroke();
+        });
+      }
+    }
+    const diagnostics = this.mirrorRenderer.getDiagnostics(host);
+    const summary = viewport
+      ? diagnostics
+        ? `Mirror ${diagnostics.drawnCount}/${diagnostics.candidateCount} drawn · ${diagnostics.targetPixels} px · ${diagnostics.cacheSkips} skips`
+        : 'Mirror viewport valid · waiting for render diagnostics'
+      : 'Mirror viewport invalid · host visual fallback';
+    ctx.setLineDash([]);
+    ctx.fillStyle = '#ff8a24';
+    ctx.fillText(summary, 8, 18);
+    ctx.restore();
   }
 
   private walkboxCanvas: HTMLCanvasElement | null = null;
@@ -994,6 +1074,10 @@ export class SceneRenderer {
     const hueShift = mods?.hueShift ?? entity.hueShift;
     if (
       !(entity instanceof QuadObject) ||
+      !!entity.dynamicCanvasSource ||
+      entity.components?.some(
+        (component) => component.type === 'Mirror' && component.enabled !== false
+      ) ||
       entity.disabled ||
       entity.visible === false ||
       blur <= 0 ||
@@ -1012,6 +1096,10 @@ export class SceneRenderer {
     const frame = entity instanceof QuadObject ? entity.animator?.getCurrentFrame() : null;
     if (
       !(entity instanceof QuadObject) ||
+      !!entity.dynamicCanvasSource ||
+      entity.components?.some(
+        (component) => component.type === 'Mirror' && component.enabled !== false
+      ) ||
       typeof document === 'undefined' ||
       entity.disabled ||
       entity.visible === false ||
@@ -1233,6 +1321,14 @@ export class SceneRenderer {
     quadOptions?: { skipFilters: boolean; opacity: number; blendMode: GlobalCompositeOperation }
   ): void {
     if (entity.disabled || (entity as any).box3dHidden || entity.visible === false) return;
+    const mirror = entity.components?.find(
+      (component) => component.type === 'Mirror' && component.enabled !== false
+    );
+    if (
+      mirror?.type === 'Mirror' &&
+      this.mirrorRenderer.draw(ctx, scene, entity, mirror, this.visualMods)
+    )
+      return;
     const p = entity.parallax !== undefined ? entity.parallax : 1;
     ctx.save();
     ctx.translate(halfW, halfH);
@@ -1241,7 +1337,9 @@ export class SceneRenderer {
     if (entity instanceof QuadObject)
       entity.render(ctx, {
         ...quadOptions,
-        sharedEdgeMask: this.sharedQuadEdges.get(entity),
+        sharedEdgeMask: entity.getDynamicCanvasSource()
+          ? undefined
+          : this.sharedQuadEdges.get(entity),
         visualMods: this.visualMods.get(entity),
       });
     else entity.render(ctx, this.visualMods.get(entity));

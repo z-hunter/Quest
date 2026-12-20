@@ -4,7 +4,7 @@ import { Select } from '../../common/Select';
 
 import { SceneObject } from '../../../entities/SceneObject';
 import { Actor } from '../../../entities/Actor';
-import { Entity } from '../../../entities/Entity';
+import { Entity, isStaticEntityType } from '../../../entities/Entity';
 import { captureMirrorFrameCorners } from '../../../graphics/MirrorFrame';
 import { isValidMirrorVertexMap } from '../../../utils/MirrorMath';
 import { VISUAL_VALUE_KEYS } from '../../../systems/VisualModTypes';
@@ -540,11 +540,11 @@ export const SectionComponents: React.FC = () => {
                     { value: 'Exit', label: 'Exit (Transition)' },
                     { value: 'Portal', label: 'Portal (Linked Transition)' },
                     { value: 'Entry', label: 'Entry (Spawn Point)' },
-                    ...(['Static', 'Entity', 'Quad'].includes(selectedObjectType) &&
+                    ...((isStaticEntityType(selectedObjectType) || selectedObjectType === 'Quad') &&
                     !(o.components || []).some((component: any) => component?.type === 'Mirror')
                       ? [{ value: 'Mirror', label: 'Mirror' }]
                       : []),
-                    ...(selectedObjectType === 'Static' || selectedObjectType === 'Entity'
+                    ...(isStaticEntityType(selectedObjectType)
                       ? [{ value: 'Actor', label: 'Actor' }]
                       : []),
                     ...(selectedObjectType === 'Quad'
@@ -816,7 +816,9 @@ export const SectionComponents: React.FC = () => {
               <>
                 <datalist id="mirror-viewport-targets">
                   {(o instanceof Entity ? (o.scene?.entities ?? []) : [])
-                    .filter((entity: Entity) => entity.type === 'Static' || entity.type === 'Quad')
+                    .filter(
+                      (entity: Entity) => isStaticEntityType(entity.type) || entity.type === 'Quad'
+                    )
                     .map((entity: Entity) => (
                       <option key={entity.name} value={entity.name} />
                     ))}
@@ -832,6 +834,137 @@ export const SectionComponents: React.FC = () => {
                   />{' '}
                   Enabled
                 </label>
+                <div className="e-row">
+                  <label className="e-label">Optical Plane</label>
+                  <select
+                    className="e-input"
+                    aria-label="Mirror optical plane"
+                    value={
+                      comp.opticalPlane?.kind === 'viewportEdge'
+                        ? `edge:${comp.opticalPlane.edge}`
+                        : comp.opticalPlane?.kind === 'linkedQuad'
+                          ? `quad:${comp.opticalPlane.targetName}`
+                          : 'carrier'
+                    }
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (value === 'carrier') delete comp.opticalPlane;
+                      else if (value.startsWith('edge:')) {
+                        comp.opticalPlane = { kind: 'viewportEdge', edge: Number(value.slice(5)) };
+                      } else {
+                        comp.opticalPlane = { kind: 'linkedQuad', targetName: value.slice(5) };
+                      }
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="carrier">Carrier</option>
+                    <option value="edge:0">Viewport edge V0–V1</option>
+                    <option value="edge:1">Viewport edge V1–V2</option>
+                    <option value="edge:2">Viewport edge V2–V3</option>
+                    <option value="edge:3">Viewport edge V3–V0</option>
+                    {(o instanceof Entity ? (o.scene?.entities ?? []) : [])
+                      .filter((entity: Entity) => entity.type === 'Quad')
+                      .map((entity: Entity) => (
+                        <option key={entity.name} value={`quad:${entity.name}`}>
+                          Linked Quad: {entity.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Approach Axis</label>
+                  <select
+                    className="e-input"
+                    aria-label="Mirror approach axis"
+                    value={comp.approachAxis ?? 'normal'}
+                    onChange={(e) => {
+                      if (e.target.value === 'normal') delete comp.approachAxis;
+                      else comp.approachAxis = e.target.value as 'viewportU' | 'viewportV';
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="normal">Normal reflection</option>
+                    <option value="viewportU">Viewport U (V0–V1)</option>
+                    <option value="viewportV">Viewport V (V0–V3)</option>
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Actor View</label>
+                  <select
+                    className="e-input"
+                    aria-label="Mirror actor view"
+                    value={comp.actorView ?? 'reflectedObserver'}
+                    onChange={(e) => {
+                      game.editor?.saveUndoState();
+                      if (e.target.value === 'reflectedObserver') delete comp.actorView;
+                      else comp.actorView = e.target.value as 'cameraObserver';
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="reflectedObserver">Reflected observer</option>
+                    <option value="cameraObserver">Camera observer</option>
+                    <option value="apertureObserver">Aperture observer</option>
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Actor side</label>
+                  <select
+                    className="e-input"
+                    aria-label="Mirror actor side mode"
+                    disabled={comp.actorView === 'cameraObserver'}
+                    value={comp.actorSideMode ?? 'observer'}
+                    onChange={(e) => {
+                      game.editor?.saveUndoState();
+                      if (e.target.value === 'observer') delete comp.actorSideMode;
+                      else comp.actorSideMode = e.target.value as 'mirroredScreen';
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="observer">Observer-facing artwork</option>
+                    <option value="mirroredScreen">Mirrored screen side</option>
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Profile angle (degrees)</label>
+                  <input
+                    className="e-input"
+                    type="number"
+                    min={1}
+                    max={89}
+                    step={1}
+                    aria-label="Mirror actor profile angle"
+                    disabled={comp.actorView === 'cameraObserver'}
+                    value={comp.actorProfileAngle ?? 45}
+                    onChange={(e) => {
+                      const value = Number(e.target.value);
+                      if (Number.isFinite(value) && value >= 1 && value <= 89) {
+                        game.editor?.saveUndoState();
+                        comp.actorProfileAngle = value;
+                        incrementObjectVersion();
+                      }
+                    }}
+                  />
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Registration offset (canvas px)</label>
+                  {(['x', 'y'] as const).map((axis) => (
+                    <input
+                      key={axis}
+                      className="e-input"
+                      type="number"
+                      step="any"
+                      aria-label={`Mirror registration offset ${axis.toUpperCase()}`}
+                      value={comp.registrationOffset?.[axis] ?? 0}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        if (Number.isFinite(value)) {
+                          comp.registrationOffset = { ...comp.registrationOffset, [axis]: value };
+                          incrementObjectVersion();
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
                 <div className="e-row">
                   <label className="e-label">Viewport</label>
                   <select
@@ -1072,6 +1205,22 @@ export const SectionComponents: React.FC = () => {
                         {value}
                       </option>
                     ))}
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Update mode</label>
+                  <select
+                    className="e-input"
+                    value={comp.updateMode ?? 'everyFrame'}
+                    onChange={(e) => {
+                      comp.updateMode = e.target.value;
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="everyFrame">Every frame</option>
+                    <option value="onChange">On change</option>
+                    <option value="fps30">30 FPS</option>
+                    <option value="fps15">15 FPS</option>
                   </select>
                 </div>
               </>

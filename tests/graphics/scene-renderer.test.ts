@@ -10,6 +10,7 @@ import {
 } from '../../src/graphics/SceneRenderer';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 import * as staticImages from '../../src/graphics/staticImageCache';
+import { MirrorRenderer } from '../../src/graphics/MirrorRenderer';
 
 function createMockContext(canvas = { width: 800, height: 600 }) {
   return {
@@ -187,6 +188,61 @@ describe('SceneRenderer Quad depth sorting', () => {
       vi.unstubAllGlobals();
     }
   });
+
+  it('draws a changing dynamic Canvas source each frame without retaining it and keeps its sprite fallback', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'dynamic_texture');
+    const sprite = { complete: true, naturalWidth: 16 } as HTMLImageElement;
+    const frame = { x: 0, y: 0, w: 16, h: 16 };
+    const canvas = Object.assign(
+      { width: 16, height: 16 },
+      { revision: 1 }
+    ) as HTMLCanvasElement & {
+      revision: number;
+    };
+    quad.spriteName = 'sprite';
+    quad.image = sprite;
+    quad.animator = { getCurrentFrame: () => frame } as any;
+    quad.dynamicCanvasSource = canvas;
+    quad.affineTexture = true;
+    fixture.scene.addEntity(quad);
+
+    const target = createMockContext();
+    const bitmap = createMockContext();
+    const bitmapCanvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => bitmap),
+    } as unknown as HTMLCanvasElement;
+    const createElement = vi.fn(() => bitmapCanvas);
+    vi.stubGlobal('document', { createElement });
+    const token = vi.spyOn(staticImages, 'getStaticImageCacheToken').mockReturnValue(1);
+    const dynamicRevisions: number[] = [];
+    const drawImage = vi.fn((source: any) => {
+      if (source === canvas) dynamicRevisions.push(source.revision);
+    });
+    target.drawImage = drawImage as unknown as CanvasRenderingContext2D['drawImage'];
+
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      canvas.revision++;
+      renderer.render(target, fixture.scene);
+
+      expect(dynamicRevisions).toEqual([1, 2]);
+      expect(createElement).not.toHaveBeenCalled();
+      expect(bitmap.drawImage).not.toHaveBeenCalled();
+
+      quad.dynamicCanvasSource = null;
+      token.mockReturnValue(null);
+      renderer.render(target, fixture.scene);
+      expect(drawImage.mock.calls.some(([source]) => source === sprite)).toBe(true);
+    } finally {
+      token.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('reuses a bitmap for unchanged Box3D fragments', () => {
     const fixture = createSceneFixture();
     const box = new Box3DObject(fixture.game, 'box');
@@ -296,6 +352,66 @@ describe('SceneRenderer Quad depth sorting', () => {
       expect(layer.fill).toHaveBeenCalledTimes(2);
       expect(target.drawImage).toHaveBeenCalledTimes(1);
       expect(target.filter).toBe('blur(2px)');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('renders enabled Mirror Quads directly while a disabled Mirror keeps the cache path', () => {
+    const fixture = createSceneFixture();
+    const mirrorCandidate = new QuadObject(fixture.game, 'mirror-retained-candidate');
+    mirrorCandidate.isGrid = true;
+    mirrorCandidate.gridLinesX = 1;
+    mirrorCandidate.gridLinesY = 1;
+    mirrorCandidate.components.push({ type: 'Mirror', enabled: true } as any);
+
+    const blurredMirrorCandidate = new QuadObject(fixture.game, 'mirror-blur-candidate');
+    blurredMirrorCandidate.isGrid = true;
+    blurredMirrorCandidate.gridLinesX = 1;
+    blurredMirrorCandidate.gridLinesY = 1;
+    blurredMirrorCandidate.blur = 2;
+    blurredMirrorCandidate.blendMode = 'screen';
+    blurredMirrorCandidate.components.push({ type: 'Mirror', enabled: true } as any);
+
+    const disabledMirrorControl = new QuadObject(fixture.game, 'disabled-mirror-control');
+    disabledMirrorControl.isGrid = true;
+    disabledMirrorControl.gridLinesX = 1;
+    disabledMirrorControl.gridLinesY = 1;
+    disabledMirrorControl.components.push({ type: 'Mirror', enabled: false } as any);
+    fixture.scene.addEntity(mirrorCandidate);
+    fixture.scene.addEntity(blurredMirrorCandidate);
+    fixture.scene.addEntity(disabledMirrorControl);
+
+    // The enabled components are enough to require live rendering before a dynamic source exists.
+    expect(mirrorCandidate.dynamicCanvasSource).toBeNull();
+    expect(blurredMirrorCandidate.dynamicCanvasSource).toBeNull();
+    const renderMirror = vi.spyOn(mirrorCandidate, 'render').mockImplementation(() => {});
+    const renderBlurredMirror = vi
+      .spyOn(blurredMirrorCandidate, 'render')
+      .mockImplementation(() => {});
+    const renderControl = vi.spyOn(disabledMirrorControl, 'render').mockImplementation(() => {});
+
+    const target = createMockContext();
+    const bitmap = createMockContext();
+    const bitmapCanvas = {
+      width: 0,
+      height: 0,
+      getContext: vi.fn(() => bitmap),
+    } as unknown as HTMLCanvasElement;
+    const createElement = vi.fn(() => bitmapCanvas);
+    vi.stubGlobal('document', { createElement });
+    try {
+      const renderer = new SceneRenderer(fixture.game);
+      renderer.render(target, fixture.scene);
+      renderer.render(target, fixture.scene);
+
+      expect(renderMirror).toHaveBeenCalledTimes(2);
+      expect(renderBlurredMirror).toHaveBeenCalledTimes(2);
+      // The disabled component still takes the existing retained bitmap path.
+      expect(renderControl).toHaveBeenCalledTimes(1);
+      expect(createElement).toHaveBeenCalledTimes(1);
+      // Only the disabled control composites a retained bitmap on both frames.
+      expect(target.drawImage).toHaveBeenCalledTimes(2);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -740,5 +856,34 @@ describe('SceneRenderer Quad depth sorting', () => {
 
     expect(compareEntitiesForRender(behind, quad, fixture.scene.camera)).toBeLessThan(0);
     expect(compareEntitiesForRender(quad, inFront, fixture.scene.camera)).toBeLessThan(0);
+  });
+});
+
+describe('Mirror scene integration', () => {
+  it('composites at the host painter position, falls back on failure, and releases removed hosts', () => {
+    const fixture = createSceneFixture();
+    const host = new QuadObject(fixture.game, 'mirror');
+    host.components.push({ type: 'Mirror', enabled: true } as any);
+    fixture.scene.addEntity(host);
+    const renderer = new SceneRenderer(fixture.game);
+    const ctx = createMockContext();
+    const draw = vi.spyOn(MirrorRenderer.prototype, 'draw').mockReturnValue(true);
+    const release = vi.spyOn(MirrorRenderer.prototype, 'release');
+    const fallback = vi.spyOn(host, 'render').mockImplementation(() => {});
+    try {
+      renderer.render(ctx, fixture.scene);
+      expect(draw).toHaveBeenCalledOnce();
+      expect(fallback).not.toHaveBeenCalled();
+      draw.mockReturnValue(false);
+      renderer.render(ctx, fixture.scene);
+      expect(fallback).toHaveBeenCalledOnce();
+      host.components = [];
+      renderer.render(ctx, fixture.scene);
+      expect(release).toHaveBeenCalledWith(host);
+    } finally {
+      draw.mockRestore();
+      release.mockRestore();
+      fallback.mockRestore();
+    }
   });
 });

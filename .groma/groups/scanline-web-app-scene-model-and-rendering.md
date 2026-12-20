@@ -39,3 +39,8 @@ Scene data carries entity hierarchy and spatial affordances. SceneTextLayer prov
 - [StaticLayerCache](../systems/quest/containers/scanline-web-app/components/staticlayercache.md "staticlayercache")
 - [QuadTextureCache](../systems/quest/containers/scanline-web-app/components/quadtexturecache.md "quadtexturecache")
 - [Box3DFragmentCache](../systems/quest/containers/scanline-web-app/components/box3dfragmentcache.md "box3dfragmentcache")
+- [Mirror compositing](../systems/quest/containers/scanline-web-app/components/mirrorrenderer.md "mirrorrenderer")
+- [Mirror geometry and draw planning](../systems/quest/containers/scanline-web-app/components/mirrorcommands.md "mirrorcommands")
+- [Mirror viewport and optical plane](../systems/quest/containers/scanline-web-app/components/mirrorviewport.md "mirrorviewport")
+- [Mirror actor artwork](../systems/quest/containers/scanline-web-app/components/mirroractorvisuals.md "mirroractorvisuals")
+- [Canvas visual filters](../systems/quest/containers/scanline-web-app/components/canvasvisuals.md "canvasvisuals")

@@ -22,6 +22,43 @@ export function getParallaxFocalLength(): number {
   return getGameDesignWidth() / 2;
 }
 
+/** Reconstructs camera-relative pseudo-space from a final logical-canvas point. */
+export function unprojectCanvasParallaxPoint(
+  point: Point2D & { p: number },
+  center: Point2D,
+  zoom: number
+): Parallax3DPoint | null {
+  if (
+    ![point.x, point.y, point.p, center.x, center.y, zoom].every(Number.isFinite) ||
+    point.p <= 0 ||
+    zoom <= 0
+  )
+    return null;
+  const result = {
+    x: (point.x - center.x) / (zoom * point.p),
+    y: (point.y - center.y) / (zoom * point.p),
+    z: getParallaxFocalLength() / point.p,
+  };
+  return [result.x, result.y, result.z].every(Number.isFinite) ? result : null;
+}
+
+/** Projects camera-relative pseudo-space to final logical-canvas coordinates. */
+export function projectCanvasParallaxPoint(
+  point: Parallax3DPoint,
+  center: Point2D,
+  zoom: number
+): Point2D | null {
+  if (
+    ![point.x, point.y, point.z, center.x, center.y, zoom].every(Number.isFinite) ||
+    point.z <= 0 ||
+    zoom <= 0
+  )
+    return null;
+  const scale = (zoom * getParallaxFocalLength()) / point.z;
+  const result = { x: center.x + point.x * scale, y: center.y + point.y * scale };
+  return [result.x, result.y].every(Number.isFinite) ? result : null;
+}
+
 /** Reconstructs a virtual-camera point from authored coordinates and effective P. */
 export function unprojectParallaxPoint(point: {
   x: number;

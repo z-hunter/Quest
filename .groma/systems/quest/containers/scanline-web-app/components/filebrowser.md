@@ -18,5 +18,4 @@ description: Provides project-file browsing and selection to UI workflows.
 
 | Source | Target | Description | Technology |
 | --- | --- | --- | --- |
-| [src/components/FileBrowser.tsx](../../../../../../src/components/FileBrowser.tsx) | [src/components/UIOverlay.tsx](../../../../../../src/components/UIOverlay.tsx) | Invokes supplied callbacks: onCancel, onConfirm | react |
 | [src/components/FileBrowser.tsx](../../../../../../src/components/FileBrowser.tsx) | [src/vetool.tsx](../../../../../../src/vetool.tsx) | Invokes supplied callbacks: onCancel, onConfirm | react |

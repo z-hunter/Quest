@@ -1,7 +1,7 @@
 import { SceneObject } from '../entities/SceneObject';
 import { Entity } from '../entities/Entity';
 import { PolygonObject } from '../entities/PolygonObject';
-import { QuadObject } from '../entities/QuadObject';
+import { QuadObject, type QuadVertexBinding } from '../entities/QuadObject';
 import type { SpatialRelationType } from '../scene/spatialTypes';
 import { Actor } from '../entities/Actor';
 import { Geometry } from '../utils/Geometry';
@@ -178,6 +178,43 @@ export interface DepthScalingControllerComponent {
   max?: number;
 }
 
+export interface MirrorViewportVertex {
+  x: number;
+  y: number;
+  p: number;
+  binding?: QuadVertexBinding;
+  /** Offset of a bound corner in reconstructed camera-relative space. */
+  offset?: { x?: number; y?: number; z?: number };
+}
+
+export interface MirrorComponent {
+  type: 'Mirror';
+  enabled?: boolean;
+  /** Select artwork for the screen-reversed side view when the mirror lies obliquely to the Actor. */
+  actorSideMode?: 'observer' | 'mirroredScreen';
+  /** Use the projected aperture as the artwork observer, while keeping the physical billboard unchanged. */
+  actorView?: 'reflectedObserver' | 'cameraObserver' | 'apertureObserver';
+  /** Half-width in degrees of the side-artwork window around a profile view. */
+  actorProfileAngle?: number;
+  /** Optional viewport-aligned reflection for authored oblique approaches. */
+  approachAxis?: 'viewportU' | 'viewportV';
+  opticalPlane?:
+    | { kind: 'viewportEdge'; edge: 0 | 1 | 2 | 3 }
+    | { kind: 'linkedQuad'; targetName: string };
+  viewport:
+    | { kind: 'manual'; vertices: MirrorViewportVertex[] }
+    | { kind: 'linked'; targetName: string };
+  vertexMap: [number, number, number, number];
+  /** Logical-canvas calibration applied to reflected content before aperture clipping. */
+  registrationOffset?: { x?: number; y?: number };
+  heightOffset: number;
+  reflectActors: boolean;
+  reflectStatics: boolean;
+  reflectQuads: boolean;
+  renderScale: number;
+  updateMode: 'everyFrame' | 'onChange' | 'fps30' | 'fps15';
+}
+
 export type AnyComponent = (
   | SubsceneComponent
   | SwitchComponent
@@ -194,6 +231,7 @@ export type AnyComponent = (
   | StateComponent
   | WalkBoxComponent
   | DepthScalingControllerComponent
+  | MirrorComponent
   | ShadowComponent
   | BackfaceComponent
   | ThreeDParallaxComponent

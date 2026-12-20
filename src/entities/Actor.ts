@@ -41,6 +41,28 @@ export interface AnimationSet {
   right: string | null;
 }
 
+/** Resolves the same direction and idle fallbacks for both the main view and mirrors. */
+export function resolveActorSprite(
+  set: AnimationSet,
+  idle: AnimationSet | undefined,
+  direction: ActorDirection
+): { spriteName: string | null; flipX: boolean } {
+  const resolve = (candidate: AnimationSet) => {
+    const direct = candidate[direction];
+    if (direct) return { spriteName: direct, flipX: false };
+    const opposite =
+      direction === 'left' ? candidate.right : direction === 'right' ? candidate.left : null;
+    return opposite ? { spriteName: opposite, flipX: true } : null;
+  };
+  return (
+    resolve(set) ??
+    (set.id !== 'idle' && idle ? resolve(idle) : null) ?? {
+      spriteName: null,
+      flipX: false,
+    }
+  );
+}
+
 import { ComponentSystem } from '../systems/ComponentSystem';
 
 // Interfaces for State/Anim are kept here or moved if generic.
@@ -908,36 +930,11 @@ export class Actor extends Entity {
   applySpriteFromSet(set: AnimationSet) {
     if (!set) return;
 
-    let spriteName = set[this.direction];
-    let doFlip = false;
-
-    if (spriteName) {
-      // 1. Current set has explicit direction
-      doFlip = false;
-    } else if (this.direction === 'left' && set['right']) {
-      // 2. Current set has opposite direction (right -> left)
-      spriteName = set['right'];
-      doFlip = true;
-    } else if (this.direction === 'right' && set['left']) {
-      // 2. Current set has opposite direction (left -> right)
-      spriteName = set['left'];
-      doFlip = true;
-    } else if (set.id !== 'idle' && this.animSets['idle']) {
-      const idleSet = this.animSets['idle'];
-      if (idleSet[this.direction]) {
-        // 3. Fallback to idle's explicit direction
-        spriteName = idleSet[this.direction];
-        doFlip = false;
-      } else if (this.direction === 'left' && idleSet['right']) {
-        // 4. Fallback to idle's opposite direction (right -> left)
-        spriteName = idleSet['right'];
-        doFlip = true;
-      } else if (this.direction === 'right' && idleSet['left']) {
-        // 4. Fallback to idle's opposite direction (left -> right)
-        spriteName = idleSet['left'];
-        doFlip = true;
-      }
-    }
+    const { spriteName, flipX: doFlip } = resolveActorSprite(
+      set,
+      this.animSets.idle,
+      this.direction
+    );
 
     // If still nothing, we might be empty (invisible or red box)
 

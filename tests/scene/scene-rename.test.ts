@@ -5,6 +5,43 @@ import { Triggerbox } from '../../src/entities/Triggerbox';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 
 describe('Scene.renameObject', () => {
+  it('updates linked and bound Mirror viewport references, including self references', () => {
+    const fixture = createSceneFixture();
+    const target = fixture.addEntity('old_target');
+    const other = fixture.addEntity('other');
+    const common = {
+      type: 'Mirror' as const,
+      vertexMap: [0, 1, 2, 3] as [number, number, number, number],
+      heightOffset: 0,
+      reflectActors: true,
+      reflectStatics: true,
+      reflectQuads: true,
+      renderScale: 1,
+      updateMode: 'everyFrame' as const,
+    };
+    target.components = [{ ...common, viewport: { kind: 'linked', targetName: 'old_target' } }];
+    other.components = [
+      {
+        ...common,
+        viewport: {
+          kind: 'manual',
+          vertices: [
+            { x: 0, y: 0, p: 1, binding: { type: 'vertex', targetName: 'old_target', index: 0 } },
+          ],
+        },
+        opticalPlane: { kind: 'linkedQuad', targetName: 'old_target' },
+      },
+    ];
+
+    fixture.scene.renameObject(target, 'new_target');
+
+    expect(target.components[0]).toMatchObject({ viewport: { targetName: 'new_target' } });
+    expect(other.components[0]).toMatchObject({
+      viewport: { vertices: [{ binding: { targetName: 'new_target' } }] },
+      opticalPlane: { kind: 'linkedQuad', targetName: 'new_target' },
+    });
+  });
+
   it('renames object and updates children parentNodeId', () => {
     const fixture = createSceneFixture();
     const parent = new Entity(fixture.game as any, 0, 0, 10, 10, 'old_parent');

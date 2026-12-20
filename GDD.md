@@ -1027,35 +1027,14 @@ ctx.fillStyle = Theme.backgroundColor; // Получает значение --ui
 
 # Будущие технические возможности (Future Technical Features)
 
-## Текстурированные Quads (Textured Quads)
+### Mirror
 
-\*Запланировано к рассмотрению при необходимости.\_
+Mirror is an author-controlled 2.5D reflection surface for ordinary Static and Quad objects. Its visible aperture is always the host's front face; the source viewport that selects reflected content and the optical plane that determines reflection geometry are independent. Authors can link the viewport to an object or edit four manual X/Y/P corners, optionally bind corners to existing object vertices or Quad grid points, and configure corner mapping, bound height offset, reflected object categories, render scale, and update mode.
 
-### Концепция
+The optical plane defaults to the host's carrier plane. Authors can instead choose one of the four source viewport edges (V0–V1, V1–V2, V2–V3, or V3–V0); the engine raises a vertical plane from that edge. A linked Quad uses that Quad's geometry as the optical plane. This lets a floor or other viewport select the reflected scene while a separate wall Quad sets the mirror orientation. Coplanar source geometry is excluded, while geometry that only touches the floor plane and extends into the visible side can still reflect. Missing or invalid references fall back to the host's normal appearance. Mirror does not reflect Box3D faces or recursively render mirrors, and does not change Portal behavior.
 
-Использование QuadObject для создания текстурированных стен, полов и потолков с поддержкой перспективы.
+For pseudo-perspective setups where the intended walk axis is perpendicular to the optical plane despite the reconstructed viewport, authors can optionally set an approach axis: viewport U follows V0→V1, and viewport V follows V0→V3, both in horizontal XZ. The default is normal reflection. This option changes the reflection basis while preserving the authored aperture and optical plane.
 
-### Техническая реализация (Canvas 2D)
+Actor artwork can use the reflected observer by default (`reflectedObserver`), the camera observer (`cameraObserver`), or the center of the visible mirror aperture (`apertureObserver`). These modes keep the actor's position reflected and change which directional artwork is selected. Actor side mode can choose observer-facing or mirrored-screen artwork. A profile angle from 1–89 degrees (default 45) sets the transition range around side-facing. Directional transitions can read DOWN → side → UP when crossing alignment facing the camera. Side mode and profile angle are ignored in camera-observer mode. Registration offset moves the projected reflection in logical canvas pixels before it is clipped to the mirror aperture; X and Y default to zero.
 
-Для оптимизации производительности в Canvas 2D (без WebGL) предлагается следующий подход:
-
-1. **Геометрические ограничения**:
-   - Дизайн уровней строится так, что камера **не вращается** (вертикальные линии остаются вертикальными).
-   - Геометрия Quads ограничивается:
-     - **Прямоугольники / Параллелограммы** (стены в анфас, плоские полы).
-     - **Трапеции** (стены и полы, уходящие в перспективу).
-
-2. **Рендеринг**:
-   - Quad может использовать обычный Sprite JSON как текстуру; его текущий анимационный кадр отображается внутри четырёхугольника.
-   - **Stretch** растягивает один кадр на весь Quad. **Tile** повторяет кадр; `Tile X/Y = 1` означает одну копию по соответствующей оси, а меньшие значения дают больше копий.
-   - По умолчанию выпуклые Quad используют HD растеризацию в режимах Stretch и Tile. При Surface Perspective Amount = 1 используется обратная гомография, при других значениях координаты восстанавливаются по линиям той же сетки, что и у Retro Grid. HD ограничивает усиление, при котором UV-сетка начала бы складываться. Растеризатор обрабатывает видимую часть Quad и подбирает уменьшение текстуры отдельно по U и V исходя из сжатия на экране.
-   - `Affine Texture (Retro)` включает Canvas2D UV-mesh с разрезами на границах тайлов. Та же сетка используется, если HD растеризация недоступна. В обоих случаях адаптивное разбиение может вырасти до 128 треугольников по геометрической ошибке в экранных пикселях. Обязательные границы тайлов сохранены. Для почти аффинных Stretch Quad достаточно одного плоского sprite draw.
-   - Обычный Quad перепроецирует вершины с учётом положения камеры и Zoom. При экстремальном Zoom рост перспективной деформации ограничивается, чтобы контур не перескакивал. При сильном сплющивании сетка и текстура плавно переходят к прежнему расчёту внутри того же контура.
-   - В режиме HD можно отключить `Separate U/V Filtering` и вернуть общий mip. `Far Blur Start` задаёт порог в текселях на экранный пиксель, `Far Blur Strength` задаёт максимум дополнительных mip уровней. Сила 0 отключает дополнительное размытие.
-   - При назначенной текстуре она заменяет цветовую заливку и Checkerboard, а Retro Grid остаётся поверх.
-
-3. **Данные**:
-   - `Entity` и `QuadObject` используют `spriteName`, `flipX` и `flipY`; для Quad также доступны `textureMode`, `tileScaleX`, `tileScaleY`, `affineTexture` и общие для всей поверхности `perspective` / `perspectiveAmount`. Старое поле `hqTexture` игнорируется. Эта проекция одновременно применяется к Retro Grid, checkerboard, texture/sprite и snap-координатам; snap к узлу сетки не является живой binding-связью.
-   - В редакторе доступны выбор Sprite, режим текстуры, настройки тайлинга, `Affine Texture (Retro)` и единая настройка Surface Perspective.
-   - `Offset X/Y (px)` сдвигают рисунок внутри кадра спрайта по целым пикселям до поворота и отражения. Рисунок переносится через край кадра в Stretch и Tile.
-   - На совпадающих рёбрах непрозрачных Quad одного слоя более ранний объект закрывает пиксели под соседним, чтобы сглаживание отдельных контуров не пропускало фон.
+In `cor3`, the `elevator-door` Quad demonstrates this setup: its source viewport links to `cor_floor_right`, while its optical plane links to the vertical `Quad_95`. Keep the host Quad as the visible aperture and use the separate linked Quad to position and orient the reflection plane.

@@ -22,6 +22,8 @@ import {
   DefaultQuadData,
 } from '../../entities/EntityPrefabs';
 import { useEditorStore } from '../../store/editorStore';
+import { resolveMirrorViewport } from '../../graphics/MirrorViewport';
+import type { MirrorComponent } from '../../systems/ComponentSystem';
 
 function clearReciprocalVertexBinding(scene: any, quad: QuadObject, index: number): void {
   const binding = quad.vertices[index]?.binding;
@@ -72,6 +74,12 @@ export class EditorTransformManager {
   private boxSelectActive: boolean = false;
   private boxSelectStart: { x: number; y: number } | null = null;
   private boxSelectCurrent: { x: number; y: number } | null = null;
+  private mirrorViewportDrag: {
+    host: Entity;
+    scene: any;
+    component: MirrorComponent;
+    index: number;
+  } | null = null;
   private box3dDrag: {
     box: Box3DObject;
     folder?: Folder;
@@ -494,6 +502,39 @@ export class EditorTransformManager {
 
       const halfW = editor.game.bufferCanvas.width / 2;
       const halfH = editor.game.bufferCanvas.height / 2;
+      const selected = editor.selectedObject;
+      if (e.button === 0 && selected instanceof Entity) {
+        const mirror = selected.components?.find((component) => component.type === 'Mirror') as
+          | MirrorComponent
+          | undefined;
+        if (mirror?.viewport?.kind === 'manual') {
+          const vertices = mirror.viewport.vertices;
+          const corners = resolveMirrorViewport(mirror, scene, {
+            center: { x: halfW, y: halfH },
+            camera: { x: camX, y: camY },
+            zoom,
+          });
+          const radius = 8;
+          const handleIndex =
+            corners?.findIndex(
+              (corner, index) =>
+                !vertices[index]?.binding &&
+                Math.hypot(corner.screen.x - pos.x, corner.screen.y - pos.y) <= radius
+            ) ?? -1;
+          if (handleIndex >= 0) {
+            editor.saveUndoState();
+            this.mirrorViewportDrag = {
+              host: selected,
+              scene,
+              component: mirror,
+              index: handleIndex,
+            };
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+        }
+      }
       const hitObject = this.findHitSelectable(pos, scene, camX, camY, zoom, halfW, halfH);
 
       if (this.tryStartBox3DDrag(e, pos, scene, hitObject)) return;
@@ -789,6 +830,28 @@ export class EditorTransformManager {
     editor.lastMousePos = this.lastMousePos;
 
     if (!editor.enabled) return;
+
+    if (this.mirrorViewportDrag) {
+      const { host, scene: dragScene, component, index } = this.mirrorViewportDrag;
+      const scene = editor.game.sceneManager.currentScene;
+      const viewport = component.viewport;
+      const vertex = viewport?.kind === 'manual' ? viewport.vertices?.[index] : null;
+      if (editor.selectedObject !== host || scene !== dragScene) {
+        this.mirrorViewportDrag = null;
+        return;
+      }
+      if (scene && vertex && !vertex.binding) {
+        const pos = this.lastMousePos;
+        vertex.x =
+          scene.camera.x * vertex.p +
+          (pos.x - editor.game.bufferCanvas.width / 2) / scene.camera.zoom;
+        vertex.y =
+          scene.camera.y * vertex.p +
+          (pos.y - editor.game.bufferCanvas.height / 2) / scene.camera.zoom;
+        useEditorStore.getState().incrementObjectVersion();
+      }
+      return;
+    }
 
     // PANNING
     if (this.isPanning && editor.game.sceneManager.currentScene) {
@@ -1334,6 +1397,7 @@ export class EditorTransformManager {
   }
 
   onMouseUp(_e: MouseEvent): void {
+    this.mirrorViewportDrag = null;
     this.box3dDrag = null;
     if (this.boxSelectActive && this.boxSelectStart && this.boxSelectCurrent) {
       const editor = this.editor;

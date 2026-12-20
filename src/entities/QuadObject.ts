@@ -4,6 +4,7 @@ import type { IGame } from '../core/IGame';
 import { ComponentSystem } from '../systems/ComponentSystem';
 import { Geometry } from '../utils/Geometry';
 import { rasterizeQuadTexture } from '../graphics/QuadTextureRaster';
+import { createCanvasFilter } from '../graphics/CanvasVisuals';
 
 export interface QuadVertexBinding {
   targetName: string;
@@ -28,6 +29,12 @@ export interface QuadPoint {
 }
 
 export interface QuadRenderOptions {
+  /** Resolved destination corners for an alternate read-only render pass. */
+  screenVertices?: QuadPoint[];
+  /** Draw the full Quad (default), its texture/fill base, or its grid overlay. */
+  pass?: 'all' | 'base' | 'overlay';
+  skipViewportCulling?: boolean;
+  lineWidthScale?: number;
   sharedEdgeMask?: number;
   skipFilters?: boolean;
   opacity?: number;
@@ -753,7 +760,7 @@ type Box3DTextureProfile = {
   textureMeshCacheHits?: number;
 };
 
-function drawTexturedTriangle(
+export function drawTexturedTriangle(
   ctx: CanvasRenderingContext2D,
   image: CanvasImageSource,
   frame: { x: number; y: number; w: number; h: number },
@@ -1033,7 +1040,7 @@ export class QuadObject extends Entity {
   textureMode: QuadTextureMode = 'stretch';
   textureOffsetX = 0;
   textureOffsetY = 0;
-  private shiftedTexture?: { source: HTMLImageElement; key: string; canvas: HTMLCanvasElement };
+  private shiftedTexture?: { source: CanvasImageSource; key: string; canvas: HTMLCanvasElement };
   textureRotation: 0 | 90 | 180 | 360 = 0;
   tileScaleX: number = 1.0;
   tileScaleY: number = 1.0;
@@ -1114,23 +1121,34 @@ export class QuadObject extends Entity {
   }
 
   private getShiftedTexture(
-    source: HTMLImageElement,
-    frame: { x: number; y: number; w: number; h: number }
+    source: HTMLImageElement | HTMLCanvasElement | OffscreenCanvas,
+    frame: { x: number; y: number; w: number; h: number },
+    dynamic = false
   ): HTMLCanvasElement | undefined {
     const wrap = (offset: number, size: number) =>
       Number.isFinite(offset) ? ((Math.round(offset) % size) + size) % size : 0;
     const x = wrap(this.textureOffsetX, frame.w);
     const y = wrap(this.textureOffsetY, frame.h);
     if ((!x && !y) || typeof document === 'undefined') return undefined;
-    const key = [source.currentSrc, frame.x, frame.y, frame.w, frame.h, x, y].join('|');
+    const key = [
+      dynamic ? '' : (source as HTMLImageElement).currentSrc,
+      frame.x,
+      frame.y,
+      frame.w,
+      frame.h,
+      x,
+      y,
+    ].join('|');
     const cached = this.shiftedTexture;
-    if (cached?.source === source && cached.key === key) return cached.canvas;
+    if (!dynamic && cached?.source === source && cached.key === key) return cached.canvas;
 
-    const canvas = document.createElement('canvas');
-    canvas.width = frame.w;
-    canvas.height = frame.h;
+    const canvas =
+      dynamic && cached?.source === source ? cached.canvas : document.createElement('canvas');
+    if (canvas.width !== frame.w) canvas.width = frame.w;
+    if (canvas.height !== frame.h) canvas.height = frame.h;
     const ctx = canvas.getContext('2d');
     if (!ctx) return undefined;
+    if (dynamic) ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.imageSmoothingEnabled = false;
     for (const dx of x ? [x, x - frame.w] : [0]) {
       for (const dy of y ? [y, y - frame.h] : [0]) {
@@ -1147,22 +1165,25 @@ export class QuadObject extends Entity {
     clipVerts = screenVerts,
     options?: QuadRenderOptions
   ): boolean {
-    let frame = this.animator?.getCurrentFrame();
+    const canvas = this.getDynamicCanvasSource();
+    const dynamic = !!canvas;
+    const source = dynamic ? canvas : this.image;
+    let frame = dynamic
+      ? { x: 0, y: 0, w: canvas.width, h: canvas.height }
+      : this.animator?.getCurrentFrame();
     if (
-      !this.spriteName ||
-      !this.image ||
-      this.image.complete === false ||
+      !source ||
+      (!dynamic && (!this.spriteName || this.image?.complete === false)) ||
       !frame ||
       frame.w <= 0 ||
       frame.h <= 0
-    ) {
+    )
       return false;
-    }
     const shifted =
       this.textureOffsetX || this.textureOffsetY
-        ? this.getShiftedTexture(this.image, frame)
+        ? this.getShiftedTexture(source, frame, dynamic)
         : undefined;
-    const image = shifted || this.image;
+    const image = shifted || source;
     if (shifted) frame = { ...frame, x: 0, y: 0 };
 
     const [v0, v1, v2, v3] = screenVerts;
@@ -1201,7 +1222,13 @@ export class QuadObject extends Entity {
     const stability = this.getPerspectiveStabilityOverride(screenVerts);
     // Let the homography reject unsafe geometry without changing renderers as perspective compresses the Quad.
     const sharedEdgeMask = options?.sharedEdgeMask ?? 0;
-    if ((!this.affineTexture || sharedEdgeMask) && matrix && Number.isFinite(perspectiveAmount)) {
+    // shortcut: dynamic sources use the mesh, upgrade the raster cache when it tracks content revisions.
+    if (
+      !dynamic &&
+      (!this.affineTexture || sharedEdgeMask) &&
+      matrix &&
+      Number.isFinite(perspectiveAmount)
+    ) {
       const toDevice = ({ x, y }: QuadPoint) => ({
         x: matrix.a * x + matrix.c * y + matrix.e,
         y: matrix.b * x + matrix.d * y + matrix.f,
@@ -1211,7 +1238,7 @@ export class QuadObject extends Entity {
       const renderRaster = (coverageVerts?: QuadPoint[], opaqueOnly = false) =>
         homography &&
         rasterizeQuadTexture({
-          source: image,
+          source: image as HTMLImageElement | HTMLCanvasElement,
           frame,
           homography,
           perspectiveAmount,
@@ -1452,15 +1479,10 @@ export class QuadObject extends Entity {
     const hueShift = options?.visualMods?.hueShift ?? this.hueShift;
     ctx.globalAlpha = opacity;
 
-    let filterStr = '';
-    if (!options?.skipFilters) {
-      if (blur > 0) filterStr += `blur(${blur}px) `;
-      if (brightness !== 1.0) filterStr += `brightness(${brightness}) `;
-      if (saturation !== 1.0) filterStr += `saturate(${saturation}) `;
-      if (contrast !== 1.0) filterStr += `contrast(${contrast}) `;
-      if (hueShift !== 0) filterStr += `hue-rotate(${hueShift}deg) `;
-    }
-    if (filterStr) ctx.filter = filterStr.trim();
+    const filterStr = options?.skipFilters
+      ? ''
+      : createCanvasFilter(blur, brightness, saturation, contrast, hueShift);
+    if (filterStr) ctx.filter = filterStr;
 
     // Calculate Screen Positions of Vertices
     // Apply parallax offset relative to P=1.0 base
@@ -1470,7 +1492,14 @@ export class QuadObject extends Entity {
       maxX = -Infinity,
       maxY = -Infinity;
 
-    const screenVerts = this.getVisualVertices();
+    const screenVerts = options?.screenVertices ?? this.getVisualVertices();
+    if (
+      screenVerts.length !== 4 ||
+      screenVerts.some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))
+    ) {
+      ctx.restore();
+      return;
+    }
     const matrix = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
     const screenScale = matrix
       ? Math.max(Math.hypot(matrix.a, matrix.b), Math.hypot(matrix.c, matrix.d), HOMOGRAPHY_EPSILON)
@@ -1493,7 +1522,7 @@ export class QuadObject extends Entity {
     // Visual World Space Viewport Calculation
     // Context is transformed such that (CamX, CamY) is at Center
     // Viewport is [CamX - HW, CamX + HW]
-    if (ctx.canvas) {
+    if (ctx.canvas && !options?.skipViewportCulling) {
       const zoom = scene.camera.zoom;
       const vHW = ctx.canvas.width / 2 / zoom;
       const vHH = ctx.canvas.height / 2 / zoom;
@@ -1519,84 +1548,88 @@ export class QuadObject extends Entity {
       }
     }
 
+    const pass = options?.pass ?? 'all';
+
     // 1. Draw Texture or Fill (Solid / Checkerboard Mode)
-    const textured = this.renderTexture(ctx, screenVerts, coverageVerts, options);
-    if (this.filled && !textured) {
-      ctx.globalCompositeOperation = useBoxCoverage ? 'source-over' : blendMode;
-      ctx.fillStyle = this.color;
-      ctx.beginPath();
-      coverageVerts.forEach((v, i) => {
-        if (i === 0) ctx.moveTo(v.x, v.y);
-        else ctx.lineTo(v.x, v.y);
-      });
-      ctx.closePath();
-      ctx.fill();
+    if (pass !== 'overlay') {
+      const textured = this.renderTexture(ctx, screenVerts, coverageVerts, options);
+      if (this.filled && !textured) {
+        ctx.globalCompositeOperation = useBoxCoverage ? 'source-over' : blendMode;
+        ctx.fillStyle = this.color;
+        ctx.beginPath();
+        coverageVerts.forEach((v, i) => {
+          if (i === 0) ctx.moveTo(v.x, v.y);
+          else ctx.lineTo(v.x, v.y);
+        });
+        ctx.closePath();
+        ctx.fill();
 
-      // Checkerboard mode is an option of Retro Grid (requires isGrid and checkerboard to be active)
-      if (this.isGrid && this.checkerboard) {
-        const v0 = screenVerts[0]; // TL
-        const v1 = screenVerts[1]; // TR
-        const v2 = screenVerts[2]; // BR
-        const v3 = screenVerts[3]; // BL
+        // Checkerboard mode is an option of Retro Grid (requires isGrid and checkerboard to be active)
+        if (this.isGrid && this.checkerboard) {
+          const v0 = screenVerts[0]; // TL
+          const v1 = screenVerts[1]; // TR
+          const v2 = screenVerts[2]; // BR
+          const v3 = screenVerts[3]; // BL
 
-        const basePerspective = this.perspective !== false;
-        const amount = this.perspectiveAmount ?? 1.0;
-        const usePerspective = basePerspective;
-        const stability = this.getPerspectiveStabilityOverride(screenVerts);
-        const authoredCompactness = this.getAuthoredProjectiveCompactness();
-        const gridTransform = createQuadHomography(v0, v1, v2, v3);
-        const gridPoint = (u: number, v: number) =>
-          projectQuadGridPoint(
-            v0,
-            v1,
-            v2,
-            v3,
-            gridTransform,
-            u,
-            v,
-            amount,
-            usePerspective,
-            usePerspective,
-            authoredCompactness,
-            stability
-          );
+          const basePerspective = this.perspective !== false;
+          const amount = this.perspectiveAmount ?? 1.0;
+          const usePerspective = basePerspective;
+          const stability = this.getPerspectiveStabilityOverride(screenVerts);
+          const authoredCompactness = this.getAuthoredProjectiveCompactness();
+          const gridTransform = createQuadHomography(v0, v1, v2, v3);
+          const gridPoint = (u: number, v: number) =>
+            projectQuadGridPoint(
+              v0,
+              v1,
+              v2,
+              v3,
+              gridTransform,
+              u,
+              v,
+              amount,
+              usePerspective,
+              usePerspective,
+              authoredCompactness,
+              stability
+            );
 
-        const cols = (this.gridLinesX ?? 5) + 1;
-        const rows = (this.gridLinesY ?? 5) + 1;
+          const cols = (this.gridLinesX ?? 5) + 1;
+          const rows = (this.gridLinesY ?? 5) + 1;
 
-        ctx.fillStyle = this.secondColor || '#000000';
-        ctx.save();
-        clipToQuad(ctx, screenVerts);
+          ctx.fillStyle = this.secondColor || '#000000';
+          ctx.save();
+          clipToQuad(ctx, screenVerts);
 
-        for (let row = 0; row < rows; row++) {
-          for (let col = 0; col < cols; col++) {
-            if ((col + row) % 2 === 1) {
-              const rawU0 = col / cols;
-              const rawU1 = (col + 1) / cols;
-              const rawV0 = row / rows;
-              const rawV1 = (row + 1) / rows;
+          for (let row = 0; row < rows; row++) {
+            for (let col = 0; col < cols; col++) {
+              if ((col + row) % 2 === 1) {
+                const rawU0 = col / cols;
+                const rawU1 = (col + 1) / cols;
+                const rawV0 = row / rows;
+                const rawV1 = (row + 1) / rows;
 
-              const p00 = gridPoint(rawU0, rawV0);
-              const p10 = gridPoint(rawU1, rawV0);
-              const p11 = gridPoint(rawU1, rawV1);
-              const p01 = gridPoint(rawU0, rawV1);
+                const p00 = gridPoint(rawU0, rawV0);
+                const p10 = gridPoint(rawU1, rawV0);
+                const p11 = gridPoint(rawU1, rawV1);
+                const p01 = gridPoint(rawU0, rawV1);
 
-              ctx.beginPath();
-              ctx.moveTo(p00.x, p00.y);
-              ctx.lineTo(p10.x, p10.y);
-              ctx.lineTo(p11.x, p11.y);
-              ctx.lineTo(p01.x, p01.y);
-              ctx.closePath();
-              ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(p00.x, p00.y);
+                ctx.lineTo(p10.x, p10.y);
+                ctx.lineTo(p11.x, p11.y);
+                ctx.lineTo(p01.x, p01.y);
+                ctx.closePath();
+                ctx.fill();
+              }
             }
           }
+          ctx.restore();
         }
-        ctx.restore();
       }
     }
 
     // 2. Draw Grid (Overlay)
-    if (this.isGrid) {
+    if (pass !== 'base' && this.isGrid) {
       const profile = (ctx as any).__box3dProfile as
         | {
             gridPasses: number;
@@ -1608,7 +1641,7 @@ export class QuadObject extends Entity {
       if (profile) profile.gridPasses++;
       ctx.globalCompositeOperation = 'source-over';
       ctx.strokeStyle = this.gridColor;
-      ctx.lineWidth = this.lineWidth / scene.camera.zoom;
+      ctx.lineWidth = (this.lineWidth / scene.camera.zoom) * (options?.lineWidthScale ?? 1);
 
       // Draw Outline
       ctx.beginPath();
@@ -1975,36 +2008,65 @@ export class QuadObject extends Entity {
   }
 
   getVisualVertices(useEffectiveVertices: boolean = true): QuadPoint[] {
+    return this.getVisualProjection(useEffectiveVertices).points;
+  }
+
+  /**
+   * Returns the current inner draw-space corners and their actual projected P.
+   * These points still need SceneRenderer's outer global-P camera transform.
+   */
+  getProjectedVisualVertices(): Array<QuadPoint & { p: number }> | null {
+    if (this.box3dCameraProjected || this.box3dWorldVertices || this.box3dFaceIndex !== undefined)
+      return null;
+    const { points, parallaxes } = this.getVisualProjection();
+    if (
+      points.length !== 4 ||
+      parallaxes.length !== 4 ||
+      points.some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y)) ||
+      parallaxes.some((p) => !Number.isFinite(p) || p <= 0)
+    )
+      return null;
+    return points.map((point, index) => ({ ...point, p: parallaxes[index] }));
+  }
+
+  private getVisualProjection(useEffectiveVertices: boolean = true): {
+    points: QuadPoint[];
+    parallaxes: number[];
+  } {
     // @ts-ignore
     const scene = this.scene;
     const camX = scene?.camera.x ?? 0;
     const camY = scene?.camera.y ?? 0;
     const globalP = this.parallax !== undefined ? this.parallax : 1.0;
     const vertices = useEffectiveVertices ? this.getEffectiveVertices() : this.vertices;
-    if (this.box3dCameraProjected) return vertices.map(({ x, y }) => ({ x, y }));
+    const authoredParallaxes = vertices.map((vertex) => (vertex.p ?? 1) * globalP);
+    if (this.box3dCameraProjected) {
+      return { points: vertices.map(({ x, y }) => ({ x, y })), parallaxes: authoredParallaxes };
+    }
 
     if (this.getPerspectiveProjectionStrength(scene) === 1) {
       const points: QuadPoint[] = [];
-      for (const vertex of vertices) {
-        const effectiveP = (vertex.p !== undefined ? vertex.p : 1.0) * globalP;
+      for (let index = 0; index < vertices.length; index++) {
+        const vertex = vertices[index];
+        const effectiveP = authoredParallaxes[index];
         if (!(effectiveP > 0 && effectiveP <= 1)) break;
         points.push({
           x: vertex.x - camX * (effectiveP - globalP),
           y: vertex.y - camY * (effectiveP - globalP),
         });
       }
-      if (points.length === vertices.length) return points;
+      if (points.length === vertices.length) return { points, parallaxes: authoredParallaxes };
     }
 
     const projection = this.getPerspectiveProjection(vertices);
-    if (projection) return projection.points;
-    return vertices.map((vertex) => {
-      const effectiveP = (vertex.p !== undefined ? vertex.p : 1.0) * globalP;
-      return {
-        x: vertex.x - camX * (effectiveP - globalP),
-        y: vertex.y - camY * (effectiveP - globalP),
-      };
-    });
+    if (projection) return { points: projection.points, parallaxes: projection.parallaxes };
+    return {
+      points: vertices.map((vertex, index) => ({
+        x: vertex.x - camX * (authoredParallaxes[index] - globalP),
+        y: vertex.y - camY * (authoredParallaxes[index] - globalP),
+      })),
+      parallaxes: authoredParallaxes,
+    };
   }
 
   private getPerspectiveStabilityOverride(points: QuadPoint[], useEffectiveVertices = true) {

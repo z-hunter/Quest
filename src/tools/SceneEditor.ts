@@ -1,4 +1,4 @@
-import { Entity } from '../entities/Entity';
+import { Entity, isStaticEntityType } from '../entities/Entity';
 import { Actor } from '../entities/Actor';
 import { SceneObject } from '../entities/SceneObject';
 import { Walkbox } from '../entities/Walkbox';
@@ -1005,7 +1005,7 @@ export class SceneEditor {
         newObj = Actor.fromJSON(this.game, { ...data, type: 'Actor', isPlayer: true });
       } else if (type === 'Folder') {
         newObj = Folder.fromData(this.game, data);
-      } else if (type === 'Static' || type === 'Entity') {
+      } else if (isStaticEntityType(type)) {
         newObj = Entity.fromJSON(this.game, data);
       }
       // Fallback
