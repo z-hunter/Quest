@@ -121,6 +121,8 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 
 React-based visual editor: scene tree (HierarchyPanel), properties inspector (PropertiesPanel), sprite sheet editor, walkbox/triggerbox painting tools.
 
+The video export tool uses the selected FPS for its timeline and exports an inclusive frame range with the selected step. The timeline and exporter share the frame count and boundary conversion in [`vetoolFrames.ts`](src/utils/vetoolFrames.ts). Each export seek targets the midpoint of the frame interval, limited by the clip duration for a partial last interval. The PNG row count and sprite JSON use the same export frame count.
+
 ### Box3D / 3D System Code Guide
 
 The detailed subsystem contract is [`3dSys.md`](3dSys.md). Start with these integration points:

@@ -1,6 +1,12 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { createRoot } from 'react-dom/client';
 import { saveProjectFile, readProjectFileExisting } from './platform/fileApi';
+import {
+  getVideoFrameCount,
+  getVideoFrameIndex,
+  getVideoFrameSampleTime,
+  MEDIA_TIME_PRECISION,
+} from './utils/vetoolFrames';
 import { calculateSpritesheetLayout } from './utils/vetoolLayout';
 import { FileBrowser } from './components/FileBrowser';
 import './index.css';
@@ -85,6 +91,7 @@ export function VetoolApp() {
   const pendingConfigRef = useRef<any>(null);
   const loadedLoopBoundsRef = useRef<{ start: number; end: number } | null>(null);
   const seekTimeoutRef = useRef<number | null>(null);
+  const isExportingRef = useRef(false);
 
   // Clear seek & hotkey timeouts on unmount
   useEffect(() => {
@@ -108,18 +115,14 @@ export function VetoolApp() {
     originalBox?: { x: number; y: number; w: number; h: number };
   }>({ action: 'none', startX: 0, startY: 0 });
 
-  const totalFrames = useMemo(() => {
-    if (!videoDuration) return 0;
-    return Math.floor(videoDuration * fps);
-  }, [videoDuration, fps]);
+  const totalFrames = getVideoFrameCount(videoDuration, fps);
+  const loopStartFrame = getVideoFrameIndex(loopStart, fps, totalFrames);
+  const loopEndFrame = getVideoFrameIndex(loopEnd, fps, totalFrames);
 
   // Reset cache when FPS or URL changes
   useEffect(() => {
-    if (videoDuration) {
-      const total = Math.max(1, Math.floor(videoDuration * fps));
-      frameCache.current = new Array(total).fill(null);
-    }
-  }, [fps, videoUrl, videoDuration]);
+    frameCache.current = new Array(totalFrames).fill(null);
+  }, [fps, videoUrl, totalFrames]);
 
   const setFrameIndex = (frame: number) => {
     setCurrentFrame(frame);
@@ -133,11 +136,13 @@ export function VetoolApp() {
   // Video playback loop & seek update
   useEffect(() => {
     const video = videoRef.current;
-    if (!video) return;
+    if (!video || !totalFrames || isExportingRef.current) return;
 
     let animFrame: number;
 
     const updateLoop = () => {
+      if (isExportingRef.current) return;
+
       if (!isPlaying) {
         drawCanvas(currentFrameRef.current);
         return;
@@ -147,19 +152,16 @@ export function VetoolApp() {
       const frameDuration = 1000 / fps;
       const elapsed = now - lastFrameTime.current;
 
-      const startFrame = Math.floor(loopStart * fps);
-      const endFrame = Math.floor(loopEnd * fps);
-
       let nextFrame = currentFrameRef.current;
       const stepDuration = frameDuration * stepSize;
       if (elapsed >= stepDuration) {
         nextFrame = currentFrameRef.current + stepSize;
-        if (nextFrame > endFrame || nextFrame < startFrame) {
-          nextFrame = startFrame;
+        if (nextFrame > loopEndFrame || nextFrame < loopStartFrame) {
+          nextFrame = loopStartFrame;
         }
       }
 
-      const isNextFrameCached = canCache.current && frameCache.current[nextFrame] !== null;
+      const isNextFrameCached = canCache.current && Boolean(frameCache.current[nextFrame]);
 
       if (isNextFrameCached) {
         if (elapsed >= stepDuration) {
@@ -178,12 +180,12 @@ export function VetoolApp() {
         if (!video.seeking) {
           if (video.currentTime >= loopEnd || video.currentTime < loopStart) {
             video.currentTime = loopStart;
-            nextFrame = startFrame;
+            nextFrame = loopStartFrame;
           } else {
-            const rawFrame = Math.floor(video.currentTime * fps);
-            const rel = rawFrame - startFrame;
+            const rawFrame = getVideoFrameIndex(video.currentTime, fps, totalFrames);
+            const rel = rawFrame - loopStartFrame;
             const snappedRel = Math.floor(rel / stepSize) * stepSize;
-            nextFrame = startFrame + snappedRel;
+            nextFrame = loopStartFrame + snappedRel;
           }
           setFrameIndex(nextFrame);
         }
@@ -200,14 +202,28 @@ export function VetoolApp() {
     } else {
       video.pause();
       // Seek video to current frame when pausing so user sees the correct frame
-      video.currentTime = currentFrameRef.current / fps;
+      if (!video.seeking) {
+        const frame = Math.min(currentFrameRef.current, totalFrames - 1);
+        const time = getVideoFrameSampleTime(frame, fps, videoDuration);
+        if (Math.abs(video.currentTime - time) > MEDIA_TIME_PRECISION) video.currentTime = time;
+      }
     }
 
     return () => {
       cancelAnimationFrame(animFrame);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isPlaying, loopStart, loopEnd, fps, stepSize]);
+  }, [
+    isPlaying,
+    loopStart,
+    loopEnd,
+    loopStartFrame,
+    loopEndFrame,
+    totalFrames,
+    videoDuration,
+    fps,
+    stepSize,
+  ]);
 
   // Seek event handler for video
   const handleSeeked = () => {
@@ -218,15 +234,13 @@ export function VetoolApp() {
       window.clearTimeout(seekTimeoutRef.current);
     }
 
-    const rawFrame = Math.floor(video.currentTime * fps);
-    const startFrame = Math.floor(loopStart * fps);
-    const endFrame = Math.floor(loopEnd * fps);
+    const rawFrame = getVideoFrameIndex(video.currentTime, fps, totalFrames);
 
     let frameIdx = rawFrame;
-    if (rawFrame >= startFrame && rawFrame <= endFrame) {
-      const rel = rawFrame - startFrame;
+    if (rawFrame >= loopStartFrame && rawFrame <= loopEndFrame) {
+      const rel = rawFrame - loopStartFrame;
       const snappedRel = Math.floor(rel / stepSize) * stepSize;
-      frameIdx = startFrame + snappedRel;
+      frameIdx = loopStartFrame + snappedRel;
     }
 
     setFrameIndex(frameIdx);
@@ -250,7 +264,7 @@ export function VetoolApp() {
     if (canCache.current && frameCache.current[frameIndex]) {
       ctx.drawImage(frameCache.current[frameIndex]!, 0, 0);
     } else if (!video.seeking) {
-      const currentVideoFrame = Math.floor(video.currentTime * fps);
+      const currentVideoFrame = getVideoFrameIndex(video.currentTime, fps, totalFrames);
       if (stepSize === 1 || currentVideoFrame === frameIndex) {
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
@@ -611,7 +625,7 @@ export function VetoolApp() {
     setFrameIndex(0);
 
     // Initialize frame cache
-    const total = Math.max(1, Math.floor(video.duration * fps));
+    const total = getVideoFrameCount(video.duration, fps);
     frameCache.current = new Array(total).fill(null);
     const volume = video.videoWidth * video.videoHeight * total;
     canCache.current = volume < 400_000_000; // Limit cache size to avoid browser OOM
@@ -638,6 +652,15 @@ export function VetoolApp() {
 
   // Helper utility to seek video asynchronously and wait for seeked event
   const seekVideo = (video: HTMLVideoElement, time: number): Promise<void> => {
+    const alreadyAtTarget = Math.abs(video.currentTime - time) <= MEDIA_TIME_PRECISION;
+    if (
+      !video.seeking &&
+      alreadyAtTarget &&
+      video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA
+    ) {
+      return Promise.resolve();
+    }
+
     return new Promise((resolve, reject) => {
       const onSeeked = () => {
         if (timeoutId) clearTimeout(timeoutId);
@@ -649,12 +672,14 @@ export function VetoolApp() {
         reject(new Error(`Seeking to ${time}s timed out.`));
       }, 5000);
       video.addEventListener('seeked', onSeeked);
-      video.currentTime = time;
+      if (!alreadyAtTarget || !video.seeking) video.currentTime = time;
     });
   };
 
   // EXPORT PROCESS
   const handleExport = React.useCallback(async () => {
+    if (isExportingRef.current) return;
+
     if (boxes.length === 0) {
       alert('Draw at least one bounding box to export.');
       return;
@@ -663,25 +688,20 @@ export function VetoolApp() {
     const video = videoRef.current;
     if (!video) return;
 
-    // Pause playback
-    setIsPlaying(false);
-    video.pause();
-
-    // Compute list of frame indexes to export
-    const frameTime = 1 / fps;
-    const startFrame = Math.floor(loopStart * fps);
-    const endFrame = Math.floor(loopEnd * fps);
-
-    const exportFrames: number[] = [];
-    for (let f = startFrame; f <= endFrame; f += stepSize) {
-      exportFrames.push(f);
-    }
-
-    if (exportFrames.length === 0) {
+    if (
+      totalFrames === 0 ||
+      loopStartFrame > loopEndFrame ||
+      !Number.isSafeInteger(stepSize) ||
+      stepSize < 1
+    ) {
       alert('Selected loop region contains 0 frames.');
       return;
     }
 
+    const frameCount = Math.floor((loopEndFrame - loopStartFrame) / stepSize) + 1;
+    isExportingRef.current = true;
+    setIsPlaying(false);
+    video.pause();
     setExportProgress(0);
     setExportStatusText('Initializing export...');
 
@@ -706,7 +726,7 @@ export function VetoolApp() {
         groups[targetPath].push(box);
       });
 
-      const totalSteps = Object.keys(groups).length * exportFrames.length;
+      const totalSteps = Object.keys(groups).length * frameCount;
       let completedSteps = 0;
 
       // Temporary frame canvas to hold cropped video frame
@@ -723,7 +743,7 @@ export function VetoolApp() {
 
         const { colX, totalWidth, totalHeight } = calculateSpritesheetLayout(
           groupBoxes.map((b) => ({ id: b.id, colIndex: b.colIndex, w: b.w, h: b.h })),
-          exportFrames.length
+          frameCount
         );
 
         // Create spritesheet canvas
@@ -737,12 +757,12 @@ export function VetoolApp() {
         sheetCtx.clearRect(0, 0, totalWidth, totalHeight);
 
         // Render each frame sequentially
-        for (let frameSeqIdx = 0; frameSeqIdx < exportFrames.length; frameSeqIdx++) {
-          const frameIdx = exportFrames[frameSeqIdx];
-          const time = frameIdx * frameTime;
+        for (let frameSeqIdx = 0; frameSeqIdx < frameCount; frameSeqIdx++) {
+          const frameIdx = loopStartFrame + frameSeqIdx * stepSize;
+          const time = getVideoFrameSampleTime(frameIdx, fps, videoDuration);
 
           setExportStatusText(
-            `Exporting spritesheet [${targetPath.split('/').pop()}]: frame ${frameSeqIdx + 1}/${exportFrames.length}...`
+            `Exporting spritesheet [${targetPath.split('/').pop()}]: frame ${frameSeqIdx + 1}/${frameCount}...`
           );
 
           // Seek and wait
@@ -786,7 +806,7 @@ export function VetoolApp() {
             y: 0,
             width: box.w,
             height: box.h,
-            frames: exportFrames.length,
+            frames: frameCount,
           };
 
           await saveProjectFile(spriteJsonPath, JSON.stringify(spriteData, null, 2));
@@ -798,6 +818,7 @@ export function VetoolApp() {
 
       setExportStatusText('Export complete! All files saved successfully.');
       setTimeout(() => {
+        isExportingRef.current = false;
         setExportProgress(null);
       }, 2000);
     } catch (err: any) {
@@ -806,9 +827,20 @@ export function VetoolApp() {
         succeededGroups.length > 0 ? ` Succeeded groups: ${succeededGroups.join(', ')}.` : '';
       const interruptedText = currentGroup ? ` Interrupted group: ${currentGroup}.` : '';
       alert(`Export failed: ${err.message || String(err)}.${succeededText}${interruptedText}`);
+      isExportingRef.current = false;
       setExportProgress(null);
     }
-  }, [boxes, fps, loopStart, loopEnd, stepSize, videoWidth, videoHeight]);
+  }, [
+    boxes,
+    fps,
+    loopStartFrame,
+    loopEndFrame,
+    totalFrames,
+    stepSize,
+    videoDuration,
+    videoWidth,
+    videoHeight,
+  ]);
 
   // CONFIGURATION SAVE / LOAD
   const handleOpenSaveConfig = React.useCallback(() => {
@@ -906,6 +938,11 @@ export function VetoolApp() {
   // Keyboard navigation & playback loop
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (isExportingRef.current) {
+        e.preventDefault();
+        return;
+      }
+
       // Ignore if user is inside an input/select/textarea field
       if (
         document.activeElement instanceof HTMLInputElement ||
@@ -1147,11 +1184,17 @@ export function VetoolApp() {
                     type="range"
                     className="vetool-timeline-slider"
                     min={0}
-                    max={totalFrames - 1}
+                    max={Math.max(0, totalFrames - 1)}
                     value={currentFrame}
                     onChange={(e) => {
-                      if (videoRef.current) {
-                        videoRef.current.currentTime = Number(e.target.value) / fps;
+                      if (videoRef.current && totalFrames) {
+                        const frame = Number(e.target.value);
+                        setFrameIndex(frame);
+                        videoRef.current.currentTime = getVideoFrameSampleTime(
+                          frame,
+                          fps,
+                          videoDuration
+                        );
                         setIsPlaying(false);
                       }
                     }}
@@ -1162,7 +1205,7 @@ export function VetoolApp() {
                 <div className="vetool-timeline-readout">
                   <span>
                     LOOP START: <span className="ui-text-accent-cyan">{loopStart.toFixed(3)}s</span>{' '}
-                    (F: {Math.floor(loopStart * fps)})
+                    (F: {loopStartFrame})
                   </span>
                   <span className="ui-text-bright ui-font-bold">
                     TIME: {videoRef.current ? videoRef.current.currentTime.toFixed(3) : '0.000'}s /{' '}
@@ -1170,7 +1213,7 @@ export function VetoolApp() {
                   </span>
                   <span>
                     LOOP END: <span className="ui-text-accent-red">{loopEnd.toFixed(3)}s</span> (F:{' '}
-                    {Math.floor(loopEnd * fps)})
+                    {loopEndFrame})
                   </span>
                 </div>
               </div>
