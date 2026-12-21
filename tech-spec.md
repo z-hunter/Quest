@@ -199,6 +199,8 @@ For unchanged `source-over` Box3D content, `SceneRenderer.renderCachedBox3DLayer
 
 All authored positions use world coordinates. Camera motion, not assignment of a P value, is what should make an object move relative to the screen.
 
+Mirror **Reflection zoom** (`reflectionScale`, 0.5–2, default 1) scales the projected image uniformly about the aperture center before registration offset and clipping. **Preserve sprite proportions** (`preserveSpriteAspect`, default off) corrects the reflected Actor/Static billboard aspect ratio while keeping the feet anchor fixed; it does not change Quad projection or floor perspective. The host frame, source viewport and optical plane retain their geometry. **Render scale** controls the resolution of the reflection texture. Sprite aspect preservation is separate from reflection zoom.
+
 #### Ordinary Entity / Actor / Static
 
 Ctrl-S creates a Static prop, which uses the ordinary `Entity` runtime/serialized type; consumers that accept Static props must accept both `Entity` and legacy `Static` through `isStaticEntityType`.

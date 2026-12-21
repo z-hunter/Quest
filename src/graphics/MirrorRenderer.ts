@@ -343,6 +343,8 @@ export class MirrorRenderer {
         component.viewport,
         component.vertexMap,
         component.registrationOffset,
+        component.reflectionScale,
+        component.preserveSpriteAspect,
         component.heightOffset,
         component.enabled,
         component.actorSideMode,

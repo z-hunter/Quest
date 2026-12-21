@@ -625,6 +625,7 @@ export const SectionComponents: React.FC = () => {
                   reflectStatics: true,
                   reflectQuads: true,
                   renderScale: 1,
+                  reflectionScale: 1,
                   updateMode: 'everyFrame',
                 });
               } else if (type === 'Entry') {
@@ -1190,6 +1191,36 @@ export const SectionComponents: React.FC = () => {
                     {field}
                   </label>
                 ))}
+                <label className="e-label">
+                  <input
+                    type="checkbox"
+                    aria-label="Preserve sprite proportions"
+                    checked={comp.preserveSpriteAspect === true}
+                    onChange={(e) => {
+                      comp.preserveSpriteAspect = e.target.checked;
+                      incrementObjectVersion();
+                    }}
+                  />{' '}
+                  Preserve sprite proportions
+                </label>
+                <div className="e-row">
+                  <label className="e-label">Reflection zoom</label>
+                  <input
+                    className="e-input"
+                    type="number"
+                    min={0.5}
+                    max={2}
+                    step={0.05}
+                    aria-label="Mirror reflection zoom"
+                    value={comp.reflectionScale ?? 1}
+                    onChange={(e) => {
+                      const value = e.target.valueAsNumber;
+                      if (!Number.isFinite(value)) return;
+                      comp.reflectionScale = Math.min(2, Math.max(0.5, value));
+                      incrementObjectVersion();
+                    }}
+                  />
+                </div>
                 <div className="e-row">
                   <label className="e-label">Render scale</label>
                   <select

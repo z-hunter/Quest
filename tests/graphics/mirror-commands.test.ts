@@ -124,4 +124,50 @@ describe('mirror draw commands', () => {
     expect(source.x).toBe(0);
     expect(source.y).toBe(0);
   });
+
+  it('scales reflected geometry about the aperture center before registration', () => {
+    const { game, scene } = createSceneFixture();
+    const host = new Entity(game, 0, 100, 400, 400, 'mirror');
+    host.parallax = 0.5;
+    const component: MirrorComponent = {
+      type: 'Mirror',
+      viewport: { kind: 'linked', targetName: host.name },
+      vertexMap: [0, 1, 2, 3],
+      heightOffset: 0,
+      reflectActors: true,
+      reflectStatics: true,
+      reflectQuads: true,
+      renderScale: 1,
+      updateMode: 'everyFrame',
+    };
+    host.components = [component];
+    scene.addEntity(host);
+    scene.addEntity(new Entity(game, 0, 0, 40, 60, 'source'));
+    const view = { center: { x: 320, y: 180 }, camera: { x: 0, y: 0 }, zoom: 1 };
+    const baseline = buildMirrorCommands(scene, host, component, view)!;
+    const center = baseline.aperture.reduce(
+      (sum, { screen }) => ({ x: sum.x + screen.x / 4, y: sum.y + screen.y / 4 }),
+      { x: 0, y: 0 }
+    );
+    const original = baseline.commands[0].corners.map(({ screen }) => screen);
+
+    component.reflectionScale = 1;
+    expect(
+      buildMirrorCommands(scene, host, component, view)?.commands[0].corners.map(
+        ({ screen }) => screen
+      )
+    ).toEqual(original);
+    component.reflectionScale = 2;
+    component.registrationOffset = { x: 7, y: -3 };
+    const scaled = buildMirrorCommands(scene, host, component, view)!;
+    expect(scaled.aperture.map(({ screen }) => screen)).toEqual(
+      baseline.aperture.map(({ screen }) => screen)
+    );
+    expect(scaled.commands[0].corners.map(({ screen }) => screen)).toEqual(
+      original.map(({ x, y }) => ({
+        x: center.x + (x - center.x) * 2 + 7,
+        y: center.y + (y - center.y) * 2 - 3,
+      }))
+    );
+  });
 });

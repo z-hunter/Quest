@@ -39,6 +39,7 @@ describe('Mirror editor controls', () => {
       reflectStatics: true,
       reflectQuads: true,
       renderScale: 1,
+      reflectionScale: 1,
       updateMode: 'everyFrame',
     };
     host.components = [component];
@@ -128,6 +129,27 @@ describe('Mirror editor controls', () => {
     });
     expect(component.actorView).toBeUndefined();
     expect(component.actorSideMode).toBe('mirroredScreen');
+    const preserveAspect = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Preserve sprite proportions"]'
+    )!;
+    expect(preserveAspect.checked).toBe(false);
+    act(() => {
+      preserveAspect.click();
+    });
+    expect(component.preserveSpriteAspect).toBe(true);
+    const reflectionScale = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Mirror reflection zoom"]'
+    )!;
+    expect(reflectionScale.value).toBe('1');
+    act(() => {
+      Object.getOwnPropertyDescriptor(domWindow.HTMLInputElement.prototype, 'value')?.set?.call(
+        reflectionScale,
+        '1.5'
+      );
+      reflectionScale.dispatchEvent(new domWindow.Event('input', { bubbles: true }));
+      reflectionScale.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
+    });
+    expect(component.reflectionScale).toBe(1.5);
     const registrationX = container.querySelector<HTMLInputElement>(
       'input[aria-label="Mirror registration offset X"]'
     )!;

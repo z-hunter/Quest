@@ -5,6 +5,7 @@ import {
   alignMirrorBillboardToAnchorDepth,
   reflectAndProjectPolygon,
   reflectMirrorPoint,
+  preserveProjectedBillboardAspect,
 } from '../../src/graphics/MirrorProjection';
 import type { MirrorPlane } from '../../src/utils/MirrorMath';
 
@@ -14,6 +15,33 @@ const corners = (points: Array<{ x: number; y: number; z: number }>): MirrorFram
 const view = { center: { x: 320, y: 180 }, zoom: 1 };
 
 describe('reflectAndProjectPolygon', () => {
+  it('preserves billboard aspect by resizing horizontal pairs around their midpoints', () => {
+    const points = [
+      { x: 0, y: 0 },
+      { x: 12, y: 0 },
+      { x: 12, y: 10 },
+      { x: 0, y: 10 },
+    ];
+    const source = [
+      { x: 0, y: -10, z: 10 },
+      { x: 10, y: -10, z: 10 },
+      { x: 10, y: 0, z: 10 },
+      { x: 0, y: 0, z: 10 },
+    ];
+    const result = preserveProjectedBillboardAspect(points, source)!;
+    expect(result[0].x).toBe(1);
+    expect(result[1].x).toBe(11);
+    expect(result[2].x).toBe(11);
+    expect(result[3].x).toBe(1);
+    expect(result[2].y).toBe(10);
+    expect(result[3].y).toBe(10);
+    expect(
+      preserveProjectedBillboardAspect(
+        points,
+        source.map((point) => ({ ...point, x: point.x * 10 }))
+      )
+    ).toBeNull();
+  });
   it('reflects vertical extent through a horizontal plane without an extra flip', () => {
     const horizontal: MirrorPlane = { point: { x: 0, y: 1, z: 0 }, normal: { x: 0, y: -1, z: 0 } };
     const result = reflectAndProjectPolygon(

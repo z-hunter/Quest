@@ -1310,8 +1310,8 @@
         "relation": "in"
       },
       "parallax": 0.5193520019165566,
-      "x": -33.101947074615886,
-      "y": 45.84217617298463,
+      "x": -32.49679295584849,
+      "y": 45.78943875461639,
       "width": 7.036352619246421,
       "height": 7.036352619246421,
       "baseWidth": 159.25883832165147,
@@ -2545,6 +2545,7 @@
         {
           "type": "Mirror",
           "enabled": true,
+          "preserveSpriteAspect": true,
           "actorSideMode": "mirroredScreen",
           "actorView": "apertureObserver",
           "actorProfileAngle": 4,
@@ -2590,13 +2591,13 @@
           "p": 0.6084058411384444
         },
         {
-          "x": 152.39410301788513,
-          "y": 144.97719570114327,
+          "x": 149,
+          "y": 143,
           "p": 0.6058969821149696
         },
         {
           "x": 100,
-          "y": 103,
+          "y": 106,
           "p": 0.5833172509036957
         }
       ],
@@ -2680,17 +2681,17 @@
         "parentNodeId": "cor_floor_right",
         "relation": "on"
       },
-      "parallax": 0.5979950799647291,
-      "x": 121.39159256500656,
-      "y": 144.04121127912293,
-      "width": 42.56563987730856,
-      "height": 102.10001457057122,
+      "parallax": 0.567243225784445,
+      "x": 80.20404717460059,
+      "y": 111.96337852842063,
+      "width": 30.50199978069727,
+      "height": 73.16358055505088,
       "baseWidth": 148,
       "baseHeight": 355,
       "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
       "filled": true,
-      "scale": 0.2876056748466795,
+      "scale": 0.20609459311281939,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",

@@ -348,7 +348,11 @@ describe('MirrorRenderer', () => {
       now = 2;
       expect(renderer.draw(ctx, scene, host, component)).toBe(true);
       expect(sourceRenderer.render).toHaveBeenCalledTimes(2);
-      expect(renderer.getDiagnostics(host)?.updates).toBe(2);
+      component.reflectionScale = 1.5;
+      now = 3;
+      expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+      expect(sourceRenderer.render).toHaveBeenCalledTimes(3);
+      expect(renderer.getDiagnostics(host)?.updates).toBe(3);
     }
   );
 });

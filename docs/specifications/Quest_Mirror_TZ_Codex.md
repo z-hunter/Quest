@@ -188,6 +188,7 @@ Apply each reflected entity's ordinary visual properties while building reflecti
 - No recursion; never call full SceneRenderer.render from mirror pass. Reuse canvases per mirror, reallocate only on size change (bucket dimensions if useful). Release references when component/scene removed. Avoid full-frame offscreen targets and per-frame GPU->CPU pixel reads on default path.
 - Skip host fully outside main canvas, invisible/disabled/back-facing, invalid or subpixel collapsed. Source entities are independently culled only against reflection region.
 - `renderScale` default 1 at logical resolution, options 0.25/0.5/1/2 or sensible numeric range. Clamp dimensions/pixel budget to avoid huge allocations. Use actual crop even at extreme zoom, no full bounding rectangle outside screen allocation. Nearest/smooth according to existing texture policy.
+- `reflectionScale` default 1, range 0.5–2. Uniformly zoom reflected content around the aperture center; this optical zoom is distinct from `renderScale`, which controls raster resolution.
 - `updateMode`: every frame (default), on change, 30 FPS, 15 FPS. On-change needs dependencies: source visibility/geometry/frame/assets/visual mods/layer, viewport/bindings/host geometry, camera/zoom, target dimensions, effective depth scaling. If reliable dirty tracking unavailable, conservatively redraw; no stale texture. Rate-limited animation may reuse previous image, but current aperture/occlusion must remain valid; on camera/host/viewport transform changes refresh immediately or reproject correctly, no old screen crop pasted at wrong position.
 - Missing references/invalid geometry: normal host visual fallback, warning in editor, no runtime exception. Avoid spam logs. Add diagnostics for visible mirrors, candidate/drawn count, target pixels, updates/cache skips and measured CPU pass times where appropriate. CPU submission timings not GPU completion timings; do not invent performance numbers.
 
@@ -210,6 +211,7 @@ interface MirrorComponent {
   reflectStatics: boolean; // true
   reflectQuads: boolean; // true
   renderScale: number; // 1
+  reflectionScale?: number; // 1; uniform optical zoom around aperture center, 0.5–2
   updateMode: 'everyFrame' | 'onChange' | 'fps30' | 'fps15';
 }
 ```

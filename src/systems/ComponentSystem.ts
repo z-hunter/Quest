@@ -207,6 +207,10 @@ export interface MirrorComponent {
   vertexMap: [number, number, number, number];
   /** Logical-canvas calibration applied to reflected content before aperture clipping. */
   registrationOffset?: { x?: number; y?: number };
+  /** Uniformly scales projected reflection geometry around the aperture center. */
+  reflectionScale?: number;
+  /** Matches reflected Actor and Static screen width to their source billboard aspect. */
+  preserveSpriteAspect?: boolean;
   heightOffset: number;
   reflectActors: boolean;
   reflectStatics: boolean;

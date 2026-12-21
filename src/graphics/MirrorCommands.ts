@@ -16,6 +16,7 @@ import {
   alignMirrorBillboardToAnchorDepth,
   reflectAndProjectPolygon,
   reflectMirrorPoint,
+  preserveProjectedBillboardAspect,
 } from './MirrorProjection';
 import { resolveMirrorOpticalPlane, resolveMirrorViewport } from './MirrorViewport';
 import { createMirrorViewportFrame } from './MirrorViewportGeometry';
@@ -88,7 +89,26 @@ export function buildMirrorCommands(
       ? (projectApertureMidpoint(aperture, plane) ?? observer)
       : observer;
   const apertureScreen = aperture.map(({ screen }) => screen);
+  const scale =
+    typeof component.reflectionScale === 'number' && Number.isFinite(component.reflectionScale)
+      ? Math.max(0.5, Math.min(2, component.reflectionScale))
+      : 1;
+  const { x: offsetX = 0, y: offsetY = 0 } = component.registrationOffset ?? {};
   const commands: MirrorDrawCommand[] = [];
+  if (!Number.isFinite(offsetX) || !Number.isFinite(offsetY)) return { aperture, commands };
+  const transform = scale !== 1 || offsetX !== 0 || offsetY !== 0;
+  const scaleOrigin =
+    scale !== 1
+      ? apertureScreen.reduce(
+          (sum, point) => ({
+            x: sum.x + point.x / apertureScreen.length,
+            y: sum.y + point.y / apertureScreen.length,
+          }),
+          { x: 0, y: 0 }
+        )
+      : { x: 0, y: 0 };
+  const shiftX = offsetX + scaleOrigin.x * (1 - scale);
+  const shiftY = offsetY + scaleOrigin.y * (1 - scale);
   for (const candidate of selectMirrorCandidates(scene, host, viewport, plane, view)) {
     let actorVisual: MirrorActorVisual | undefined;
     if (candidate.source instanceof Actor && resolveActorVisual) {
@@ -158,16 +178,19 @@ export function buildMirrorCommands(
       billboardAnchor ? undefined : approachAxis,
       billboardAnchor
     );
-    let projectedPoints = reflected?.points;
-    if (reflected && component.registrationOffset) {
-      const { x = 0, y = 0 } = component.registrationOffset;
-      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
-      if (x !== 0 || y !== 0) {
-        projectedPoints = reflected.points.map((point) => ({ x: point.x + x, y: point.y + y }));
-      }
-    }
-    if (!reflected || !projectedPoints || !doPolygonsIntersect2D(apertureScreen, projectedPoints))
-      continue;
+    if (!reflected) continue;
+    const aspectPoints =
+      component.preserveSpriteAspect === true &&
+      (candidate.source instanceof Actor || isStaticEntityType(candidate.source.type))
+        ? (preserveProjectedBillboardAspect(
+            reflected.points,
+            sourceCorners.map(({ point }) => point)
+          ) ?? reflected.points)
+        : reflected.points;
+    const projectedPoints = transform
+      ? aspectPoints.map(({ x, y }) => ({ x: x * scale + shiftX, y: y * scale + shiftY }))
+      : aspectPoints;
+    if (!doPolygonsIntersect2D(apertureScreen, projectedPoints)) continue;
     const corners = projectedPoints.map((screen, index) => ({
       screen,
       point: reflected.points3D[index],

@@ -25,6 +25,49 @@ export interface MirrorBillboardAnchor {
   target: Vector3;
 }
 
+/** Corrects radial projection width while keeping the reflected feet and vertical extent. */
+export function preserveProjectedBillboardAspect(
+  points: readonly Point2D[],
+  source: readonly Vector3[]
+): Point2D[] | null {
+  if (points.length !== 4 || source.length !== 4) return null;
+  const length3 = (a: Vector3, b: Vector3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+  const sourceWidth = (length3(source[0], source[1]) + length3(source[3], source[2])) / 2;
+  const sourceHeight = (length3(source[0], source[3]) + length3(source[1], source[2])) / 2;
+  const width = (Math.abs(points[0].x - points[1].x) + Math.abs(points[3].x - points[2].x)) / 2;
+  const height = (Math.abs(points[0].y - points[3].y) + Math.abs(points[1].y - points[2].y)) / 2;
+  const targetWidth = height * (sourceWidth / sourceHeight);
+  const scale = targetWidth / width;
+  if (
+    ![sourceWidth, sourceHeight, width, height, scale].every(Number.isFinite) ||
+    sourceWidth <= MIN_DEPTH ||
+    sourceHeight <= MIN_DEPTH ||
+    width <= MIN_DEPTH ||
+    height <= MIN_DEPTH ||
+    scale < 0.5 ||
+    scale > 2
+  )
+    return null;
+  return [
+    {
+      x: (points[0].x + points[1].x) / 2 + ((points[0].x - points[1].x) * scale) / 2,
+      y: points[0].y,
+    },
+    {
+      x: (points[0].x + points[1].x) / 2 - ((points[0].x - points[1].x) * scale) / 2,
+      y: points[1].y,
+    },
+    {
+      x: (points[2].x + points[3].x) / 2 + ((points[2].x - points[3].x) * scale) / 2,
+      y: points[2].y,
+    },
+    {
+      x: (points[2].x + points[3].x) / 2 - ((points[2].x - points[3].x) * scale) / 2,
+      y: points[3].y,
+    },
+  ];
+}
+
 /** Keeps billboard width on one side of the mirror when its sampled feet remain in front. */
 export function alignMirrorBillboardToAnchorDepth(
   points: readonly Vector3[],
