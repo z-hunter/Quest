@@ -127,7 +127,7 @@ describe('Scene interaction text layer', () => {
     }
   });
 
-  it('ignores a zero-opacity portal Quad for hover and click input', () => {
+  it('lets pointer input pass through a zero-opacity portal Quad to an underlying portal', () => {
     const fixture = createSceneFixture();
     const door = new QuadObject(fixture.game, 'door');
     door.vertices = [
@@ -136,17 +136,24 @@ describe('Scene interaction text layer', () => {
       { x: 20, y: 5, p: 1 },
       { x: -20, y: 5, p: 1 },
     ];
-    door.opacity = 0;
+    door.layer = 1;
     door.components = [{ type: 'Exit', portal: true, targetSceneId: 'other' }];
     fixture.scene.addEntity(door);
+
+    const overlay = new QuadObject(fixture.game, 'transparent_portal');
+    overlay.vertices = door.vertices.map((vertex) => ({ ...vertex }));
+    overlay.opacity = 0;
+    overlay.layer = 2;
+    overlay.components = [{ type: 'Exit', portal: true, targetSceneId: 'blocked' }];
+    fixture.scene.addEntity(overlay);
 
     const x = GAME_DESIGN_WIDTH / 2;
     const y = GAME_DESIGN_HEIGHT / 2 - 5;
     const activate = vi.spyOn(ComponentSystem, 'handleActivation').mockReturnValue(true);
     try {
-      expect(fixture.scene.checkHover(x, y)).toBeNull();
+      expect(fixture.scene.checkHover(x, y)).toBe('back');
       handleSceneClick(fixture.scene, x, y);
-      expect(activate).not.toHaveBeenCalled();
+      expect(activate).toHaveBeenCalledExactlyOnceWith(door, fixture.scene, 0, undefined);
     } finally {
       activate.mockRestore();
     }
