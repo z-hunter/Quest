@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Mirror Actor pixel probe</title>
+    <style>
+      body { margin: 16px; background: #222; color: #eee; font: 14px monospace; }
+      canvas { display: block; image-rendering: pixelated; }
+      pre { white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Mirror Actor pixel probe</h1>
+    <canvas id="scene" width="160" height="80"></canvas>
+    <pre id="result" role="status">running</pre>
+    <script type="module" src="./mirror-actor-pixel.ts"></script>
+  </body>
+</html>

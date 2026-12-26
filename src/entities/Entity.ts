@@ -3,8 +3,14 @@ import type { IGame } from '../core/IGame';
 import { SceneObject } from './SceneObject';
 import { Theme } from '../utils/Theme';
 import type { SpatialPlacement } from '../scene/spatialTypes';
+import { createCanvasFilter } from '../graphics/CanvasVisuals';
 
 export type EntityDepthSortMode = 'manual' | 'parallax' | 'y';
+
+/** Static scene props serialize as Entity; Static remains accepted for legacy data. */
+export function isStaticEntityType(type: string): boolean {
+  return type === 'Static' || type === 'Entity';
+}
 
 export interface EntityData {
   type: string;
@@ -116,6 +122,22 @@ export class Entity extends SceneObject {
     return this.height * this.getBoundSurfaceZoomScale();
   }
 
+  getRenderedSize(): { width: number; height: number } {
+    const zoomScale = this.getBoundSurfaceZoomScale();
+    return { width: this.width * zoomScale, height: this.height * zoomScale };
+  }
+
+  getDynamicCanvasSource(): HTMLCanvasElement | OffscreenCanvas | null {
+    const source = this.dynamicCanvasSource;
+    return source &&
+      Number.isFinite(source.width) &&
+      source.width > 0 &&
+      Number.isFinite(source.height) &&
+      source.height > 0
+      ? source
+      : null;
+  }
+
   get colliderWidth(): number {
     return this._baseColliderWidth * this.scale * this.getBoundSurfaceZoomScale();
   }
@@ -147,6 +169,7 @@ export class Entity extends SceneObject {
   visible: boolean;
   spriteName: string | null;
   image: HTMLImageElement | null;
+  dynamicCanvasSource: HTMLCanvasElement | OffscreenCanvas | null = null;
   scale: number;
   refScale: number;
   modelScale: number;
@@ -422,13 +445,17 @@ export class Entity extends SceneObject {
     ctx: CanvasRenderingContext2D,
     visualMods?: Partial<
       Pick<Entity, 'opacity' | 'blur' | 'brightness' | 'saturation' | 'contrast' | 'hueShift'>
-    >
+    >,
+    options?: {
+      skipViewportCulling?: boolean;
+      skipEditor?: boolean;
+      blendMode?: GlobalCompositeOperation;
+    }
   ): void {
     if (!this.visible) return;
 
-    const zoomScale = this.getBoundSurfaceZoomScale();
-    const width = this.width * zoomScale;
-    const height = this.height * zoomScale;
+    const { width, height } = this.getRenderedSize();
+    const canvasSource = this.getDynamicCanvasSource();
 
     // Save Context State
     ctx.save();
@@ -441,18 +468,15 @@ export class Entity extends SceneObject {
     const contrast = visualMods?.contrast ?? this.contrast;
     const hueShift = visualMods?.hueShift ?? this.hueShift;
     if (opacity < 1.0) ctx.globalAlpha = opacity;
-    if (this.blendMode !== 'source-over') ctx.globalCompositeOperation = this.blendMode;
+    const blendMode = options?.blendMode ?? this.blendMode;
+    if (options?.blendMode !== undefined || blendMode !== 'source-over')
+      ctx.globalCompositeOperation = blendMode;
 
-    let filterStr = '';
-    if (blur > 0) filterStr += `blur(${blur}px) `;
-    if (brightness !== 1.0) filterStr += `brightness(${brightness}) `;
-    if (saturation !== 1.0) filterStr += `saturate(${saturation}) `;
-    if (contrast !== 1.0) filterStr += `contrast(${contrast}) `;
-    if (hueShift !== 0) filterStr += `hue-rotate(${hueShift}deg) `;
-    if (filterStr) ctx.filter = filterStr.trim();
+    const filterStr = createCanvasFilter(blur, brightness, saturation, contrast, hueShift);
+    if (filterStr) ctx.filter = filterStr;
 
     // Viewport Culling
-    if (this.scene && this.scene.camera && ctx.canvas) {
+    if (!options?.skipViewportCulling && this.scene && this.scene.camera && ctx.canvas) {
       const cam = this.scene.camera;
       const zoom = cam.zoom;
       // Parallax P
@@ -490,7 +514,16 @@ export class Entity extends SceneObject {
       }
     }
 
-    if (this.animator && this.animator.getCurrentFrame()) {
+    if (canvasSource) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(this.x - width / 2, this.y - height, width, height);
+      ctx.clip();
+      ctx.translate(this.x, this.y - height / 2);
+      ctx.scale(this.flipX ? -1 : 1, this.flipY ? -1 : 1);
+      ctx.drawImage(canvasSource, -width / 2, -height / 2, width, height);
+      ctx.restore();
+    } else if (this.animator && this.animator.getCurrentFrame()) {
       const frame = this.animator.getCurrentFrame();
       if (frame && this.image && this.image.complete) {
         ctx.save();
@@ -526,7 +559,7 @@ export class Entity extends SceneObject {
     // Restore Context State (resets alpha, blend, filter)
     ctx.restore();
 
-    if (this.game.editor?.enabled) {
+    if (!options?.skipEditor && this.game.editor?.enabled) {
       const colliderWidth = this.colliderWidth;
       const colliderHeight = this.colliderHeight;
       const transform = ctx.getTransform?.();
@@ -535,7 +568,11 @@ export class Entity extends SceneObject {
         : (this.scene?.camera.zoom ?? 1);
       const pixel = 1 / (zoom || 1);
       ctx.save();
-      if (!this.animator?.getCurrentFrame() && !(this.image?.complete && this.image.naturalWidth)) {
+      if (
+        !canvasSource &&
+        !this.animator?.getCurrentFrame() &&
+        !(this.image?.complete && this.image.naturalWidth)
+      ) {
         ctx.fillStyle = Theme.mainColor;
         ctx.fillRect(this.x - 2 * pixel, this.y - 2 * pixel, 4 * pixel, 4 * pixel);
       }

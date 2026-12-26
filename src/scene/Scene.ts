@@ -755,6 +755,23 @@ export class Scene {
     object.name = nextName;
     const allObjects = [...this.entities, ...this.walkbox, ...this.triggerboxes, ...this.folders];
     allObjects.forEach((candidate) => {
+      for (const component of candidate.components ?? []) {
+        if (component.type !== 'Mirror') continue;
+        const viewport = component.viewport;
+        if (viewport?.kind === 'linked' && viewport.targetName === previousName) {
+          viewport.targetName = nextName;
+        } else if (viewport?.kind === 'manual') {
+          for (const vertex of viewport.vertices ?? []) {
+            if (vertex.binding?.targetName === previousName) vertex.binding.targetName = nextName;
+          }
+        }
+        if (
+          component.opticalPlane?.kind === 'linkedQuad' &&
+          component.opticalPlane.targetName === previousName
+        ) {
+          component.opticalPlane.targetName = nextName;
+        }
+      }
       if (candidate === object || candidate.spatial?.parentNodeId !== previousName) return;
       candidate.spatial = {
         ...(candidate.spatial || {}),
@@ -842,10 +859,10 @@ export class Scene {
     this.dropAnimations = this.dropAnimations.filter((anim) => anim.entity !== entity);
   }
 
-  findEntity(name: string): Entity | undefined {
+  findEntity(name: string, includeDisabled = false): Entity | undefined {
     const normalized = name.toUpperCase();
     return this.entities.find((e) => {
-      if (e.disabled) return false;
+      if (e.disabled && !includeDisabled) return false;
       return (
         e.name.toUpperCase() === normalized ||
         (e.customName && e.customName.toUpperCase() === normalized)

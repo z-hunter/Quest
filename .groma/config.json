@@ -26,13 +26,8 @@
     },
     {
       "id": "python",
-      "source": "@groma/scanner-python@0.2.4",
-      "include": [
-        "**/*.py",
-        "**/pyproject.toml",
-        "**/setup.cfg",
-        "**/requirements.txt"
-      ],
+      "source": "@groma/scanner-python@0.2.5",
+      "include": ["**/*.py", "**/pyproject.toml", "**/setup.cfg", "**/requirements.txt"],
       "exclude": [
         ".venv/",
         "venv/",
@@ -72,19 +67,13 @@
     },
     {
       "id": "rust",
-      "source": "@groma/scanner-rust@0.2.6",
-      "include": [
-        "**/*.rs",
-        "**/Cargo.toml"
-      ],
-      "exclude": [
-        "target/",
-        "vendor/"
-      ]
+      "source": "@groma/scanner-rust@0.2.7",
+      "include": ["**/*.rs", "**/Cargo.toml"],
+      "exclude": ["target/", "vendor/"]
     },
     {
       "id": "typescript",
-      "source": "@groma/scanner-typescript@0.2.7",
+      "source": "@groma/scanner-typescript@0.2.8",
       "include": [
         "**/*.ts",
         "**/*.tsx",
@@ -114,7 +103,6 @@
       "version": "1.57.4"
     }
   ],
-  "webHost": "127.0.0.1",
   "exclude": [
     "/tests/",
     "/scripts/",
@@ -124,5 +112,6 @@
     "/vite.config.ts",
     "/vitest.config.ts",
     "/eslint.config.js"
-  ]
+  ],
+  "webHost": "127.0.0.1"
 }

@@ -28,3 +28,4 @@ Game constructs the player Parser and NPC Puppet Master with the selected LLM pr
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/systems/InventoryManager.ts](../../../../../../src/systems/InventoryManager.ts) | Owns and exposes inventory manager | TypeScript |
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/systems/SaveManager.ts](../../../../../../src/systems/SaveManager.ts) | Delegates save and load operations | TypeScript |
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/core/Input.ts](../../../../../../src/core/Input.ts) | Reads player input state | TypeScript |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/core/ScriptRegistry.ts](../../../../../../src/core/ScriptRegistry.ts) | Ticks active scripts | Game frame update |

@@ -4,7 +4,9 @@ import { Select } from '../../common/Select';
 
 import { SceneObject } from '../../../entities/SceneObject';
 import { Actor } from '../../../entities/Actor';
-import { Entity } from '../../../entities/Entity';
+import { Entity, isStaticEntityType } from '../../../entities/Entity';
+import { captureMirrorFrameCorners } from '../../../graphics/MirrorFrame';
+import { isValidMirrorVertexMap } from '../../../utils/MirrorMath';
 import { VISUAL_VALUE_KEYS } from '../../../systems/VisualModTypes';
 import { StateEventSystem } from '../../../systems/StateEventSystem';
 import {
@@ -514,6 +516,8 @@ export const SectionComponents: React.FC = () => {
         <div className="properties-section-actions">
           <Select
             className="compact-action-select header-dropdown"
+            filterable
+            dropdownMaxHeight="340px"
             options={[
               ...(isSceneRoot
                 ? [
@@ -536,7 +540,11 @@ export const SectionComponents: React.FC = () => {
                     { value: 'Exit', label: 'Exit (Transition)' },
                     { value: 'Portal', label: 'Portal (Linked Transition)' },
                     { value: 'Entry', label: 'Entry (Spawn Point)' },
-                    ...(selectedObjectType === 'Static' || selectedObjectType === 'Entity'
+                    ...((isStaticEntityType(selectedObjectType) || selectedObjectType === 'Quad') &&
+                    !(o.components || []).some((component: any) => component?.type === 'Mirror')
+                      ? [{ value: 'Mirror', label: 'Mirror' }]
+                      : []),
+                    ...(isStaticEntityType(selectedObjectType)
                       ? [{ value: 'Actor', label: 'Actor' }]
                       : []),
                     ...(selectedObjectType === 'Quad'
@@ -605,6 +613,20 @@ export const SectionComponents: React.FC = () => {
                   entryDirection: 'down',
                   exitSound: '',
                   entrySound: '',
+                });
+              } else if (type === 'Mirror') {
+                o.components.unshift({
+                  type: 'Mirror',
+                  enabled: true,
+                  viewport: { kind: 'linked', targetName: o.name },
+                  vertexMap: [0, 1, 2, 3],
+                  heightOffset: 0,
+                  reflectActors: true,
+                  reflectStatics: true,
+                  reflectQuads: true,
+                  renderScale: 1,
+                  reflectionScale: 1,
+                  updateMode: 'everyFrame',
                 });
               } else if (type === 'Entry') {
                 o.components.unshift({ type: 'Entry', direction: 'down' });
@@ -790,6 +812,450 @@ export const SectionComponents: React.FC = () => {
                 x
               </button>
             </div>
+
+            {comp.type === 'Mirror' && (
+              <>
+                <datalist id="mirror-viewport-targets">
+                  {(o instanceof Entity ? (o.scene?.entities ?? []) : [])
+                    .filter(
+                      (entity: Entity) => isStaticEntityType(entity.type) || entity.type === 'Quad'
+                    )
+                    .map((entity: Entity) => (
+                      <option key={entity.name} value={entity.name} />
+                    ))}
+                </datalist>
+                <label className="e-label">
+                  <input
+                    type="checkbox"
+                    checked={comp.enabled !== false}
+                    onChange={(e) => {
+                      comp.enabled = e.target.checked;
+                      incrementObjectVersion();
+                    }}
+                  />{' '}
+                  Enabled
+                </label>
+                <div className="e-row">
+                  <label className="e-label">Optical Plane</label>
+                  <select
+                    className="e-input"
+                    aria-label="Mirror optical plane"
+                    value={
+                      comp.opticalPlane?.kind === 'viewportEdge'
+                        ? `edge:${comp.opticalPlane.edge}`
+                        : comp.opticalPlane?.kind === 'linkedQuad'
+                          ? `quad:${comp.opticalPlane.targetName}`
+                          : 'carrier'
+                    }
+                    onChange={(e) => {
+                      const value = e.target.value;
+                      if (value === 'carrier') delete comp.opticalPlane;
+                      else if (value.startsWith('edge:')) {
+                        comp.opticalPlane = { kind: 'viewportEdge', edge: Number(value.slice(5)) };
+                      } else {
+                        comp.opticalPlane = { kind: 'linkedQuad', targetName: value.slice(5) };
+                      }
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="carrier">Carrier</option>
+                    <option value="edge:0">Viewport edge V0–V1</option>
+                    <option value="edge:1">Viewport edge V1–V2</option>
+                    <option value="edge:2">Viewport edge V2–V3</option>
+                    <option value="edge:3">Viewport edge V3–V0</option>
+                    {(o instanceof Entity ? (o.scene?.entities ?? []) : [])
+                      .filter((entity: Entity) => entity.type === 'Quad')
+                      .map((entity: Entity) => (
+                        <option key={entity.name} value={`quad:${entity.name}`}>
+                          Linked Quad: {entity.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Approach Axis</label>
+                  <select
+                    className="e-input"
+                    aria-label="Mirror approach axis"
+                    value={comp.approachAxis ?? 'normal'}
+                    onChange={(e) => {
+                      if (e.target.value === 'normal') delete comp.approachAxis;
+                      else comp.approachAxis = e.target.value as 'viewportU' | 'viewportV';
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="normal">Normal reflection</option>
+                    <option value="viewportU">Viewport U (V0–V1)</option>
+                    <option value="viewportV">Viewport V (V0–V3)</option>
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Actor View</label>
+                  <select
+                    className="e-input"
+                    aria-label="Mirror actor view"
+                    value={comp.actorView ?? 'reflectedObserver'}
+                    onChange={(e) => {
+                      game.editor?.saveUndoState();
+                      if (e.target.value === 'reflectedObserver') delete comp.actorView;
+                      else comp.actorView = e.target.value as 'cameraObserver';
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="reflectedObserver">Reflected observer</option>
+                    <option value="cameraObserver">Camera observer</option>
+                    <option value="apertureObserver">Aperture observer</option>
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Actor side</label>
+                  <select
+                    className="e-input"
+                    aria-label="Mirror actor side mode"
+                    disabled={comp.actorView === 'cameraObserver'}
+                    value={comp.actorSideMode ?? 'observer'}
+                    onChange={(e) => {
+                      game.editor?.saveUndoState();
+                      if (e.target.value === 'observer') delete comp.actorSideMode;
+                      else comp.actorSideMode = e.target.value as 'mirroredScreen';
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="observer">Observer-facing artwork</option>
+                    <option value="mirroredScreen">Mirrored screen side</option>
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Profile angle (degrees)</label>
+                  <input
+                    className="e-input"
+                    type="number"
+                    min={1}
+                    max={89}
+                    step={1}
+                    aria-label="Mirror actor profile angle"
+                    disabled={comp.actorView === 'cameraObserver'}
+                    value={comp.actorProfileAngle ?? 45}
+                    onChange={(e) => {
+                      const value = Number(e.target.value);
+                      if (Number.isFinite(value) && value >= 1 && value <= 89) {
+                        game.editor?.saveUndoState();
+                        comp.actorProfileAngle = value;
+                        incrementObjectVersion();
+                      }
+                    }}
+                  />
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Registration offset (canvas px)</label>
+                  {(['x', 'y'] as const).map((axis) => (
+                    <input
+                      key={axis}
+                      className="e-input"
+                      type="number"
+                      step="any"
+                      aria-label={`Mirror registration offset ${axis.toUpperCase()}`}
+                      value={comp.registrationOffset?.[axis] ?? 0}
+                      onChange={(e) => {
+                        const value = Number(e.target.value);
+                        if (Number.isFinite(value)) {
+                          comp.registrationOffset = { ...comp.registrationOffset, [axis]: value };
+                          incrementObjectVersion();
+                        }
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Viewport</label>
+                  <select
+                    className="e-input"
+                    value={comp.viewport?.kind ?? 'linked'}
+                    onChange={(e) => {
+                      game.editor?.saveUndoState();
+                      if (e.target.value === 'linked') {
+                        comp.viewport = { kind: 'linked', targetName: o.name };
+                      } else if (o instanceof Entity && o.scene?.camera) {
+                        const camera = o.scene.camera;
+                        const corners = captureMirrorFrameCorners(o, {
+                          center: { x: 0, y: 0 },
+                          camera,
+                          zoom: camera.zoom,
+                        });
+                        if (!corners) return;
+                        comp.viewport = {
+                          kind: 'manual',
+                          vertices: corners.map(({ screen, p }) => ({
+                            x: screen.x / camera.zoom + camera.x * p,
+                            y: screen.y / camera.zoom + camera.y * p,
+                            p,
+                          })),
+                        };
+                      }
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="linked">Linked</option>
+                    <option value="manual">Manual</option>
+                  </select>
+                </div>
+                {comp.viewport?.kind === 'linked' ? (
+                  <div className="e-row">
+                    <label className="e-label">Target</label>
+                    <input
+                      className="e-input"
+                      list="mirror-viewport-targets"
+                      value={comp.viewport.targetName ?? ''}
+                      onChange={(e) => {
+                        comp.viewport.targetName = e.target.value;
+                        incrementObjectVersion();
+                      }}
+                    />
+                  </div>
+                ) : (
+                  comp.viewport?.vertices?.map((vertex: any, index: number) => (
+                    <React.Fragment key={index}>
+                      <div className="e-row">
+                        <label className="e-label">V{index} X / Y / P</label>
+                        {(['x', 'y', 'p'] as const).map((axis) => (
+                          <input
+                            key={axis}
+                            aria-label={`V${index} ${axis}`}
+                            className="e-input"
+                            type="number"
+                            step="any"
+                            disabled={!!vertex.binding}
+                            value={vertex[axis]}
+                            onChange={(e) => {
+                              const value = Number(e.target.value);
+                              if (Number.isFinite(value)) {
+                                vertex[axis] = value;
+                                incrementObjectVersion();
+                              }
+                            }}
+                          />
+                        ))}
+                      </div>
+                      <div className="e-row">
+                        <label className="e-label">V{index} binding</label>
+                        <select
+                          className="e-input"
+                          value={vertex.binding?.type ?? ''}
+                          onChange={(e) => {
+                            vertex.binding = e.target.value
+                              ? {
+                                  type: e.target.value,
+                                  targetName: o.name,
+                                  index: 0,
+                                  gridU: 0,
+                                  gridV: 0,
+                                }
+                              : undefined;
+                            incrementObjectVersion();
+                          }}
+                        >
+                          <option value="">None</option>
+                          <option value="vertex">Vertex</option>
+                          <option value="grid">Grid</option>
+                        </select>
+                        {vertex.binding && (
+                          <input
+                            className="e-input"
+                            aria-label={`V${index} binding target`}
+                            list="mirror-viewport-targets"
+                            value={vertex.binding.targetName ?? ''}
+                            onChange={(e) => {
+                              vertex.binding.targetName = e.target.value;
+                              incrementObjectVersion();
+                            }}
+                          />
+                        )}
+                      </div>
+                      {vertex.binding && (
+                        <div className="e-row">
+                          <label className="e-label">
+                            V{index} {vertex.binding.type === 'vertex' ? 'corner' : 'grid U / V'}
+                          </label>
+                          {(vertex.binding.type === 'vertex' ? ['index'] : ['gridU', 'gridV']).map(
+                            (field) => (
+                              <input
+                                key={field}
+                                aria-label={`V${index} ${field}`}
+                                type="number"
+                                className="e-input"
+                                step={field === 'index' ? 1 : 0.01}
+                                min={0}
+                                max={field === 'index' ? 3 : 1}
+                                value={vertex.binding[field] ?? 0}
+                                onChange={(e) => {
+                                  const n = Number(e.target.value);
+                                  if (Number.isFinite(n)) {
+                                    vertex.binding[field] = n;
+                                    incrementObjectVersion();
+                                  }
+                                }}
+                              />
+                            )
+                          )}
+                        </div>
+                      )}
+                      {vertex.binding && (
+                        <div className="e-row">
+                          <label className="e-label">V{index} offset X / Y / Z</label>
+                          {(['x', 'y', 'z'] as const).map((axis) => (
+                            <input
+                              key={axis}
+                              aria-label={`V${index} offset ${axis}`}
+                              className="e-input"
+                              type="number"
+                              step="any"
+                              value={vertex.offset?.[axis] ?? 0}
+                              onChange={(e) => {
+                                const n = Number(e.target.value);
+                                if (Number.isFinite(n)) {
+                                  vertex.offset = { ...vertex.offset, [axis]: n };
+                                  incrementObjectVersion();
+                                }
+                              }}
+                            />
+                          ))}
+                        </div>
+                      )}
+                    </React.Fragment>
+                  ))
+                )}
+                {o instanceof Entity &&
+                  o.scene &&
+                  ((comp.viewport?.kind === 'linked' &&
+                    !o.scene.findEntity(comp.viewport.targetName ?? '', true)) ||
+                    (comp.viewport?.kind === 'manual' &&
+                      comp.viewport.vertices?.some(
+                        (v: any) =>
+                          v.binding && !o.scene?.findEntity(v.binding.targetName ?? '', true)
+                      ))) && <div className="e-label">Mirror viewport target was not found.</div>}
+                {comp.viewport?.kind === 'manual' &&
+                  comp.viewport.vertices?.some((v: any) => v.binding) && (
+                    <div className="e-row">
+                      <label className="e-label">Bound height offset</label>
+                      <input
+                        className="e-input"
+                        type="number"
+                        step="any"
+                        value={comp.heightOffset ?? 0}
+                        onChange={(e) => {
+                          const n = Number(e.target.value);
+                          if (Number.isFinite(n)) {
+                            comp.heightOffset = n;
+                            incrementObjectVersion();
+                          }
+                        }}
+                      />
+                    </div>
+                  )}
+                <div className="e-row">
+                  <label className="e-label">Corner map</label>
+                  {[0, 1, 2, 3].map((index) => (
+                    <select
+                      key={index}
+                      aria-label={`Mirror corner ${index}`}
+                      className="e-input"
+                      value={comp.vertexMap?.[index] ?? index}
+                      onChange={(e) => {
+                        const next = [...(comp.vertexMap ?? [0, 1, 2, 3])];
+                        next[index] = Number(e.target.value);
+                        comp.vertexMap = next;
+                        incrementObjectVersion();
+                      }}
+                    >
+                      {[0, 1, 2, 3].map((value) => (
+                        <option key={value} value={value}>
+                          {value}
+                        </option>
+                      ))}
+                    </select>
+                  ))}
+                </div>
+                {!isValidMirrorVertexMap(comp.vertexMap ?? [0, 1, 2, 3]) && (
+                  <div className="e-label">Corner mapping must follow the viewport edge order.</div>
+                )}
+                {(['reflectActors', 'reflectStatics', 'reflectQuads'] as const).map((field) => (
+                  <label key={field} className="e-label">
+                    <input
+                      type="checkbox"
+                      checked={comp[field] !== false}
+                      onChange={(e) => {
+                        comp[field] = e.target.checked;
+                        incrementObjectVersion();
+                      }}
+                    />{' '}
+                    {field}
+                  </label>
+                ))}
+                <label className="e-label">
+                  <input
+                    type="checkbox"
+                    aria-label="Preserve sprite proportions"
+                    checked={comp.preserveSpriteAspect === true}
+                    onChange={(e) => {
+                      comp.preserveSpriteAspect = e.target.checked;
+                      incrementObjectVersion();
+                    }}
+                  />{' '}
+                  Preserve sprite proportions
+                </label>
+                <div className="e-row">
+                  <label className="e-label">Reflection zoom</label>
+                  <input
+                    className="e-input"
+                    type="number"
+                    min={0.5}
+                    max={2}
+                    step={0.05}
+                    aria-label="Mirror reflection zoom"
+                    value={comp.reflectionScale ?? 1}
+                    onChange={(e) => {
+                      const value = e.target.valueAsNumber;
+                      if (!Number.isFinite(value)) return;
+                      comp.reflectionScale = Math.min(2, Math.max(0.5, value));
+                      incrementObjectVersion();
+                    }}
+                  />
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Render scale</label>
+                  <select
+                    className="e-input"
+                    value={comp.renderScale ?? 1}
+                    onChange={(e) => {
+                      comp.renderScale = Number(e.target.value);
+                      incrementObjectVersion();
+                    }}
+                  >
+                    {[0.25, 0.5, 1, 2].map((value) => (
+                      <option key={value} value={value}>
+                        {value}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="e-row">
+                  <label className="e-label">Update mode</label>
+                  <select
+                    className="e-input"
+                    value={comp.updateMode ?? 'everyFrame'}
+                    onChange={(e) => {
+                      comp.updateMode = e.target.value;
+                      incrementObjectVersion();
+                    }}
+                  >
+                    <option value="everyFrame">Every frame</option>
+                    <option value="onChange">On change</option>
+                    <option value="fps30">30 FPS</option>
+                    <option value="fps15">15 FPS</option>
+                  </select>
+                </div>
+              </>
+            )}
 
             {comp.type === 'Actor' && (
               <div

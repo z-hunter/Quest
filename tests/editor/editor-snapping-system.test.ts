@@ -357,6 +357,54 @@ describe('Editor quad snapping', () => {
 });
 
 describe('Editor parallax entity hit testing', () => {
+  it('drags a manual Mirror viewport handle without moving its host or changing P', () => {
+    const fixture = createSceneFixture();
+    const host = fixture.addEntity('mirror host');
+    host.x = 50;
+    host.y = 70;
+    host.components = [
+      {
+        type: 'Mirror',
+        viewport: {
+          kind: 'manual',
+          vertices: [
+            { x: 0, y: 0, p: 0.5 },
+            { x: 20, y: 0, p: 0.5 },
+            { x: 20, y: 20, p: 0.5 },
+            { x: 0, y: 20, p: 0.5 },
+          ],
+        },
+        vertexMap: [0, 1, 2, 3],
+      } as any,
+    ];
+    Object.assign(fixture.game.bufferCanvas, { width: 800, height: 600 });
+    const editor: any = {
+      enabled: true,
+      game: fixture.game,
+      selectedObject: host,
+      saveUndoState: vi.fn(),
+      updateUIFromObject: vi.fn(),
+    };
+    const manager = new EditorTransformManager(editor);
+    vi.spyOn(manager, 'getMousePos')
+      .mockReturnValueOnce({ x: 400, y: 300 })
+      .mockReturnValueOnce({ x: 420, y: 330 });
+    const down = {
+      button: 0,
+      preventDefault: vi.fn(),
+      stopPropagation: vi.fn(),
+    } as any;
+
+    manager.onMouseDown(down);
+    manager.onMouseMove({} as MouseEvent);
+
+    expect(down.stopPropagation).toHaveBeenCalledOnce();
+    expect(editor.saveUndoState).toHaveBeenCalledOnce();
+    expect(host.components[0].viewport.vertices[0]).toMatchObject({ x: 20, y: 30, p: 0.5 });
+    expect([host.x, host.y]).toEqual([50, 70]);
+    manager.onMouseUp({} as MouseEvent);
+  });
+
   it('finds entities at their rendered screen position when parallax differs from 1', () => {
     const fixture = createSceneFixture();
     fixture.scene.camera.x = 200;

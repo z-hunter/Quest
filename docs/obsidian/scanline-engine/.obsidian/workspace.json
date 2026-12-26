@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Script-Runtime.md",
+                "file": "Data-Formats-and-Assets.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Script-Runtime"
+              "title": "Data-Formats-and-Assets"
             }
           }
         ]
@@ -186,6 +186,9 @@
   },
   "active": "55a73009cffd7586",
   "lastOpenFiles": [
+    "Parser-Data-Contracts.md",
+    "Scene-Core.md",
+    "Script-Runtime.md",
     "Data-Formats-and-Assets.md",
     "Asset-and-Text-Pipeline.md",
     "Architecture-Audit-and-Roadmap.md",
@@ -195,7 +198,6 @@
     "Parser-Implementation.md",
     "AI-Cascade-Implementation.md",
     "NLPJS-Training-and-Model-Cache.md",
-    "Parser-Data-Contracts.md",
     "Configuration-and-UI-Tokens.md",
     "Console-and-Diagnostics.md",
     "SCANLINE.md",
@@ -210,8 +212,6 @@
     "AI-Data-Flow.md",
     "SLM-and-Neural-Runtime.md",
     "LLM-Provider-Contracts.md",
-    "NPC-Plan-and-Command-Execution.md",
-    "NPC-World-Model.md",
     "Untitled.canvas"
   ]
 }

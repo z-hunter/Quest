@@ -90,6 +90,8 @@
 - [x] Влить из `main` алгоритм проективного наложения текстур Quad (`5662628` → `e38d21f`). Проверить растеризацию и сохранение параметров. [Растеризатор](../../src/graphics/QuadTextureRaster.ts) · [Тест растеризации](../../tests/graphics/quad-texture-raster.test.ts) · [Тесты Quad](../../tests/entities/quad-object.test.ts)
 - [ ] Повторить на `box3d2_t.json` три окна по 1500 мс для каждого сочетания движения и CRT. Сверить p50/p95, `update`, `render`, видимые грани, BSP-фрагменты и попадания в кэш.
 - [ ] На [cor2.json](../../public/scenes/cor2.json) зафиксировать камеру и разрешение. Поочерёдно переключить `hqTexture` у `Quad_660` (Tile) и `Quad` (Stretch). Сравнить p95, время `render` и снимки краёв и стыков текстур. [Графика](../../tests/graphics) · [Сцены](../../tests/scene) · [Навигация](../../tests/systems)
+- [x] Снять и повторить после исправления throttling ограниченный Chromium микробенчмарк Mirror: 1/4 хоста, выключено/включено, неподвижная/движущаяся камера, четыре update mode. Средние CPU ms на вызов `SceneRenderer.render`, cache update counts и разброс четырёх окон сохранены в [baseline](baseline.md#mirror-chromium-browser-probe-uncommitted-20-декабря-2026). Synthetic-сцена не заменяет измерения в авторской сцене и не даёт FPS-оценки.
+- [x] Проверить rAF провал зеркала в `cor3.json` с актёром Miles и после кэширования небольшого кадра из atlas image. Замеры 80 интервалов и frozen pixel comparison записаны в [baseline](baseline.md#cor3-отражение-атласа-miles-кадры-raf). Результат относится к headless Chrome на Windows и требует подтверждения на целевом браузере.
 
 ## 6. Парсер, NLP/SLM и NPC
 

@@ -154,6 +154,86 @@ describe('QuadObject', () => {
     expect(ctx.fill).toHaveBeenCalledTimes(1);
   });
 
+  it('renders alternate corners for an off-screen Quad without mutating its source geometry', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.camera.x = 10000;
+    fixture.scene.camera.y = 12000;
+    fixture.scene.camera.zoom = 1;
+
+    const quad = new QuadObject(fixture.game, 'mirror-render-pass');
+    quad.vertices = [
+      { x: 20000, y: 20000, p: 1 },
+      { x: 20100, y: 20000, p: 1 },
+      { x: 20100, y: 20100, p: 1 },
+      { x: 20000, y: 20100, p: 1 },
+    ];
+    quad.filled = true;
+    quad.isGrid = true;
+    quad.gridLinesX = 1;
+    quad.gridLinesY = 1;
+    quad.spriteName = 'mirror-source.json';
+    const image = { complete: true } as HTMLImageElement;
+    quad.image = image;
+    quad.animator = { getCurrentFrame: () => ({ x: 0, y: 0, w: 16, h: 16 }) } as any;
+    fixture.scene.addEntity(quad);
+
+    const sourceVertices = quad.vertices.map((vertex) => ({ ...vertex }));
+    const sourceCamera = { ...fixture.scene.camera };
+    const destination = [
+      { x: 20, y: 30 },
+      { x: 120, y: 30 },
+      { x: 110, y: 130 },
+      { x: 10, y: 130 },
+    ];
+    const ctx = createMockContext();
+
+    // The ordinary pass still culls using the source Quad's off-screen geometry.
+    quad.render(ctx);
+    expect(ctx.drawImage).not.toHaveBeenCalled();
+    expect(ctx.fill).not.toHaveBeenCalled();
+    expect(ctx.stroke).not.toHaveBeenCalled();
+
+    ctx.save.mockClear();
+    ctx.restore.mockClear();
+    ctx.beginPath.mockClear();
+    ctx.moveTo.mockClear();
+    ctx.lineTo.mockClear();
+    ctx.closePath.mockClear();
+    ctx.clip.mockClear();
+    ctx.transform.mockClear();
+    ctx.drawImage.mockClear();
+    ctx.fill.mockClear();
+    ctx.stroke.mockClear();
+
+    quad.render(ctx, { screenVertices: destination, skipViewportCulling: true });
+
+    expect(ctx.drawImage).toHaveBeenCalledWith(image, 0, 0, 16, 16, 0, 0, 16, 16);
+    expect(ctx.clip).toHaveBeenCalled();
+    expect(ctx.moveTo).toHaveBeenCalledWith(destination[0].x, destination[0].y);
+    expect(ctx.lineTo).toHaveBeenCalledWith(destination[1].x, destination[1].y);
+    expect(ctx.lineTo).toHaveBeenCalledWith(destination[2].x, destination[2].y);
+    expect(ctx.lineTo).toHaveBeenCalledWith(destination[3].x, destination[3].y);
+    expect(ctx.stroke).toHaveBeenCalledTimes(2);
+    expect(ctx.fill).not.toHaveBeenCalled();
+    expect(quad.vertices).toEqual(sourceVertices);
+    expect(fixture.scene.camera).toEqual(sourceCamera);
+
+    // Fill uses the same alternate corners when no image is configured.
+    quad.spriteName = '';
+    quad.image = undefined;
+    ctx.moveTo.mockClear();
+    ctx.lineTo.mockClear();
+    ctx.fill.mockClear();
+    quad.render(ctx, { screenVertices: destination, skipViewportCulling: true });
+    expect(ctx.fill).toHaveBeenCalledTimes(1);
+    expect(ctx.moveTo).toHaveBeenCalledWith(destination[0].x, destination[0].y);
+    expect(ctx.lineTo).toHaveBeenCalledWith(destination[1].x, destination[1].y);
+    expect(ctx.lineTo).toHaveBeenCalledWith(destination[2].x, destination[2].y);
+    expect(ctx.lineTo).toHaveBeenCalledWith(destination[3].x, destination[3].y);
+    expect(quad.vertices).toEqual(sourceVertices);
+    expect(fixture.scene.camera).toEqual(sourceCamera);
+  });
+
   it('draws retro-grid lines with normal composition over blended fill', () => {
     const fixture = createSceneFixture();
     fixture.scene.camera.x = -750;
@@ -184,6 +264,39 @@ describe('QuadObject', () => {
     expect(ctx.stroke).toHaveBeenCalledTimes(2);
     expect(ctx.globalCompositeOperation).toBe('source-over');
     expect(ctx.strokeStyle).toBe('#000000');
+  });
+
+  it('separates the base and overlay passes while keeping the default full render', () => {
+    const fixture = createSceneFixture();
+    const quad = new QuadObject(fixture.game, 'separated-passes');
+    quad.vertices = [
+      { x: 0, y: 0, p: 1 },
+      { x: 100, y: 0, p: 1 },
+      { x: 100, y: 100, p: 1 },
+      { x: 0, y: 100, p: 1 },
+    ];
+    quad.filled = true;
+    quad.isGrid = true;
+    quad.checkerboard = true;
+    quad.gridLinesX = 1;
+    quad.gridLinesY = 1;
+    fixture.scene.addEntity(quad);
+
+    const allPass = createMockContext();
+    quad.render(allPass);
+    expect(allPass.fill).toHaveBeenCalledTimes(3);
+    expect(allPass.stroke).toHaveBeenCalledTimes(2);
+
+    const basePass = createMockContext();
+    quad.render(basePass, { pass: 'base' });
+    expect(basePass.fill).toHaveBeenCalledTimes(3);
+    expect(basePass.stroke).not.toHaveBeenCalled();
+
+    const overlayPass = createMockContext();
+    quad.render(overlayPass, { pass: 'overlay' });
+    expect(overlayPass.fill).not.toHaveBeenCalled();
+    expect(overlayPass.drawImage).not.toHaveBeenCalled();
+    expect(overlayPass.stroke).toHaveBeenCalledTimes(2);
   });
 
   it('can render into a shared blur layer without applying its own filter or blend mode', () => {

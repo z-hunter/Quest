@@ -25,3 +25,4 @@ Manages scene lifecycle above individual Scene instances: loads and caches scene
 | [src/scene/SceneManager.ts](../../../../../../src/scene/SceneManager.ts) | [TransitionTriggerComponents](transitiontriggercomponents.md "transitiontriggercomponents") | Executes Exit/Entry/Portal transitions | TypeScript |
 | [src/scene/SceneManager.ts](../../../../../../src/scene/SceneManager.ts) | [src/systems/StateEventSystem.ts](../../../../../../src/systems/StateEventSystem.ts) | Evaluates state events on scene load | TypeScript |
 | [src/scene/SceneManager.ts](../../../../../../src/scene/SceneManager.ts) | [src/entities/TriggerComponents.ts](../../../../../../src/entities/TriggerComponents.ts) | Reads entry marker data | TypeScript type |
+| [src/scene/SceneManager.ts](../../../../../../src/scene/SceneManager.ts) | [src/core/ScriptRegistry.ts](../../../../../../src/core/ScriptRegistry.ts) | Manages scene script lifecycle | Scene activation and disposal |

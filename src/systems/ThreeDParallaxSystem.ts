@@ -1,5 +1,5 @@
 import { Actor } from '../entities/Actor';
-import { Entity, type EntityData } from '../entities/Entity';
+import { Entity, isStaticEntityType, type EntityData } from '../entities/Entity';
 import { QuadObject } from '../entities/QuadObject';
 import {
   createBox3DSurfaceAnchor,
@@ -50,7 +50,7 @@ export class ThreeDParallaxSystem {
     scene: SceneSystemContext,
     target: Entity
   ): SavedSurfaceAnchor | undefined {
-    if (target.type !== 'Static' && target.type !== 'Entity') return;
+    if (!isStaticEntityType(target.type)) return;
     const binding = (target as any)[SURFACE_PARALLAX_BINDING] as SurfaceParallaxBinding | undefined;
     if (!binding) return;
     const surface = scene.getNearestSpatialQuadWithComponent(target, '3d-parallax');
@@ -73,7 +73,7 @@ export class ThreeDParallaxSystem {
   }
 
   static restorePropAnchor(scene: SceneSystemContext, target: Entity, saved: unknown): void {
-    if (target.type !== 'Static' && target.type !== 'Entity') return;
+    if (!isStaticEntityType(target.type)) return;
     const surface = scene.getNearestSpatialQuadWithComponent(target, '3d-parallax');
     if (!surface || surface.vertices.length < 4) return;
     const camera = scene.camera;
@@ -184,11 +184,7 @@ export class ThreeDParallaxSystem {
     const camY = scene.camera.y;
     const targets = scene.entities.filter(
       (entity): entity is Entity =>
-        entity.type === 'Actor' ||
-        entity.type === 'Player' ||
-        entity.type === 'Static' ||
-        // Legacy scene files serialize Static objects as `Entity`.
-        entity.type === 'Entity'
+        entity.type === 'Actor' || entity.type === 'Player' || isStaticEntityType(entity.type)
     );
 
     for (const target of targets) {

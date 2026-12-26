@@ -127,6 +127,69 @@ describe('Editor selection notifications', () => {
 });
 
 describe('EditorSelectionManager hierarchy payload', () => {
+  it('remaps Mirror targets when a scene selection is duplicated', () => {
+    const { scene, manager, game } = setup();
+    const source = new QuadObject(game, 'MirrorSource');
+    const host = new Entity(game, 0, 0, 10, 10, 'MirrorHost');
+    host.components = [
+      {
+        type: 'Mirror',
+        viewport: { kind: 'linked', targetName: source.name },
+        vertexMap: [0, 1, 2, 3],
+        heightOffset: 0,
+        reflectActors: true,
+        reflectStatics: true,
+        reflectQuads: true,
+        renderScale: 1,
+        updateMode: 'everyFrame',
+      } as any,
+    ];
+    const boundHost = new Entity(game, 20, 0, 10, 10, 'BoundMirrorHost');
+    boundHost.components = [
+      {
+        type: 'Mirror',
+        viewport: {
+          kind: 'manual',
+          vertices: [
+            { x: 0, y: 0, p: 1, binding: { type: 'vertex', targetName: source.name, index: 0 } },
+            { x: 1, y: 0, p: 1 },
+            { x: 1, y: 1, p: 1 },
+            { x: 0, y: 1, p: 1 },
+          ],
+        },
+        vertexMap: [0, 1, 2, 3],
+        heightOffset: 0,
+        reflectActors: true,
+        reflectStatics: true,
+        reflectQuads: true,
+        renderScale: 1,
+        updateMode: 'everyFrame',
+      } as any,
+    ];
+    scene.entities.push(source, host, boundHost);
+    const payload = {
+      kind: 'group',
+      version: 3,
+      items: [source.toJSON(), host.toJSON(), boundHost.toJSON()],
+      order: ['Quad:MirrorSource', 'Static:MirrorHost', 'Static:BoundMirrorHost'],
+      rootKeys: ['Quad:MirrorSource', 'Static:MirrorHost', 'Static:BoundMirrorHost'],
+      anchorKey: 'Quad:MirrorSource',
+    };
+
+    const created = manager.instantiateFromSerializedData(payload, {
+      preferCursor: false,
+      preserveOriginalPosition: true,
+    }) as any[];
+    const copiedSource = created.find((item) => item.name.startsWith('MirrorSource_'));
+    const copiedHost = created.find((item) => item.name.startsWith('MirrorHost_'));
+    const copiedBoundHost = created.find((item) => item.name.startsWith('BoundMirrorHost_'));
+
+    expect(copiedHost.components[0].viewport.targetName).toBe(copiedSource.name);
+    expect(copiedBoundHost.components[0].viewport.vertices[0].binding.targetName).toBe(
+      copiedSource.name
+    );
+  });
+
   it('updates group positions and the inspector without refreshing the hierarchy on each move', () => {
     const { scene, editor, manager, game } = setup();
     const first = new Entity(game, 10, 20, 10, 10, 'First');

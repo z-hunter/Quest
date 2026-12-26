@@ -25,3 +25,5 @@ Canvas 2D renderer for the active Scene. Draws layers, Entities, Actors, Quads, 
 | [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [StaticLayerCache](staticlayercache.md "staticlayercache") | Caches static bitmap layers | In-memory cache |
 | [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [src/entities/Entity.ts](../../../../../../src/entities/Entity.ts) | Renders scene entities | Canvas 2D renderer |
 | [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [src/systems/VisualModSystem.ts](../../../../../../src/systems/VisualModSystem.ts) | Resolves per-entity visual modifiers | TypeScript |
+| [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [src/graphics/MirrorRenderer.ts](../../../../../../src/graphics/MirrorRenderer.ts) | Draws mirrors in scene order | Canvas 2D |
+| [src/graphics/SceneRenderer.ts](../../../../../../src/graphics/SceneRenderer.ts) | [src/graphics/MirrorViewport.ts](../../../../../../src/graphics/MirrorViewport.ts) | Draws editor viewport guides | Canvas 2D |
