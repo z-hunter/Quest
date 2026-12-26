@@ -7,6 +7,7 @@ import {
   getVideoFrameSampleTime,
   MEDIA_TIME_PRECISION,
 } from './utils/vetoolFrames';
+import { startVideoPreview } from './utils/vetoolPlayback';
 import { calculateSpritesheetLayout } from './utils/vetoolLayout';
 import { FileBrowser } from './components/FileBrowser';
 import './index.css';
@@ -85,20 +86,17 @@ export function VetoolApp() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const frameCache = useRef<(HTMLCanvasElement | null)[]>([]);
   const canCache = useRef<boolean>(true);
-  const lastFrameTime = useRef<number>(0);
+  const previewBuffer = useRef<HTMLCanvasElement | null>(null);
   const currentFrameRef = useRef<number>(0);
+  const displayedFrameRef = useRef(0);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pendingConfigRef = useRef<any>(null);
   const loadedLoopBoundsRef = useRef<{ start: number; end: number } | null>(null);
-  const seekTimeoutRef = useRef<number | null>(null);
   const isExportingRef = useRef(false);
 
-  // Clear seek & hotkey timeouts on unmount
+  // Clear the hotkey timeout on unmount
   useEffect(() => {
     return () => {
-      if (seekTimeoutRef.current !== null) {
-        window.clearTimeout(seekTimeoutRef.current);
-      }
       if (hotkeyTimeoutRef.current !== null) {
         window.clearTimeout(hotkeyTimeoutRef.current);
       }
@@ -122,6 +120,7 @@ export function VetoolApp() {
   // Reset cache when FPS or URL changes
   useEffect(() => {
     frameCache.current = new Array(totalFrames).fill(null);
+    previewBuffer.current = null;
   }, [fps, videoUrl, totalFrames]);
 
   const setFrameIndex = (frame: number) => {
@@ -129,129 +128,92 @@ export function VetoolApp() {
     currentFrameRef.current = frame;
   };
 
+  const togglePlayback = React.useCallback(() => {
+    if (isPlaying) {
+      // A decoded frame can be queued in React while the previous picture is still visible.
+      setFrameIndex(displayedFrameRef.current);
+    }
+    setIsPlaying(!isPlaying);
+  }, [isPlaying]);
+
   const activeBox = useMemo(() => {
     return boxes.find((b) => b.id === activeBoxId) || null;
   }, [boxes, activeBoxId]);
 
-  // Video playback loop & seek update
+  // Capture the decoded picture now, then paint it together with the React timeline.
+  const captureFrame = (frame: number) => {
+    const video = videoRef.current;
+    if (!video || video.seeking || video.readyState < 2) return;
+
+    if (!frameCache.current[frame]) {
+      // Large videos only retain the most recent picture for overlay redraws.
+      const buffer = previewBuffer.current ?? document.createElement('canvas');
+      if (buffer.width !== video.videoWidth) buffer.width = video.videoWidth;
+      if (buffer.height !== video.videoHeight) buffer.height = video.videoHeight;
+      const ctx = buffer.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(video, 0, 0);
+        if (canCache.current) frameCache.current[frame] = buffer;
+        else previewBuffer.current = buffer;
+      }
+    }
+
+    if (frame === currentFrameRef.current) drawCanvas(frame);
+    else setFrameIndex(frame);
+  };
+
+  const presentFrame = React.useEffectEvent((frame: number) => {
+    if (!isExportingRef.current) captureFrame(frame);
+  });
+
   useEffect(() => {
     const video = videoRef.current;
     if (!video || !totalFrames || isExportingRef.current) return;
 
-    let animFrame: number;
-
-    const updateLoop = () => {
-      if (isExportingRef.current) return;
-
-      if (!isPlaying) {
-        drawCanvas(currentFrameRef.current);
-        return;
-      }
-
-      const now = performance.now();
-      const frameDuration = 1000 / fps;
-      const elapsed = now - lastFrameTime.current;
-
-      let nextFrame = currentFrameRef.current;
-      const stepDuration = frameDuration * stepSize;
-      if (elapsed >= stepDuration) {
-        nextFrame = currentFrameRef.current + stepSize;
-        if (nextFrame > loopEndFrame || nextFrame < loopStartFrame) {
-          nextFrame = loopStartFrame;
-        }
-      }
-
-      const isNextFrameCached = canCache.current && Boolean(frameCache.current[nextFrame]);
-
-      if (isNextFrameCached) {
-        if (elapsed >= stepDuration) {
-          setFrameIndex(nextFrame);
-          lastFrameTime.current = now - (elapsed % stepDuration);
-        }
-        if (!video.paused) {
-          video.pause();
-        }
-        drawCanvas(nextFrame);
-      } else {
-        if (video.paused && isPlaying) {
-          video.play().catch(() => setIsPlaying(false));
-        }
-
-        if (!video.seeking) {
-          if (video.currentTime >= loopEnd || video.currentTime < loopStart) {
-            video.currentTime = loopStart;
-            nextFrame = loopStartFrame;
-          } else {
-            const rawFrame = getVideoFrameIndex(video.currentTime, fps, totalFrames);
-            const rel = rawFrame - loopStartFrame;
-            const snappedRel = Math.floor(rel / stepSize) * stepSize;
-            nextFrame = loopStartFrame + snappedRel;
-          }
-          setFrameIndex(nextFrame);
-        }
-        drawCanvas(nextFrame);
-        lastFrameTime.current = now;
-      }
-
-      animFrame = requestAnimationFrame(updateLoop);
-    };
-
-    if (isPlaying) {
-      lastFrameTime.current = performance.now();
-      animFrame = requestAnimationFrame(updateLoop);
-    } else {
+    if (isPlaying && loopStartFrame === loopEndFrame) {
       video.pause();
-      // Seek video to current frame when pausing so user sees the correct frame
+      video.currentTime = getVideoFrameSampleTime(loopStartFrame, fps, videoDuration);
+      return;
+    }
+
+    if (!isPlaying) {
+      video.pause();
+      // Keep an explicit slider or keyboard seek in progress. Otherwise freeze the displayed frame.
       if (!video.seeking) {
         const frame = Math.min(currentFrameRef.current, totalFrames - 1);
         const time = getVideoFrameSampleTime(frame, fps, videoDuration);
         if (Math.abs(video.currentTime - time) > MEDIA_TIME_PRECISION) video.currentTime = time;
       }
+      return;
     }
 
-    return () => {
-      cancelAnimationFrame(animFrame);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    isPlaying,
-    loopStart,
-    loopEnd,
-    loopStartFrame,
-    loopEndFrame,
-    totalFrames,
-    videoDuration,
-    fps,
-    stepSize,
-  ]);
+    if (loopStartFrame > loopEndFrame || !Number.isSafeInteger(stepSize) || stepSize < 1) {
+      setIsPlaying(false);
+      return;
+    }
 
-  // Seek event handler for video
+    return startVideoPreview(
+      video,
+      { fps, totalFrames, loopStartFrame, loopEndFrame, stepSize },
+      presentFrame,
+      () => setIsPlaying(false)
+    );
+  }, [isPlaying, loopStartFrame, loopEndFrame, totalFrames, videoDuration, fps, stepSize]);
+
   const handleSeeked = () => {
     const video = videoRef.current;
-    if (!video) return;
-
-    if (seekTimeoutRef.current !== null) {
-      window.clearTimeout(seekTimeoutRef.current);
+    if (!video || (isPlaying && loopStartFrame !== loopEndFrame)) return;
+    const frame = getVideoFrameIndex(video.currentTime, fps, totalFrames);
+    if (frame >= loopStartFrame && frame <= loopEndFrame && stepSize > 1) {
+      const snapped = frame - ((frame - loopStartFrame) % stepSize);
+      if (snapped !== frame) {
+        video.currentTime = getVideoFrameSampleTime(snapped, fps, videoDuration);
+        return;
+      }
     }
-
-    const rawFrame = getVideoFrameIndex(video.currentTime, fps, totalFrames);
-
-    let frameIdx = rawFrame;
-    if (rawFrame >= loopStartFrame && rawFrame <= loopEndFrame) {
-      const rel = rawFrame - loopStartFrame;
-      const snappedRel = Math.floor(rel / stepSize) * stepSize;
-      frameIdx = loopStartFrame + snappedRel;
-    }
-
-    setFrameIndex(frameIdx);
-
-    seekTimeoutRef.current = window.setTimeout(() => {
-      drawCanvas(frameIdx);
-      seekTimeoutRef.current = null;
-    }, 40);
+    captureFrame(frame);
   };
 
-  // Draw main viewport canvas
   const drawCanvas = (frameIndex: number = currentFrame) => {
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -260,26 +222,12 @@ export function VetoolApp() {
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Draw Video Frame (use cache if available)
-    if (canCache.current && frameCache.current[frameIndex]) {
-      ctx.drawImage(frameCache.current[frameIndex]!, 0, 0);
-    } else if (!video.seeking) {
-      const currentVideoFrame = getVideoFrameIndex(video.currentTime, fps, totalFrames);
-      if (stepSize === 1 || currentVideoFrame === frameIndex) {
-        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-
-        // Cache this frame if possible
-        if (canCache.current && video.readyState >= 2) {
-          const offscreen = document.createElement('canvas');
-          offscreen.width = canvas.width;
-          offscreen.height = canvas.height;
-          const oCtx = offscreen.getContext('2d');
-          if (oCtx) {
-            oCtx.drawImage(video, 0, 0);
-            frameCache.current[frameIndex] = offscreen;
-          }
-        }
-      }
+    const picture = frameCache.current[frameIndex] ?? previewBuffer.current;
+    if (picture) {
+      ctx.drawImage(picture, 0, 0);
+    } else {
+      if (video.seeking || video.readyState < 2) return;
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     }
 
     // Draw Bounding Boxes
@@ -636,10 +584,6 @@ export function VetoolApp() {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
     }
-
-    setTimeout(() => {
-      drawCanvas();
-    }, 100);
   };
 
   // Force video reload when url changes
@@ -1008,7 +952,7 @@ export function VetoolApp() {
         setIsPlaying(false);
       } else if (e.key === ' ') {
         e.preventDefault();
-        setIsPlaying((prev) => !prev);
+        togglePlayback();
       } else if (e.key === 'Home') {
         e.preventDefault();
         if (e.ctrlKey) {
@@ -1042,7 +986,7 @@ export function VetoolApp() {
       } else if (e.key === 'F6') {
         e.preventDefault();
         triggerHotkeyFlash('F6');
-        setIsPlaying((prev) => !prev);
+        togglePlayback();
       } else if (e.key === 'F8') {
         e.preventDefault();
         triggerHotkeyFlash('F8');
@@ -1062,6 +1006,7 @@ export function VetoolApp() {
     activeBoxId,
     videoDuration,
     handleExport,
+    togglePlayback,
     handleOpenSaveConfig,
     handleOpenLoadConfig,
     handleNewProject,
@@ -1070,9 +1015,10 @@ export function VetoolApp() {
     boxes.length,
   ]);
 
-  // Draw initial state of canvas if video is not playing
-  useEffect(() => {
+  // Paint before the browser displays the new frame number.
+  React.useLayoutEffect(() => {
     if (videoUrl) {
+      displayedFrameRef.current = currentFrame;
       drawCanvas();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1131,6 +1077,7 @@ export function VetoolApp() {
                     src={videoUrl}
                     style={{ display: 'none' }}
                     onLoadedMetadata={handleLoadedMetadata}
+                    onLoadedData={handleSeeked}
                     onSeeked={handleSeeked}
                     onError={() => setVideoLoadError(true)}
                     loop={false}
@@ -1257,7 +1204,7 @@ export function VetoolApp() {
             </button>
             <button
               className={`e-menu-btn ${activeHotkey === 'F6' ? 'active-press' : ''}`}
-              onClick={() => setIsPlaying((p) => !p)}
+              onClick={togglePlayback}
               disabled={!videoUrl}
             >
               <span className="hotkey-accent">F6</span>
