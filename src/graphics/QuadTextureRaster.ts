@@ -19,6 +19,82 @@ interface RasterOptions {
   farBlurStart?: number;
   farBlur?: number;
   cache?: { rasters: Box3DFrameRasters; face: QuadObject };
+  retained?: { cache: QuadRasterCache; sourceKey: string };
+}
+
+// Keep only the previous and current render's visible textures. The placement,
+// clipping, opacity and compositing are still applied on every draw.
+export class QuadRasterCache {
+  private readonly entries = new Map<string, { image: ImageData; frame: number }>();
+  private bytes = 0;
+  private frame = 0;
+  private camera?: { x: number; y: number; zoom: number };
+
+  beginFrame({ x, y, zoom }: { x: number; y: number; zoom: number }): boolean {
+    const last = this.camera;
+    if (!last || last.x !== x || last.y !== y || last.zoom !== zoom) {
+      this.camera = { x, y, zoom };
+      this.entries.clear();
+      this.bytes = 0;
+      return false;
+    }
+    for (const [key, entry] of this.entries) {
+      if (entry.frame !== this.frame) {
+        this.bytes -= entry.image.data.byteLength;
+        this.entries.delete(key);
+      }
+    }
+    this.frame++;
+    return true;
+  }
+
+  get(key: string) {
+    const entry = this.entries.get(key);
+    if (entry) entry.frame = this.frame;
+    return entry?.image;
+  }
+
+  store(key: string, image: ImageData): boolean {
+    const size = image.data.byteLength;
+    if (this.entries.size >= 64 || this.bytes + size > 4 * 1024 * 1024) return false;
+    this.entries.set(key, { image, frame: this.frame });
+    this.bytes += size;
+    return true;
+  }
+}
+
+function rasterKey(options: RasterOptions): string | null {
+  const { retained, frame, homography, screenVerts, coverageVerts } = options;
+  if (!retained || options.opaqueOnly) return null;
+  const { a, b, c, d, e, f, g, h } = homography;
+  return [
+    retained.sourceKey,
+    frame.x,
+    frame.y,
+    frame.w,
+    frame.h,
+    options.width,
+    options.height,
+    a,
+    b,
+    c,
+    d,
+    e,
+    f,
+    g,
+    h,
+    options.perspectiveAmount,
+    options.repeatsX,
+    options.repeatsY,
+    options.flipX,
+    options.flipY,
+    options.textureRotation,
+    options.separateFiltering,
+    options.farBlurStart,
+    options.farBlur,
+    ...screenVerts.flatMap((p) => [p.x, p.y]),
+    ...(coverageVerts?.flatMap((p) => [p.x, p.y]) ?? []),
+  ].join('|');
 }
 
 // BSP clips differ, but a managed face has one projection and texture per scene render.
@@ -125,6 +201,9 @@ function getSourceLevels(source: RasterOptions['source'], frame: RasterOptions['
     frame.h,
   ].join('|');
   const cached = sourceCache.get(source);
+  if (!cached && 'naturalWidth' in source) {
+    source.addEventListener?.('load', () => sourceCache.delete(source), { once: true });
+  }
   const cache = cached?.key === key ? cached : { key, levels: new Map<string, TextureLevel>() };
   if (!cached || cached.key !== key) sourceCache.set(source, cache);
   const canvas = (sourceCanvas ??= document.createElement('canvas'));
@@ -199,7 +278,8 @@ export function rasterizeQuadTexture(options: RasterOptions) {
   }
 
   const cache = options.cache;
-  const cached = cache?.rasters.get(cache.face);
+  const key = cache ? null : rasterKey(options);
+  const cached = key ? options.retained?.cache.get(key) : cache?.rasters.get(cache.face);
   if (cached) {
     ctx.putImageData(cached, 0, 0);
     return { canvas, rect: { x: left, y: top } };
@@ -340,5 +420,7 @@ export function rasterizeQuadTexture(options: RasterOptions) {
   }
   ctx.putImageData(output, 0, 0);
   if (target && cache) cache.rasters.set(cache.face, target);
+  // Transfer ownership: later rasterizations must never overwrite retained pixels.
+  if (key && options.retained?.cache.store(key, output)) scratch = undefined;
   return { canvas, rect: { x: left, y: top } };
 }

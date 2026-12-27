@@ -7,6 +7,7 @@ type ImageCacheState = {
 };
 
 const states = new WeakMap<HTMLImageElement, ImageCacheState>();
+const localQuadImages = new WeakMap<HTMLImageElement, { source: string; token: number }>();
 let nextToken = 1;
 
 function isStaticJpeg(bytes: Uint8Array): boolean {
@@ -65,6 +66,42 @@ function isSupportedStaticImage(bytes: Uint8Array): boolean {
   return isStaticJpeg(bytes) || isStaticPng(bytes);
 }
 
+// Verify the exact bytes that we decode. Re-fetching an already displayed HTTP URL
+// cannot establish whether the original response contained a static image.
+export async function loadLocalQuadImage(path: string): Promise<HTMLImageElement | null> {
+  if (!/^\/assets\/[^?#]+\.(?:png|jpe?g)(?:[?#]|$)/i.test(path)) return null;
+  try {
+    const response = await fetch(path, { mode: 'same-origin' });
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    if (!isSupportedStaticImage(new Uint8Array(await blob.arrayBuffer()))) return null;
+    const source = URL.createObjectURL(blob);
+    try {
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = reject;
+        image.src = source;
+      });
+      image.onload = image.onerror = null;
+      localQuadImages.set(image, { source, token: nextToken++ });
+      image.addEventListener('load', () => localQuadImages.delete(image), { once: true });
+      return image;
+    } finally {
+      URL.revokeObjectURL(source);
+    }
+  } catch {
+    // Let the normal image loader handle unsupported URLs, CSP and decode errors.
+    return null;
+  }
+}
+
+export function getQuadRasterToken(image: HTMLImageElement): number | null {
+  const local = localQuadImages.get(image);
+  if (!local) return getStaticImageCacheToken(image);
+  return image.complete && (image.currentSrc || image.src) === local.source ? local.token : null;
+}
+
 function checkImage(image: HTMLImageElement, state: ImageCacheState): void {
   const source = image.currentSrc || image.src;
   state.generation++;
@@ -99,6 +136,8 @@ function checkImage(image: HTMLImageElement, state: ImageCacheState): void {
 
 /** Returns a stable token only after the loaded image is verified as static JPEG or PNG. */
 export function getStaticImageCacheToken(image: HTMLImageElement): number | null {
+  // Web Quad textures must keep the original draw order and blending on the destination canvas.
+  if (localQuadImages.has(image)) return null;
   if (!image.complete || image.naturalWidth <= 0 || typeof image.addEventListener !== 'function')
     return null;
 

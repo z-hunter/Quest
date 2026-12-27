@@ -3,8 +3,13 @@ import { SceneObject } from './SceneObject';
 import type { IGame } from '../core/IGame';
 import { ComponentSystem } from '../systems/ComponentSystem';
 import { Geometry } from '../utils/Geometry';
-import { type Box3DFrameRasters, rasterizeQuadTexture } from '../graphics/QuadTextureRaster';
+import {
+  type Box3DFrameRasters,
+  type QuadRasterCache,
+  rasterizeQuadTexture,
+} from '../graphics/QuadTextureRaster';
 import { createCanvasFilter } from '../graphics/CanvasVisuals';
+import { getQuadRasterToken } from '../graphics/staticImageCache';
 
 export interface QuadVertexBinding {
   targetName: string;
@@ -42,6 +47,7 @@ export interface QuadRenderOptions {
   /** Identifies one SceneRenderer pass so BSP fragments can share a full-face mesh. */
   textureMeshFrameId?: number;
   textureRasters?: Box3DFrameRasters;
+  retainedRasters?: QuadRasterCache;
   visualMods?: Partial<
     Pick<QuadObject, 'opacity' | 'blur' | 'brightness' | 'saturation' | 'contrast' | 'hueShift'>
   >;
@@ -1124,7 +1130,8 @@ export class QuadObject extends Entity {
   private getShiftedTexture(
     source: HTMLImageElement | HTMLCanvasElement | OffscreenCanvas,
     frame: { x: number; y: number; w: number; h: number },
-    dynamic = false
+    dynamic = false,
+    token: number | null = null
   ): HTMLCanvasElement | undefined {
     const wrap = (offset: number, size: number) =>
       Number.isFinite(offset) ? ((Math.round(offset) % size) + size) % size : 0;
@@ -1132,7 +1139,7 @@ export class QuadObject extends Entity {
     const y = wrap(this.textureOffsetY, frame.h);
     if ((!x && !y) || typeof document === 'undefined') return undefined;
     const key = [
-      dynamic ? '' : (source as HTMLImageElement).currentSrc,
+      dynamic ? '' : (token ?? (source as HTMLImageElement).currentSrc),
       frame.x,
       frame.y,
       frame.w,
@@ -1180,11 +1187,23 @@ export class QuadObject extends Entity {
       frame.h <= 0
     )
       return false;
-    const shifted =
-      this.textureOffsetX || this.textureOffsetY
-        ? this.getShiftedTexture(source, frame, dynamic)
-        : undefined;
+    const hasOffset = this.textureOffsetX || this.textureOffsetY;
+    const token =
+      (options?.retainedRasters || hasOffset) && !dynamic && this.image
+        ? getQuadRasterToken(this.image)
+        : null;
+    const shifted = hasOffset ? this.getShiftedTexture(source, frame, dynamic, token) : undefined;
     const image = shifted || source;
+    // A shifted canvas starts at (0, 0), so preserve its original crop and offsets.
+    const retained =
+      options?.retainedRasters && token !== null
+        ? {
+            cache: options.retainedRasters,
+            sourceKey: shifted
+              ? [token, frame.x, frame.y, this.textureOffsetX, this.textureOffsetY].join(',')
+              : String(token),
+          }
+        : undefined;
     if (shifted) frame = { ...frame, x: 0, y: 0 };
 
     const [v0, v1, v2, v3] = screenVerts;
@@ -1239,6 +1258,7 @@ export class QuadObject extends Entity {
       const renderRaster = (coverageVerts?: QuadPoint[], opaqueOnly = false) =>
         homography &&
         rasterizeQuadTexture({
+          retained,
           cache:
             options?.textureRasters && !sharedEdgeMask
               ? { rasters: options.textureRasters, face: this }

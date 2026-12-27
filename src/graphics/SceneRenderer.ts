@@ -14,7 +14,7 @@ import { expandPolygonForCoverage, QuadObject } from '../entities/QuadObject';
 import { resolveVisualMods } from '../systems/VisualModSystem';
 import type { VisualValues } from '../systems/VisualModTypes';
 import { getStaticImageCacheToken } from './staticImageCache';
-import { Box3DFrameRasters } from './QuadTextureRaster';
+import { Box3DFrameRasters, QuadRasterCache } from './QuadTextureRaster';
 import { MirrorRenderer } from './MirrorRenderer';
 import { captureMirrorFrameCorners } from './MirrorFrame';
 import { resolveMirrorViewport } from './MirrorViewport';
@@ -104,6 +104,8 @@ export class SceneRenderer {
   private box3dLayerDiagnostics = new Map<number, Box3DLayerDiagnostics>();
   private box3dRenderFrame = 0;
   private readonly box3dRasters = new Box3DFrameRasters();
+  private readonly quadRasters = new QuadRasterCache();
+  private retainQuadRasters = false;
   game: IGame | null = null;
   private box3dProfile: Box3DRenderProfile = {
     enabled: false,
@@ -315,6 +317,7 @@ export class SceneRenderer {
   render(ctx: CanvasRenderingContext2D, scene: Scene): void {
     this.box3dRenderFrame++;
     this.box3dRasters.beginFrame();
+    this.retainQuadRasters = this.quadRasters.beginFrame(scene.camera);
     if (this.box3dProfile.enabled) this.box3dProfile.frames++;
     this.box3dLayerDiagnostics.clear();
     (scene.entities as any[])
@@ -1341,6 +1344,7 @@ export class SceneRenderer {
     if (entity instanceof QuadObject)
       entity.render(ctx, {
         ...quadOptions,
+        retainedRasters: this.retainQuadRasters ? this.quadRasters : undefined,
         sharedEdgeMask: entity.getDynamicCanvasSource()
           ? undefined
           : this.sharedQuadEdges.get(entity),

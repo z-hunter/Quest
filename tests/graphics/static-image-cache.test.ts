@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getStaticImageCacheToken } from '../../src/graphics/staticImageCache';
+import {
+  getQuadRasterToken,
+  getStaticImageCacheToken,
+  loadLocalQuadImage,
+} from '../../src/graphics/staticImageCache';
+import { AssetLoader } from '../../src/core/AssetLoader';
 
 function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
@@ -59,7 +64,81 @@ async function settle(): Promise<void> {
   for (let i = 0; i < 6; i++) await Promise.resolve();
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('local Quad images', () => {
+  function mockImages(bytes: Uint8Array, failBlob = false) {
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(bytes.slice().buffer, {
+          headers: { 'Content-Type': 'image/png' },
+        })
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    vi.stubGlobal(
+      'Image',
+      class extends EventTarget {
+        naturalWidth = 1;
+        naturalHeight = 1;
+        complete = true;
+        currentSrc = '';
+        onload?: () => void;
+        onerror?: () => void;
+        set src(value: string) {
+          this.currentSrc = value;
+          if (failBlob && value.startsWith('blob:')) this.onerror?.();
+          else this.onload?.();
+        }
+      }
+    );
+    const revoke = vi.spyOn(URL, 'revokeObjectURL');
+    return { fetchMock, revoke };
+  }
+
+  it('deduplicates verified local PNGs without enabling the retained bitmap layer', async () => {
+    const { fetchMock, revoke } = mockImages(png());
+    const assets = new AssetLoader();
+    const path = '/assets/wall.png?v=2';
+    const [first, second] = await Promise.all([
+      assets.loadImage(path, true),
+      assets.loadImage(path, true),
+    ]);
+    expect(await assets.loadImage(path)).toBe(first);
+    expect(second).toBe(first);
+    expect(assets.getImageCacheStats().imageCount).toBe(1);
+    expect(getQuadRasterToken(first)).toEqual(expect.any(Number));
+    expect(getStaticImageCacheToken(first)).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(revoke).toHaveBeenCalledWith(first.currentSrc);
+    first.src = '/assets/other.png';
+    expect(getQuadRasterToken(first)).toBeNull();
+    first.dispatchEvent(new Event('load'));
+    expect(getQuadRasterToken(first)).toBeNull();
+  });
+
+  it('keeps animated, external and ordinary sprite sources out of the raster cache', async () => {
+    const { fetchMock, revoke } = mockImages(png(true));
+    const assets = new AssetLoader();
+    const animated = await assets.loadImage('/assets/animated.png', true);
+    expect(animated.currentSrc).toBe('/assets/animated.png');
+    expect(getQuadRasterToken(animated)).toBeNull();
+    expect(await loadLocalQuadImage('https://example.com/image.jpg')).toBeNull();
+    expect(getQuadRasterToken(await assets.loadImage('/assets/actor.png'))).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(revoke).not.toHaveBeenCalled();
+  });
+
+  it('revokes an undecodable blob and falls back to the original URL', async () => {
+    const { revoke } = mockImages(png(), true);
+    const result = await new AssetLoader().loadImage('/assets/fixture.png', true);
+    expect(revoke).toHaveBeenCalledTimes(1);
+    expect(result.currentSrc).toBe('/assets/fixture.png');
+    expect(getQuadRasterToken(result)).toBeNull();
+  });
+});
 
 describe('getStaticImageCacheToken', () => {
   it('returns a stable token after validating a static PNG and reuses the result', async () => {

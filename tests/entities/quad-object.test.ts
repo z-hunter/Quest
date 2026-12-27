@@ -10,6 +10,7 @@ import {
 } from '../../src/entities/QuadObject';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 import * as textureRaster from '../../src/graphics/QuadTextureRaster';
+import * as staticImages from '../../src/graphics/staticImageCache';
 
 function createMockContext() {
   return {
@@ -56,6 +57,58 @@ function createLayerContext() {
 }
 
 describe('QuadObject', () => {
+  it('distinguishes shifted crops and offsets and skips unverified textures', () => {
+    const { game, scene } = createSceneFixture();
+    const quad = new QuadObject(game, 'shifted');
+    const frame = { x: 8, y: 20, w: 16, h: 16 };
+    quad.spriteName = 'floor';
+    quad.image = { complete: true } as HTMLImageElement;
+    quad.animator = { getCurrentFrame: () => frame } as typeof quad.animator;
+    quad.textureOffsetY = 2;
+    scene.addEntity(quad);
+    const token = vi.spyOn(staticImages, 'getQuadRasterToken').mockReturnValue(1);
+    const raster = vi.spyOn(textureRaster, 'rasterizeQuadTexture').mockReturnValue({
+      canvas: {} as HTMLCanvasElement,
+      rect: { x: 0, y: 0 },
+    });
+    vi.stubGlobal('document', {
+      createElement: () => ({ getContext: () => ({ drawImage: vi.fn() }) }),
+    });
+    const retainedRasters = new textureRaster.QuadRasterCache();
+    const ctx = createMockContext();
+    vi.mocked(ctx.getTransform).mockReturnValue({
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+    } as DOMMatrix);
+    const renderKey = () => {
+      quad.render(ctx, { retainedRasters });
+      return raster.mock.lastCall?.[0].retained?.sourceKey;
+    };
+    try {
+      const key = renderKey();
+      expect(key).toBeDefined();
+      expect(renderKey()).toBe(key);
+      frame.y += 16;
+      const next = renderKey();
+      expect(next).not.toBe(key);
+      quad.textureOffsetY++;
+      const shifted = renderKey();
+      expect(shifted).not.toBe(next);
+      token.mockReturnValue(2);
+      expect(renderKey()).not.toBe(shifted);
+      token.mockReturnValue(null);
+      expect(renderKey()).toBeUndefined();
+    } finally {
+      token.mockRestore();
+      raster.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('wraps sprite pixel offsets within the current frame and reuses the shifted image', () => {
     const { game, scene } = createSceneFixture();
     const quad = new QuadObject(game, 'shifted');

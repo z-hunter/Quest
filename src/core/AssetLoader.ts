@@ -1,3 +1,5 @@
+import { loadLocalQuadImage } from '../graphics/staticImageCache';
+
 export interface SpriteData {
   image: HTMLImageElement;
   json: any;
@@ -204,7 +206,7 @@ export class AssetLoader {
   /**
    * Loads an Image with caching and request deduplication.
    */
-  async loadImage(path: string): Promise<HTMLImageElement> {
+  async loadImage(path: string, quadTexture = false): Promise<HTMLImageElement> {
     const cached = this.imageCache.get(path);
     if (cached) {
       cached.lastAccessed = Date.now();
@@ -219,7 +221,12 @@ export class AssetLoader {
       const { isTauriRuntime, readProjectFileBase64 } = await import('../platform/fileApi');
 
       let finalSrc = path;
-      if (isTauriRuntime() && !path.startsWith('http') && !path.startsWith('data:')) {
+      const tauri = isTauriRuntime();
+      if (!tauri && quadTexture) {
+        const verified = await loadLocalQuadImage(path);
+        if (verified) return verified;
+      }
+      if (tauri && !path.startsWith('http') && !path.startsWith('data:')) {
         try {
           const localPath = `public${path.split('?')[0]}`;
           const base64 = await readProjectFileBase64(localPath);
@@ -240,26 +247,29 @@ export class AssetLoader {
       return new Promise<HTMLImageElement>((resolve, reject) => {
         const img = new Image();
 
-        img.src = finalSrc;
-        img.onload = () => {
-          const entry: ImageCacheEntry = {
-            image: img,
-            estimatedBytes:
-              (img.naturalWidth || img.width || 0) * (img.naturalHeight || img.height || 0) * 4,
-            lastAccessed: Date.now(),
-            refSceneIds: new Set<string>(),
-            state: 'cold',
-          };
-          this.imageCache.set(path, entry);
-          this.rehydrateImageRefs(path);
-          resolve(img);
-        };
+        img.onload = () => resolve(img);
         img.onerror = (e) => reject(e);
+        img.src = finalSrc;
       });
-    })().finally(() => {
-      this.pending.delete(path);
-      this.evictUnusedImagesIfNeeded();
-    });
+    })()
+      .then((image) => {
+        this.imageCache.set(path, {
+          image,
+          estimatedBytes:
+            (image.naturalWidth || image.width || 0) *
+            (image.naturalHeight || image.height || 0) *
+            4,
+          lastAccessed: Date.now(),
+          refSceneIds: new Set<string>(),
+          state: 'cold',
+        });
+        this.rehydrateImageRefs(path);
+        return image;
+      })
+      .finally(() => {
+        this.pending.delete(path);
+        this.evictUnusedImagesIfNeeded();
+      });
 
     this.pending.set(path, promise);
     return promise;
@@ -269,7 +279,7 @@ export class AssetLoader {
    * High-level method to load a Sprite by name (not full path).
    * Handles path resolution logic (legacy vs public).
    */
-  async loadSprite(spriteName: string): Promise<SpriteData> {
+  async loadSprite(spriteName: string, quadTexture = false): Promise<SpriteData> {
     const normalizedSpriteKey = this.normalizeSpriteKey(spriteName);
 
     const filename = normalizedSpriteKey;
@@ -292,7 +302,7 @@ export class AssetLoader {
     this.spriteToImagePath.set(normalizedSpriteKey, imagePath);
     this.rehydrateImageRefs(imagePath);
 
-    const image = await this.loadImage(imagePath);
+    const image = await this.loadImage(imagePath, quadTexture);
     const entry = this.imageCache.get(imagePath);
     if (entry) {
       entry.lastAccessed = Date.now();

@@ -193,6 +193,12 @@ Entity and Quad fill are independent of pointer bounds. `Entity.filled` defaults
 
 The important implementation consequence is that `QuadObject.getVisualVertices()` returns coordinates in the Quad's *inner* draw space, before step 2's outer global-P camera transform. It is not, by itself, the final canvas coordinate.
 
+#### Projected texture pixels for flat Quads
+
+`SceneRenderer` gives flat Quads a `QuadRasterCache` when camera X, Y and zoom match the previous render. It retains up to 64 projected `ImageData` buffers within a 4 MiB pixel budget per renderer. A camera change clears the cache. Entries unused for a render are removed at the start of the next render. The key covers the verified source, animation crop, texture offsets, projected and coverage vertices, viewport, mapping and filtering. Hits still use the original scratch canvas, clipping, visual effects and draw order. Dynamic canvases and opaque seam strips bypass this cache.
+
+When a Quad first requests a local PNG or JPEG under `/assets/` in the web build, `AssetLoader` checks the same bytes it decodes via a temporary blob URL. The URL is revoked after loading. The resulting token allows pixel reuse only. Compositing a retained layer can produce different edge pixels. Unverified sources and unsupported formats fall back to ordinary rendering. An existing or pending sprite load is shared by path, so a texture first loaded as an ordinary HTTP sprite stays uncached by the rasterizer. Tauri keeps its existing local file loading path.
+
 #### Box3D occlusion and retained layers
 
 `Scene.box3dOcclusionMode` defaults to `exact`: overlapping Box3D faces are split by BSP, preserving geometric occlusion. `fast` depth-sorts whole faces for cheaper rendering; an individual Box3D may override the Scene mode when it can be approximated safely.

@@ -369,7 +369,7 @@ export class Entity extends SceneObject {
     // Capture current dimensions target if we need to preserve them
 
     this.game.assets
-      .loadSprite(filename)
+      .loadSprite(filename, this.type === 'Quad')
       .then((data) => {
         const { json, image } = data;
 
