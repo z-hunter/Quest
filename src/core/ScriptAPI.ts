@@ -23,11 +23,28 @@ export interface CustomTimer {
 }
 
 export class ScriptAPI {
+  private static currentExecution: {
+    api: ScriptAPI;
+    token: number;
+    expiresInMs: number;
+    trackWrites: boolean;
+  } | null = null;
+  private static executionToken = 0;
+  private static watchedObjects = new WeakSet<object>();
+  private static watchedScenes = new WeakSet<Scene>();
+  private static activeInstances = new Map<string, number>();
+  private static propertyWrites = new WeakMap<
+    object,
+    Map<string, Map<string, { count: number; token: number; expiresAt: number }>>
+  >();
+  private static runtimeOpacityOwners = new WeakMap<object, string>();
+
   public scope: 'scene' | 'global' = 'scene';
   public boundSceneId: string | null = null;
   public readonly ownerEntity: SceneObject | null;
   public readonly scene: Scene | null;
   private disposed = false;
+  private readonly scriptId: string;
 
   private timers: Map<number, CustomTimer> = new Map();
   private nextTimerId: number = 1;
@@ -36,12 +53,111 @@ export class ScriptAPI {
   constructor(
     game: IGame,
     scene: Scene | null = game.sceneManager.currentScene,
-    ownerEntity: SceneObject | null = null
+    ownerEntity: SceneObject | null = null,
+    scriptId = ''
   ) {
     this.game = game;
     this.scene = scene;
     this.ownerEntity = ownerEntity;
+    this.scriptId = scriptId;
     this.boundSceneId = scene?.id || null;
+    if (scriptId)
+      ScriptAPI.activeInstances.set(scriptId, (ScriptAPI.activeInstances.get(scriptId) || 0) + 1);
+    if (scene && !ScriptAPI.watchedScenes.has(scene)) {
+      ScriptAPI.watchedScenes.add(scene);
+      for (const object of scene.getAllSceneObjects()) ScriptAPI.watchObject(object);
+      for (const method of ['addEntity', 'addTriggerbox', 'addWalkbox'] as const) {
+        const add = scene[method].bind(scene);
+        (scene as any)[method] = (object: object) => {
+          const result = add(object as never);
+          ScriptAPI.watchObject(object);
+          return result;
+        };
+      }
+    }
+    if (ownerEntity) ScriptAPI.watchObject(ownerEntity);
+  }
+
+  static runWithContext<T>(
+    api: ScriptAPI,
+    callback: () => T,
+    expiresInMs = 1000,
+    trackWrites = true
+  ): T {
+    const previous = this.currentExecution;
+    this.currentExecution = { api, token: ++this.executionToken, expiresInMs, trackWrites };
+    try {
+      return callback();
+    } finally {
+      this.currentExecution = previous;
+    }
+  }
+
+  static getPropertyLocks(entity: object): Map<string, string[]> {
+    const locks = new Map<string, string[]>();
+    for (const [property, writers] of this.propertyWrites.get(entity) || []) {
+      const active = [...writers.keys()].filter(
+        (id) =>
+          (this.activeInstances.get(id) || 0) > 0 &&
+          writers.get(id)!.count > 1 &&
+          writers.get(id)!.expiresAt > Date.now()
+      );
+      if (active.length) locks.set(property, active);
+    }
+    const overrideOwner = this.runtimeOpacityOwners.get(entity);
+    if (overrideOwner && (entity as SceneObject).runtimeOpacity !== null) {
+      locks.set('opacity', [...new Set([...(locks.get('opacity') || []), overrideOwner])]);
+    }
+    return locks;
+  }
+
+  private static watchObject(target: object): void {
+    if (ScriptAPI.watchedObjects.has(target)) return;
+    ScriptAPI.watchedObjects.add(target);
+    const properties = (target.constructor as typeof SceneObject).SERIALIZABLE_PROPS || [];
+    for (const property of [...properties, 'runtimeOpacity']) {
+      let owner: object | null = target;
+      let descriptor: PropertyDescriptor | undefined;
+      while (owner && !descriptor) {
+        descriptor = Object.getOwnPropertyDescriptor(owner, property);
+        owner = Object.getPrototypeOf(owner);
+      }
+      if (!descriptor || descriptor.configurable === false) continue;
+      if ('value' in descriptor && descriptor.writable === false) continue;
+      let value = descriptor.value;
+      Object.defineProperty(target, property, {
+        configurable: true,
+        enumerable: descriptor.enumerable ?? true,
+        get: descriptor.get ? () => descriptor!.get!.call(target) : () => value,
+        set: (next: unknown) => {
+          if (descriptor!.set) descriptor!.set.call(target, next);
+          else value = next;
+          const execution = ScriptAPI.currentExecution;
+          if (property === 'runtimeOpacity') {
+            if (next === null || !execution) ScriptAPI.runtimeOpacityOwners.delete(target);
+            else ScriptAPI.runtimeOpacityOwners.set(target, execution.api.scriptId);
+          }
+          if (!execution?.trackWrites) return;
+          const key = property === 'runtimeOpacity' ? 'opacity' : property.replace(/^_/, '');
+          let byProperty = ScriptAPI.propertyWrites.get(target);
+          if (!byProperty) ScriptAPI.propertyWrites.set(target, (byProperty = new Map()));
+          let writers = byProperty.get(key);
+          if (!writers) byProperty.set(key, (writers = new Map()));
+          const previous = writers.get(execution.api.scriptId);
+          const now = Date.now();
+          writers.set(execution.api.scriptId, {
+            count:
+              previous?.token === execution.token
+                ? previous.count
+                : previous && previous.expiresAt > now
+                  ? previous.count + 1
+                  : 1,
+            token: execution.token,
+            expiresAt: now + execution.expiresInMs,
+          });
+        },
+      });
+    }
   }
 
   /**
@@ -107,7 +223,12 @@ export class ScriptAPI {
     for (const timer of this.timers.values()) {
       timer.elapsed += deltaTime;
       if (timer.elapsed >= timer.timeout) {
-        timer.handler(...timer.args);
+        ScriptAPI.runWithContext(
+          this,
+          () => timer.handler(...timer.args),
+          Math.max(1000, timer.timeout * 2),
+          timer.isInterval
+        );
         if (timer.isInterval) {
           timer.elapsed = 0; // Reset for next interval
         } else {
@@ -121,8 +242,14 @@ export class ScriptAPI {
    * Cleans up all active timers created by this script instance.
    */
   dispose() {
+    if (this.disposed) return;
     this.disposed = true;
     this.timers.clear();
+    if (this.scriptId) {
+      const instances = (ScriptAPI.activeInstances.get(this.scriptId) || 1) - 1;
+      if (instances > 0) ScriptAPI.activeInstances.set(this.scriptId, instances);
+      else ScriptAPI.activeInstances.delete(this.scriptId);
+    }
   }
 
   isDisposed(): boolean {
@@ -151,6 +278,7 @@ export class ScriptAPI {
 
     const entity = scene.findEntity(name);
     if (entity && entity.type === 'Quad') {
+      ScriptAPI.watchObject(entity);
       return entity as QuadObject;
     }
 
@@ -169,6 +297,7 @@ export class ScriptAPI {
 
     const entity = scene.findEntity(name);
     if (entity && entity.type === 'Actor') {
+      ScriptAPI.watchObject(entity);
       return entity as any; // Cast as any to avoid circular imports / strict typing issues in scripts for now
     }
     return null;
@@ -182,7 +311,9 @@ export class ScriptAPI {
   getEntity(name: string) {
     const scene = this.scene;
     if (!scene) return null;
-    return scene.findEntity(name) as any;
+    const entity = scene.findEntity(name);
+    if (entity) ScriptAPI.watchObject(entity);
+    return entity as any;
   }
 
   private resolveStateObject(

@@ -19,6 +19,7 @@ import {
   useNumericScrubbing,
 } from './propertiesUtils';
 import { normalizeGroupIdList } from '../../../utils/GroupIds';
+import { ScriptRegistry } from '../../../core/ScriptRegistry';
 
 import { MultiSelectionProperties } from './MultiSelectionProperties';
 import { SectionIdentity } from './SectionIdentity';
@@ -322,6 +323,50 @@ export const PropertiesPanel: React.FC = () => {
   });
 
   React.useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel || !obj) return;
+    const refreshLocks = () => {
+      const locks = ScriptRegistry.getPropertyLocks(obj);
+      panel.querySelectorAll<HTMLLabelElement>('label.e-label').forEach((label) => {
+        const key = normalizeTooltipLabelText(label.textContent || '')
+          .replace(/[^a-zA-Z0-9 ]/g, '')
+          .replace(/ ([a-z])/g, (_, letter: string) => letter.toUpperCase())
+          .replace(/^./, (letter) => letter.toLowerCase());
+        const owners = locks.get(key) || [];
+        const control = label.parentElement?.querySelector<
+          HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+        >(':scope > input, :scope > select, :scope > textarea');
+        if (owners.length) {
+          if (!label.dataset.scriptLock) {
+            label.dataset.scriptLock = 'true';
+            label.dataset.previousTitle = label.title;
+            if (control) control.dataset.scriptLockWasDisabled = String(control.disabled);
+          }
+          label.title = `Locked by script${owners.length === 1 ? '' : 's'}: ${owners.join(', ')}`;
+          label.style.color = 'var(--ui-label-color)';
+          if (control) {
+            control.disabled = true;
+            control.classList.add('script-property-locked');
+          }
+        } else if (label.dataset.scriptLock) {
+          label.title = label.dataset.previousTitle || '';
+          delete label.dataset.scriptLock;
+          delete label.dataset.previousTitle;
+          label.style.removeProperty('color');
+          if (control) {
+            control.disabled = control.dataset.scriptLockWasDisabled === 'true';
+            control.classList.remove('script-property-locked');
+            delete control.dataset.scriptLockWasDisabled;
+          }
+        }
+      });
+    };
+    refreshLocks();
+    const timer = window.setInterval(refreshLocks, 250);
+    return () => window.clearInterval(timer);
+  }, [obj]);
+
+  React.useEffect(() => {
     const content = contentRef.current;
     if (!content) return;
     let timeout: number;
@@ -387,6 +432,10 @@ export const PropertiesPanel: React.FC = () => {
     labels.forEach((node) => {
       const label = node as HTMLLabelElement;
       if (label.dataset.tooltipFixed === 'true') {
+        label.classList.add('e-tooltip-label');
+        return;
+      }
+      if (label.dataset.scriptLock === 'true') {
         label.classList.add('e-tooltip-label');
         return;
       }

@@ -125,7 +125,7 @@ export class ScriptRegistry {
       // console.log(`[ScriptRegistry] Executing: ${id}`);
       let api: ScriptAPI | undefined;
       try {
-        api = new ScriptAPI(context.game, context.scene, context.entity || null);
+        api = new ScriptAPI(context.game, context.scene, context.entity || null, id);
 
         // Track active script instance
         if (!this.activeScripts.has(id)) {
@@ -142,7 +142,12 @@ export class ScriptRegistry {
           params,
           api: api,
         };
-        const result = script(fullContext, ...params);
+        const result = ScriptAPI.runWithContext(
+          api,
+          () => script(fullContext, ...params),
+          1000,
+          false
+        );
         if (scriptOverride) {
           if (result && typeof (result as PromiseLike<unknown>).then === 'function') {
             console.error(
@@ -256,6 +261,10 @@ export class ScriptRegistry {
     return sceneId === undefined
       ? instances.length > 0
       : instances.some((api) => api.scope === 'scene' && api.boundSceneId === sceneId);
+  }
+
+  static getPropertyLocks(entity: object): Map<string, string[]> {
+    return ScriptAPI.getPropertyLocks(entity);
   }
 
   static has(id: string): boolean {

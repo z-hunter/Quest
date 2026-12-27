@@ -22,6 +22,7 @@ describe('window_near_parallax_fade', () => {
 
     ScriptEventSystem.dispatchOnSceneEnter(fixture.game as any, fixture.scene);
     expect(window.runtimeOpacity).toBe(0);
+    expect(ScriptRegistry.getPropertyLocks(window).get('opacity')).toEqual([SCRIPT_ID]);
 
     player.parallax = 0.8;
     ScriptEventSystem.dispatchOnActorMove(
@@ -46,6 +47,63 @@ describe('window_near_parallax_fade', () => {
     for (let i = 0; i < 25; i++) ScriptRegistry.update(16, fixture.scene.id);
     expect(window.runtimeOpacity).toBe(0);
     expect(window.disabled).toBe(false);
+  });
+
+  it('detects a property repeatedly written by a continuous script', () => {
+    const fixture = createSceneFixture();
+    fixture.addPlayer();
+    const window = new QuadObject(fixture.game, 'Window');
+    window.interactions = { onactormove: SCRIPT_ID };
+    window.interactionParams = { onactormove: '0.5' };
+    fixture.scene.addEntity(window);
+
+    ScriptEventSystem.dispatchOnSceneEnter(fixture.game as any, fixture.scene);
+    ScriptEventSystem.dispatchOnActorMove(
+      fixture.game as any,
+      fixture.scene,
+      fixture.scene.player,
+      { x: 0, y: 0 },
+      { x: 1, y: 0 }
+    );
+    ScriptRegistry.update(16, fixture.scene.id);
+    ScriptRegistry.update(16, fixture.scene.id);
+
+    expect(ScriptRegistry.getPropertyLocks(window).get('opacity')).toEqual([SCRIPT_ID]);
+    ScriptRegistry.stop(SCRIPT_ID);
+    window.runtimeOpacity = null;
+    expect(ScriptRegistry.getPropertyLocks(window).has('opacity')).toBe(false);
+  });
+
+  it('does not lock a property changed once by a script', () => {
+    const fixture = createSceneFixture();
+    const entity = new Entity(fixture.game, 0, 0, 10, 10, 'one_shot');
+    fixture.scene.addEntity(entity);
+    const scriptId = 'test.property.one-shot';
+    ScriptRegistry.register(scriptId, ({ entity: target }) => {
+      target.opacity = 0.25;
+    });
+    ScriptRegistry.execute(scriptId, { game: fixture.game, scene: fixture.scene, entity });
+
+    expect(ScriptRegistry.getPropertyLocks(entity).has('opacity')).toBe(false);
+    ScriptRegistry.stop(scriptId);
+  });
+
+  it('detects a different script without a property-lock declaration', () => {
+    const fixture = createSceneFixture();
+    const entity = new Entity(fixture.game, 0, 0, 10, 10, 'scripted_opacity');
+    fixture.scene.addEntity(entity);
+    const scriptId = 'test.property.repeating';
+    ScriptRegistry.register(scriptId, ({ api, entity: target }) => {
+      api.setInterval(() => {
+        target.opacity = target.opacity === 0 ? 1 : 0;
+      }, 16);
+    });
+    ScriptRegistry.execute(scriptId, { game: fixture.game, scene: fixture.scene, entity });
+    ScriptRegistry.update(16, fixture.scene.id);
+    ScriptRegistry.update(16, fixture.scene.id);
+
+    expect(ScriptRegistry.getPropertyLocks(entity).get('opacity')).toEqual([scriptId]);
+    ScriptRegistry.stop(scriptId);
   });
 
   it('skips disabled objects and disposes their running scripts', () => {

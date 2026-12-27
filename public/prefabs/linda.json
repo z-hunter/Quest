@@ -1,5 +1,5 @@
 {
-  "name": "NPC",
+  "name": "linda",
   "type": "Actor",
   "locked": false,
   "disabled": false,
@@ -7,6 +7,7 @@
   "customName": "",
   "textRedirects": {},
   "interactions": {},
+  "interactionParams": {},
   "components": [
     {
       "type": "Actor"
@@ -35,19 +36,24 @@
       "items": []
     }
   ],
-  "layer": 0,
+  "layer": 1,
   "visible": true,
   "hidden": false,
-  "parallax": 1,
-  "x": 1216,
-  "y": 295,
-  "width": 96.782,
-  "height": 292.13,
-  "baseWidth": 217,
+  "spatial": {
+    "parentNodeId": "cor_floor",
+    "relation": "on"
+  },
+  "parallax": 0.9675771375627527,
+  "x": -48.00038331989258,
+  "y": 180.02948520864774,
+  "width": 35.0219510511738,
+  "height": 105.71141907151531,
+  "baseWidth": 217.00000000000014,
   "baseHeight": 655,
   "spriteName": "linda_idle_down.json",
   "color": "#36d87fff",
-  "scale": 0.446,
+  "filled": true,
+  "scale": 0.16139147949849666,
   "refScale": 0.446,
   "modelScale": 0.446,
   "depthSortMode": "y",

@@ -242,6 +242,11 @@
     box-shadow 160ms ease;
 }
 
+.script-property-locked {
+  color: var(--ui-label-color) !important;
+  opacity: 0.65;
+}
+
 .quest-svs-settings .svs-field select {
   min-height: 24px;
   padding: 2px 4px;
