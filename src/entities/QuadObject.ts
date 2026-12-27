@@ -3,7 +3,7 @@ import { SceneObject } from './SceneObject';
 import type { IGame } from '../core/IGame';
 import { ComponentSystem } from '../systems/ComponentSystem';
 import { Geometry } from '../utils/Geometry';
-import { rasterizeQuadTexture } from '../graphics/QuadTextureRaster';
+import { type Box3DFrameRasters, rasterizeQuadTexture } from '../graphics/QuadTextureRaster';
 import { createCanvasFilter } from '../graphics/CanvasVisuals';
 
 export interface QuadVertexBinding {
@@ -41,6 +41,7 @@ export interface QuadRenderOptions {
   blendMode?: GlobalCompositeOperation;
   /** Identifies one SceneRenderer pass so BSP fragments can share a full-face mesh. */
   textureMeshFrameId?: number;
+  textureRasters?: Box3DFrameRasters;
   visualMods?: Partial<
     Pick<QuadObject, 'opacity' | 'blur' | 'brightness' | 'saturation' | 'contrast' | 'hueShift'>
   >;
@@ -1238,6 +1239,10 @@ export class QuadObject extends Entity {
       const renderRaster = (coverageVerts?: QuadPoint[], opaqueOnly = false) =>
         homography &&
         rasterizeQuadTexture({
+          cache:
+            options?.textureRasters && !sharedEdgeMask
+              ? { rasters: options.textureRasters, face: this }
+              : undefined,
           source: image as HTMLImageElement | HTMLCanvasElement,
           frame,
           homography,

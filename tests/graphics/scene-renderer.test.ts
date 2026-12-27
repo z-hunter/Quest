@@ -274,6 +274,77 @@ describe('SceneRenderer Quad depth sorting', () => {
     }
   });
 
+  it('reuses pixels across interleaved BSP clips and refreshes them on the next render', () => {
+    const fixture = createSceneFixture();
+    fixture.addEntity('layer');
+    const renderer = new SceneRenderer(fixture.game);
+    const ctx = createMockContext();
+    vi.mocked(ctx.getTransform).mockReturnValue({
+      a: 1,
+      b: 0,
+      c: 0,
+      d: 1,
+      e: 0,
+      f: 0,
+    } as DOMMatrix);
+    const points = [
+      { x: 0, y: 0, p: 1 },
+      { x: 4, y: 0, p: 1 },
+      { x: 3, y: 4, p: 1 },
+      { x: 1, y: 4, p: 1 },
+    ];
+    const sourceReads = vi.fn();
+    const [a, b] = ['a', 'b'].map((name) => {
+      const quad = new QuadObject(fixture.game, name);
+      quad.scene = fixture.scene;
+      quad.vertices = points;
+      quad.spriteName = name;
+      quad.image = {
+        complete: true,
+        naturalWidth: 1,
+        get currentSrc() {
+          sourceReads(name);
+          return name;
+        },
+      } as HTMLImageElement;
+      quad.animator = { getCurrentFrame: () => ({ x: 0, y: 0, w: 1, h: 1 }) } as any;
+      return quad;
+    });
+    vi.spyOn(renderer as any, 'renderCachedBox3DLayer').mockReturnValue(false);
+    vi.spyOn(renderer as any, 'buildRenderFragments').mockReturnValue([
+      { quad: a, fragmented: true, projected: points.slice(0, 3) },
+      { quad: b, fragmented: true, projected: points },
+      { quad: a, fragmented: true, projected: points.slice(1) },
+    ]);
+
+    const writes: number[] = [];
+    let color = 0;
+    const rasterContext = {
+      drawImage: vi.fn(),
+      getImageData: () => ({ data: new Uint8ClampedArray([++color, 0, 0, 255]) }),
+      createImageData: (width: number, height: number) => ({
+        width,
+        height,
+        data: new Uint8ClampedArray(width * height * 4),
+      }),
+      putImageData: (image: ImageData) => writes.push(image.data[0]),
+    };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => rasterContext }) });
+    try {
+      renderer.render(ctx, fixture.scene);
+      expect(writes).toEqual([1, 2, 1]);
+      expect(sourceReads.mock.calls).toEqual([['a'], ['b']]);
+      expect(ctx.drawImage).toHaveBeenCalledTimes(3);
+      expect(ctx.clip).toHaveBeenCalledTimes(6);
+
+      a.image = { complete: true, naturalWidth: 1, currentSrc: 'changed' } as HTMLImageElement;
+      renderer.render(ctx, fixture.scene);
+      expect(writes).toEqual([1, 2, 1, 3, 2, 3]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('caches a stable BSP split for a surface-bound Entity', () => {
     const fixture = createSceneFixture();
     const box = new Box3DObject(fixture.game, 'box');

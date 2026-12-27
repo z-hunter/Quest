@@ -1,6 +1,27 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createQuadHomography } from '../../src/entities/QuadObject';
-import { rasterizeQuadTexture } from '../../src/graphics/QuadTextureRaster';
+import { createQuadHomography, type QuadObject } from '../../src/entities/QuadObject';
+import { Box3DFrameRasters, rasterizeQuadTexture } from '../../src/graphics/QuadTextureRaster';
+
+describe('Box3DFrameRasters', () => {
+  it('limits retained pixels and reuses only storage across frames', () => {
+    const rasters = new Box3DFrameRasters();
+    const ctx = {
+      createImageData: vi.fn((width, height) => ({ width, height })),
+    } as unknown as CanvasRenderingContext2D;
+    const faces = Array.from({ length: 8 }, () => ({}) as QuadObject);
+    expect(rasters.acquire(ctx, 513, 512)).toBeNull();
+    for (const face of faces) {
+      rasters.set(face, rasters.acquire(ctx, 512, 512)!);
+    }
+    expect(rasters.acquire(ctx, 1, 1)).toBeNull();
+    expect(ctx.createImageData).toHaveBeenCalledTimes(8);
+    const first = rasters.get(faces[0]);
+    rasters.beginFrame();
+    expect(rasters.get(faces[0])).toBeUndefined();
+    expect(rasters.acquire(ctx, 512, 512)).toBe(first);
+    expect(rasters.acquire(ctx, 420, 300)).toMatchObject({ width: 420, height: 300 });
+  });
+});
 
 describe('rasterizeQuadTexture', () => {
   afterEach(() => vi.unstubAllGlobals());

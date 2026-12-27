@@ -1,4 +1,4 @@
-import type { QuadHomography, QuadPoint } from '../entities/QuadObject';
+import type { QuadHomography, QuadObject, QuadPoint } from '../entities/QuadObject';
 
 interface RasterOptions {
   source: HTMLImageElement | HTMLCanvasElement;
@@ -18,11 +18,50 @@ interface RasterOptions {
   separateFiltering?: boolean;
   farBlurStart?: number;
   farBlur?: number;
+  cache?: { rasters: Box3DFrameRasters; face: QuadObject };
+}
+
+// BSP clips differ, but a managed face has one projection and texture per scene render.
+// Keep the original scratch canvas for every draw: separate canvases can change GPU clip blending.
+export class Box3DFrameRasters {
+  private readonly faces = new Map<QuadObject, ImageData>();
+  private readonly buffers: ImageData[] = [];
+
+  beginFrame(): void {
+    this.buffers.length = this.faces.size;
+    this.faces.clear();
+  }
+
+  get(face: QuadObject) {
+    return this.faces.get(face);
+  }
+
+  acquire(ctx: CanvasRenderingContext2D, width: number, height: number) {
+    // At most eight 512 x 512 pixel equivalents (8 MiB RGBA) per renderer.
+    const index = this.faces.size;
+    if (index >= 8 || width * height > 512 * 512) return null;
+    return (this.buffers[index] = getBuffer(ctx, this.buffers[index], width, height));
+  }
+
+  set(face: QuadObject, buffer: ImageData): void {
+    this.faces.set(face, buffer);
+  }
 }
 
 let outputCanvas: HTMLCanvasElement | undefined;
-let output: ImageData | undefined;
+let scratch: ImageData | undefined;
 let sourceCanvas: HTMLCanvasElement | undefined;
+
+function getBuffer(
+  ctx: CanvasRenderingContext2D,
+  buffer: ImageData | undefined,
+  width: number,
+  height: number
+) {
+  return buffer?.width === width && buffer.height === height
+    ? buffer
+    : ctx.createImageData(width, height);
+}
 
 function invertGridAxis(
   start: QuadPoint,
@@ -151,15 +190,24 @@ export function rasterizeQuadTexture(options: RasterOptions) {
   const height = bottom - top;
   if (width <= 0 || height <= 0) return null;
 
-  const levels = getSourceLevels(source, frame);
   const canvas = (outputCanvas ??= document.createElement('canvas'));
   const ctx = canvas.getContext('2d');
-  if (!levels || !ctx) return null;
-  if (!output || output.width !== width || output.height !== height) {
+  if (!ctx) return null;
+  if (canvas.width !== width || canvas.height !== height) {
     canvas.width = width;
     canvas.height = height;
-    output = ctx.createImageData(width, height);
   }
+
+  const cache = options.cache;
+  const cached = cache?.rasters.get(cache.face);
+  if (cached) {
+    ctx.putImageData(cached, 0, 0);
+    return { canvas, rect: { x: left, y: top } };
+  }
+  const levels = getSourceLevels(source, frame);
+  if (!levels) return null;
+  const target = cache?.rasters.acquire(ctx, width, height);
+  const output = target ?? (scratch = getBuffer(ctx, scratch, width, height));
   const pixels = new Uint32Array(output.data.buffer);
   pixels.fill(0);
 
@@ -291,5 +339,6 @@ export function rasterizeQuadTexture(options: RasterOptions) {
     }
   }
   ctx.putImageData(output, 0, 0);
+  if (target && cache) cache.rasters.set(cache.face, target);
   return { canvas, rect: { x: left, y: top } };
 }

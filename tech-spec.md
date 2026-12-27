@@ -199,6 +199,8 @@ The important implementation consequence is that `QuadObject.getVisualVertices()
 
 For unchanged `source-over` Box3D content, `SceneRenderer.renderCachedBox3DLayer` supports any number of attached entities: it walks fragments in painter order, groups contiguous static fragments into bitmap commands, and retains each entity fragment as a live command between them. Up to four valid topology variants are retained per Layer. If a moving attached Entity is continuously BSP-split, static faces are instead cached individually and clipped from those source bitmaps each frame; only Entity fragments are rendered live. Camera movement and relevant static Box3D/face geometry or visual changes invalidate the cache. Fallback occurs only for no static faces, unavailable canvas, or unsupported blend mode; multiple attached entities must not force live rendering.
 
+Within one `SceneRenderer.render()` call, BSP fragments of a managed face can reuse its full projective texture pixels via `Box3DFrameRasters` in `QuadTextureRaster.ts`. Each fragment still draws through the shared scratch canvas under its own clip. The cache holds up to eight RGBA buffers of at most 262,144 pixels each. Only storage is reused across renders. Attached entities, dynamic sources and shared-edge strips bypass this cache.
+
 ### 3.3 Camera, Parallax, and Quad Coordinates (2.5D)
 
 All authored positions use world coordinates. Camera motion, not assignment of a P value, is what should make an object move relative to the screen.
