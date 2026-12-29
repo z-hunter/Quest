@@ -354,6 +354,8 @@ export class Entity extends SceneObject {
     this.update(0);
   }
 
+  protected onSpriteReady?(): void;
+
   setSprite(filename: string, keepSize: boolean = false): void {
     // Auto-detect loading state if not explicitly set
     if (this.isLoading) keepSize = true;
@@ -415,6 +417,7 @@ export class Entity extends SceneObject {
 
         this.image = image;
         this.animator = newAnimator;
+        this.onSpriteReady?.();
       })
       .catch((err) => {
         console.error(`[Entity] Sprite load error for ${filename}:`, err);

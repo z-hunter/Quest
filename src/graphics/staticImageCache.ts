@@ -1,3 +1,5 @@
+import { prepareShiftedBitmap } from './shiftedTextureBitmap';
+
 type ImageCacheState = {
   source: string;
   generation: number;
@@ -7,7 +9,12 @@ type ImageCacheState = {
 };
 
 const states = new WeakMap<HTMLImageElement, ImageCacheState>();
-const localQuadImages = new WeakMap<HTMLImageElement, { source: string; token: number }>();
+const localQuadImages = new WeakMap<
+  HTMLImageElement,
+  { source: string; token: number; png?: Blob }
+>();
+const INITIAL_HEADER_BYTES = 4 * 1024;
+const MAX_PNG_HEADER_BYTES = 256 * 1024;
 let nextToken = 1;
 
 function isStaticJpeg(bytes: Uint8Array): boolean {
@@ -23,20 +30,21 @@ function crc32(bytes: Uint8Array, start: number, end: number): number {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function isStaticPng(bytes: Uint8Array): boolean {
+function isStaticPng(bytes: Uint8Array, fileSize: number): boolean | undefined {
   const signature = [137, 80, 78, 71, 13, 10, 26, 10];
   if (bytes.length < 45 || !signature.every((value, i) => bytes[i] === value)) return false;
 
   let offset = 8;
   let hasHeader = false;
-  let scannedHeaderBytes = 0;
-  while (offset + 12 <= bytes.length) {
+  // Only the length and type of IDAT must be in the prefix. Its payload and
+  // CRC must fit in the original file, even when they extend past the prefix.
+  while (offset + 8 <= Math.min(bytes.length, MAX_PNG_HEADER_BYTES)) {
     const length = new DataView(bytes.buffer, bytes.byteOffset + offset, 4).getUint32(0);
     const typeOffset = offset + 4;
     const dataOffset = offset + 8;
     const end = dataOffset + length;
     const chunkEnd = end + 4;
-    if (chunkEnd > bytes.length) return false;
+    if (chunkEnd > fileSize) return false;
 
     const type = String.fromCharCode(...bytes.subarray(typeOffset, dataOffset));
     if (!/^[A-Za-z]{4}$/.test(type)) return false;
@@ -54,16 +62,11 @@ function isStaticPng(bytes: Uint8Array): boolean {
       return false;
     }
     if (type === 'acTL') return false;
-    if (type === 'IDAT') return hasHeader && dataOffset <= 256 * 1024;
-    scannedHeaderBytes += chunkEnd - offset;
-    if (scannedHeaderBytes > 256 * 1024) return false;
+    if (type === 'IDAT') return hasHeader;
     offset = chunkEnd;
   }
-  return false;
-}
-
-function isSupportedStaticImage(bytes: Uint8Array): boolean {
-  return isStaticJpeg(bytes) || isStaticPng(bytes);
+  // A metadata chunk can push the next chunk header past our first read.
+  return offset + 8 <= Math.min(fileSize, MAX_PNG_HEADER_BYTES) ? undefined : false;
 }
 
 // Verify the exact bytes that we decode. Re-fetching an already displayed HTTP URL
@@ -74,17 +77,34 @@ export async function loadLocalQuadImage(path: string): Promise<HTMLImageElement
     const response = await fetch(path, { mode: 'same-origin' });
     if (!response.ok) return null;
     const blob = await response.blob();
-    if (!isSupportedStaticImage(new Uint8Array(await blob.arrayBuffer()))) return null;
+    const header = new Uint8Array(await blob.slice(0, INITIAL_HEADER_BYTES).arrayBuffer());
+    const jpeg = isStaticJpeg(header);
+    if (!jpeg) {
+      const verified =
+        isStaticPng(header, blob.size) ??
+        isStaticPng(
+          new Uint8Array(await blob.slice(0, MAX_PNG_HEADER_BYTES).arrayBuffer()),
+          blob.size
+        );
+      if (!verified) return null;
+    }
+    const image = new Image();
     const source = URL.createObjectURL(blob);
     try {
-      const image = new Image();
       await new Promise<void>((resolve, reject) => {
         image.onload = () => resolve();
         image.onerror = reject;
         image.src = source;
       });
       image.onload = image.onerror = null;
-      localQuadImages.set(image, { source, token: nextToken++ });
+      const local = { source, token: nextToken++, png: jpeg ? undefined : blob };
+      localQuadImages.set(image, local);
+      // Sprite assignment runs in promise continuations of this task. Allow
+      // portal preloads to use the verified bytes without retaining the file.
+      if (local.png)
+        setTimeout(() => {
+          local.png = undefined;
+        }, 0);
       image.addEventListener('load', () => localQuadImages.delete(image), { once: true });
       return image;
     } finally {
@@ -94,6 +114,17 @@ export async function loadLocalQuadImage(path: string): Promise<HTMLImageElement
     // Let the normal image loader handle unsupported URLs, CSP and decode errors.
     return null;
   }
+}
+
+export function prepareShiftedQuadImage(
+  image: HTMLImageElement,
+  copy: (bitmap: ImageBitmap, token: number) => void
+): void {
+  const local = localQuadImages.get(image);
+  if (!local?.png || getQuadRasterToken(image) !== local.token) return;
+  prepareShiftedBitmap(image, local.png, (bitmap) => {
+    if (getQuadRasterToken(image) === local.token) copy(bitmap, local.token);
+  });
 }
 
 export function getQuadRasterToken(image: HTMLImageElement): number | null {
@@ -127,7 +158,8 @@ function checkImage(image: HTMLImageElement, state: ImageCacheState): void {
         return;
       }
       state.checked = true;
-      if (isSupportedStaticImage(new Uint8Array(buffer))) state.token = nextToken++;
+      const bytes = new Uint8Array(buffer);
+      if (isStaticJpeg(bytes) || isStaticPng(bytes, bytes.length)) state.token = nextToken++;
     })
     .catch(() => {
       if (state.generation === generation) state.checked = true;

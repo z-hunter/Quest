@@ -1,6 +1,7 @@
 import { Entity } from './Entity';
 import { SceneObject } from './SceneObject';
 import type { IGame } from '../core/IGame';
+import type { Scene } from '../scene/Scene';
 import { ComponentSystem } from '../systems/ComponentSystem';
 import { Geometry } from '../utils/Geometry';
 import {
@@ -9,7 +10,13 @@ import {
   rasterizeQuadTexture,
 } from '../graphics/QuadTextureRaster';
 import { createCanvasFilter } from '../graphics/CanvasVisuals';
-import { getQuadRasterToken } from '../graphics/staticImageCache';
+import { getQuadRasterToken, prepareShiftedQuadImage } from '../graphics/staticImageCache';
+
+// Share only within a synchronous batch. The per-Quad cache owns the canvas
+// afterwards, so the shared image cache never pins extra canvases.
+const shiftedCopies = new WeakMap<HTMLImageElement, { key: string; canvas: HTMLCanvasElement }>();
+const preparedCanvasBytes = new WeakMap<Scene, number>();
+const MAX_PREPARED_CANVAS_BYTES = 24 * 1024 * 1024;
 
 export interface QuadVertexBinding {
   targetName: string;
@@ -1127,11 +1134,46 @@ export class QuadObject extends Entity {
     super.setSprite(filename, keepSize);
   }
 
+  protected override onSpriteReady(): void {
+    const { image, scene } = this;
+    if (!image || !scene || (!this.textureOffsetX && !this.textureOffsetY)) return;
+    const manager = this.game.sceneManager;
+    const origin = manager.currentScene;
+    if (!origin) return;
+    const canPrepare = () =>
+      this.image === image &&
+      this.scene === scene &&
+      scene !== origin &&
+      !this.disabled &&
+      this.visible &&
+      !this.getDynamicCanvasSource() &&
+      manager.currentScene === origin &&
+      manager.isBackgroundPortalScene(scene);
+    if (!canPrepare()) return;
+    prepareShiftedQuadImage(image, (bitmap, token) => {
+      const frame = this.animator?.getCurrentFrame();
+      if (
+        !canPrepare() ||
+        !frame ||
+        frame.w <= 0 ||
+        frame.h <= 0 ||
+        ![frame.x, frame.y, frame.w, frame.h].every(Number.isInteger) ||
+        frame.x < 0 ||
+        frame.y < 0 ||
+        frame.x + frame.w > bitmap.width ||
+        frame.y + frame.h > bitmap.height
+      )
+        return;
+      this.getShiftedTexture(image, frame, false, token, bitmap);
+    });
+  }
+
   private getShiftedTexture(
     source: HTMLImageElement | HTMLCanvasElement | OffscreenCanvas,
     frame: { x: number; y: number; w: number; h: number },
     dynamic = false,
-    token: number | null = null
+    token: number | null = null,
+    bitmap?: ImageBitmap
   ): HTMLCanvasElement | undefined {
     const wrap = (offset: number, size: number) =>
       Number.isFinite(offset) ? ((Math.round(offset) % size) + size) % size : 0;
@@ -1150,6 +1192,20 @@ export class QuadObject extends Entity {
     const cached = this.shiftedTexture;
     if (!dynamic && cached?.source === source && cached.key === key) return cached.canvas;
 
+    const shared = !dynamic && token !== null && 'naturalWidth' in source ? source : null;
+    const previous = shared && shiftedCopies.get(shared);
+    if (previous && previous.key === key) {
+      this.shiftedTexture = { source, key, canvas: previous.canvas };
+      return previous.canvas;
+    }
+
+    // Limit speculative canvases across all destinations of this portal scene.
+    // Normal rendering can still allocate the missing texture on demand.
+    const origin = bitmap && this.game.sceneManager.currentScene;
+    const preparedBytes = origin
+      ? (preparedCanvasBytes.get(origin) ?? 0) + frame.w * frame.h * 4
+      : 0;
+    if (preparedBytes > MAX_PREPARED_CANVAS_BYTES) return undefined;
     const canvas =
       dynamic && cached?.source === source ? cached.canvas : document.createElement('canvas');
     if (canvas.width !== frame.w) canvas.width = frame.w;
@@ -1160,10 +1216,25 @@ export class QuadObject extends Entity {
     ctx.imageSmoothingEnabled = false;
     for (const dx of x ? [x, x - frame.w] : [0]) {
       for (const dy of y ? [y, y - frame.h] : [0]) {
-        ctx.drawImage(source, frame.x, frame.y, frame.w, frame.h, dx, dy, frame.w, frame.h);
+        ctx.drawImage(
+          bitmap ?? source,
+          frame.x,
+          frame.y,
+          frame.w,
+          frame.h,
+          dx,
+          dy,
+          frame.w,
+          frame.h
+        );
       }
     }
     this.shiftedTexture = { source, key, canvas };
+    if (origin) preparedCanvasBytes.set(origin, preparedBytes);
+    if (shared) {
+      shiftedCopies.set(shared, { key, canvas });
+      queueMicrotask(() => shiftedCopies.delete(shared));
+    }
     return canvas;
   }
 

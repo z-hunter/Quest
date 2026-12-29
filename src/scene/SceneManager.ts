@@ -1500,6 +1500,15 @@ export class SceneManager {
     return newScene;
   }
 
+  isBackgroundPortalScene(scene: Scene): boolean {
+    return (
+      !this.disposed &&
+      this.currentScene !== scene &&
+      this.portalSceneIds.has(scene.id) &&
+      this.scenes.get(scene.id) === scene
+    );
+  }
+
   private preloadPortalScenes(scene: Scene): void {
     this.portalSceneIds = new Set(
       scene.getAllSceneObjects().flatMap((object) =>

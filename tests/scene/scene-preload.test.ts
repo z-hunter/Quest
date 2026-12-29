@@ -11,6 +11,26 @@ describe('scene resource preloading', () => {
     vi.unstubAllGlobals();
   });
 
+  it('accepts only live, cached background portal destinations for texture preparation', () => {
+    const { game, scene, addScene } = createSceneFixture('start');
+    const destination = addScene('next');
+    vi.spyOn(SceneManager.prototype, 'refreshSceneRegistry').mockResolvedValue();
+    const manager = new SceneManager(game);
+    manager.currentScene = scene;
+    manager.scenes.set(destination.id, destination);
+    expect(manager.isBackgroundPortalScene(destination)).toBe(false);
+    manager['portalSceneIds'].add(destination.id);
+    expect(manager.isBackgroundPortalScene(destination)).toBe(true);
+    manager.currentScene = destination;
+    expect(manager.isBackgroundPortalScene(destination)).toBe(false);
+    manager.currentScene = scene;
+    manager.scenes.delete(destination.id);
+    expect(manager.isBackgroundPortalScene(destination)).toBe(false);
+    manager.scenes.set(destination.id, destination);
+    manager.dispose();
+    expect(manager.isBackgroundPortalScene(destination)).toBe(false);
+  });
+
   it('loads each shared switch sound once across entities and triggers', async () => {
     const fixture = createSceneFixture('drawers');
     const component = { type: 'Switch', sound1: 'open.wav', sound2: 'close.wav' };

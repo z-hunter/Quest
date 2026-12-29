@@ -4,8 +4,10 @@ import {
   getQuadRasterToken,
   getStaticImageCacheToken,
   loadLocalQuadImage,
+  prepareShiftedQuadImage,
 } from '../../src/graphics/staticImageCache';
 import { AssetLoader } from '../../src/core/AssetLoader';
+import { prepareShiftedBitmap } from '../../src/graphics/shiftedTextureBitmap';
 
 function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
@@ -65,6 +67,7 @@ async function settle(): Promise<void> {
 }
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -131,12 +134,173 @@ describe('local Quad images', () => {
     expect(revoke).not.toHaveBeenCalled();
   });
 
+  it('reads a bounded header but sends the complete PNG to the decoder', async () => {
+    const bytes = png(false, 300_000);
+    mockImages(bytes);
+    const read = vi.spyOn(Blob.prototype, 'arrayBuffer');
+    const create = vi.spyOn(URL, 'createObjectURL');
+    const result = await loadLocalQuadImage('/assets/large.png');
+    expect(result).not.toBeNull();
+    expect(getQuadRasterToken(result!)).toEqual(expect.any(Number));
+    expect(create.mock.calls[0][0]).toHaveProperty('size', bytes.length);
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.contexts[0].size).toBe(4096);
+  });
+
+  it('rejects a truncated IDAT even when its header fits in the inspected prefix', async () => {
+    const bytes = png(false, 300_000);
+    mockImages(bytes.subarray(0, bytes.length - 13));
+    expect(await loadLocalQuadImage('/assets/truncated.png')).toBeNull();
+  });
+
+  it.each([0, 1])('enforces the PNG header limit at 256 KiB + %i bytes', async (extra) => {
+    const bytes = png();
+    const afterIHDR = 33;
+    const idatStart = 256 * 1024 + extra - 8;
+    const padding = chunk('vpAg', new Array(idatStart - afterIHDR - 12).fill(0));
+    mockImages(
+      new Uint8Array([...bytes.slice(0, afterIHDR), ...padding, ...bytes.slice(afterIHDR)])
+    );
+    const result = await loadLocalQuadImage('/assets/metadata.png');
+    if (extra === 0) expect(result).not.toBeNull();
+    else expect(result).toBeNull();
+  });
+
+  it('detects an animation control chunk beyond the initial read', async () => {
+    const bytes = png(true);
+    const padding = chunk('vpAg', new Array(4096).fill(0));
+    mockImages(new Uint8Array([...bytes.slice(0, 33), ...padding, ...bytes.slice(33)]));
+    expect(await loadLocalQuadImage('/assets/animated.png')).toBeNull();
+  });
+
   it('revokes an undecodable blob and falls back to the original URL', async () => {
     const { revoke } = mockImages(png(), true);
     const result = await new AssetLoader().loadImage('/assets/fixture.png', true);
     expect(revoke).toHaveBeenCalledTimes(1);
     expect(result.currentSrc).toBe('/assets/fixture.png');
     expect(getQuadRasterToken(result)).toBeNull();
+  });
+
+  it('does not delay a load and shares a single decode for synchronous copies', async () => {
+    mockImages(png());
+    const bitmap = { width: 1, height: 1, close: vi.fn() };
+    let resolve!: (value: typeof bitmap) => void;
+    const pending = new Promise<typeof bitmap>((done) => {
+      resolve = done;
+    });
+    const create = vi.fn(() => pending);
+    vi.stubGlobal('createImageBitmap', create);
+    const loader = new AssetLoader();
+    const image = await loader.loadImage('/assets/tile.png', true);
+    expect(create).not.toHaveBeenCalled();
+    const copy = vi.fn(() => expect(bitmap.close).not.toHaveBeenCalled());
+    prepareShiftedQuadImage(image, copy);
+    prepareShiftedQuadImage(image, copy);
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(await loader.loadImage('/assets/tile.png')).toBe(image);
+    expect(copy).not.toHaveBeenCalled();
+    resolve(bitmap);
+    await settle();
+    expect(copy).toHaveBeenCalledTimes(2);
+    expect(copy).toHaveBeenCalledWith(bitmap, getQuadRasterToken(image));
+    expect(bitmap.close).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the original Blob after sprite assignment', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout'] });
+    mockImages(png());
+    const create = vi.fn();
+    vi.stubGlobal('createImageBitmap', create);
+    const image = await new AssetLoader().loadImage('/assets/tile.png', true);
+    vi.runAllTimers();
+    prepareShiftedQuadImage(image, vi.fn());
+    expect(create).not.toHaveBeenCalled();
+    expect(getQuadRasterToken(image)).not.toBeNull();
+  });
+
+  it('skips ordinary sprites, JPEGs and animated PNGs', async () => {
+    const create = vi.fn();
+    vi.stubGlobal('createImageBitmap', create);
+    const loader = new AssetLoader();
+    mockImages(png());
+    prepareShiftedQuadImage(await loader.loadImage('/assets/sprite.png'), vi.fn());
+    mockImages(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]));
+    prepareShiftedQuadImage(await loader.loadImage('/assets/photo.jpg', true), vi.fn());
+    mockImages(png(true));
+    prepareShiftedQuadImage(await loader.loadImage('/assets/animated.png', true), vi.fn());
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each(['missing', 'throw', 'reject'])(
+    'keeps the normal image when createImageBitmap is %s',
+    async (mode) => {
+      mockImages(png());
+      const fail = () => {
+        throw new Error('unsupported decoder');
+      };
+      vi.stubGlobal(
+        'createImageBitmap',
+        mode === 'missing' ? undefined : mode === 'throw' ? fail : async () => fail()
+      );
+      const image = await new AssetLoader().loadImage('/assets/tile.png', true);
+      const copy = vi.fn();
+      prepareShiftedQuadImage(image, copy);
+      await settle();
+      expect(copy).not.toHaveBeenCalled();
+      expect(getQuadRasterToken(image)).not.toBeNull();
+    }
+  );
+
+  it.each(['replacement', 'size mismatch', 'copy failure'])(
+    'closes unused bitmaps on %s',
+    async (reason) => {
+      mockImages(png());
+      const bitmap = { width: reason === 'size mismatch' ? 2 : 1, height: 1, close: vi.fn() };
+      vi.stubGlobal('createImageBitmap', async () => bitmap);
+      const image = await new AssetLoader().loadImage('/assets/tile.png', true);
+      const copy = vi.fn(() => {
+        throw new Error('draw failed');
+      });
+      prepareShiftedQuadImage(image, copy);
+      if (reason === 'replacement') image.dispatchEvent(new Event('load'));
+      await settle();
+      expect(copy).toHaveBeenCalledTimes(reason === 'copy failure' ? 1 : 0);
+      expect(bitmap.close).toHaveBeenCalledTimes(1);
+    }
+  );
+
+  it('limits concurrent bitmap jobs even for tiny images', async () => {
+    const create = vi.fn(async () => ({ width: 1, height: 1, close: vi.fn() }));
+    vi.stubGlobal('createImageBitmap', create);
+    const copy = vi.fn();
+    for (let i = 0; i < 5; i++) {
+      const image = { naturalWidth: 1, naturalHeight: 1 } as HTMLImageElement;
+      prepareShiftedBitmap(image, new Blob(), copy);
+    }
+    await settle();
+    expect(create).toHaveBeenCalledTimes(4);
+    expect(copy).toHaveBeenCalledTimes(4);
+  });
+
+  it('limits concurrent RGBA bytes and releases reservations on completion', async () => {
+    mockImages(png());
+    const bitmap = { width: 2048, height: 2048, close: vi.fn() };
+    const create = vi.fn(async () => bitmap);
+    vi.stubGlobal('createImageBitmap', create);
+    const loader = new AssetLoader();
+    const images = await Promise.all(
+      ['a', 'b'].map((name) => loader.loadImage('/assets/' + name + '.png', true))
+    );
+    for (const image of images) Object.assign(image, { naturalWidth: 2048, naturalHeight: 2048 });
+    const copy = vi.fn();
+    prepareShiftedQuadImage(images[0], copy);
+    prepareShiftedQuadImage(images[1], copy);
+    expect(create).toHaveBeenCalledTimes(1);
+    await settle();
+    prepareShiftedQuadImage(images[1], copy);
+    await settle();
+    expect(create).toHaveBeenCalledTimes(2);
+    expect(bitmap.close).toHaveBeenCalledTimes(2);
   });
 });
 

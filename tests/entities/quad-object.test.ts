@@ -57,6 +57,85 @@ function createLayerContext() {
 }
 
 describe('QuadObject', () => {
+  it('limits speculative canvases across portal targets without limiting rendering', () => {
+    const { game, addScene } = createSceneFixture();
+    const first = new QuadObject(game, 'first');
+    const second = new QuadObject(game, 'second');
+    addScene('left').addEntity(first);
+    addScene('right').addEntity(second);
+    first.textureOffsetX = 1;
+    second.textureOffsetX = 2;
+    const frame = { x: 0, y: 0, w: 2048, h: 2048 };
+    const image = { naturalWidth: 2048, naturalHeight: 2048 } as HTMLImageElement;
+    const bitmap = { width: 2048, height: 2048 } as ImageBitmap;
+    const drawImage = vi.fn();
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => ({ drawImage }) }) });
+    try {
+      expect(first['getShiftedTexture'](image, frame, false, 1, bitmap)).toBeDefined();
+      expect(second['getShiftedTexture'](image, frame, false, 1, bitmap)).toBeUndefined();
+      expect(second['getShiftedTexture'](image, frame, false, 1)).toBeDefined();
+      expect(drawImage).toHaveBeenCalledTimes(4);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('prepares only a background portal, sharing matching copies and ignoring late results', async () => {
+    const { game, scene, addScene } = createSceneFixture();
+    const destination = addScene('next');
+    game.sceneManager.isBackgroundPortalScene = (target) => target === destination;
+    const image = { complete: true, naturalWidth: 16, naturalHeight: 16 } as HTMLImageElement;
+    game.assets.loadSprite = vi.fn(async () => ({
+      image,
+      json: { width: 16, height: 16, x: 0, y: 0, frames: 1 },
+    }));
+    const copies: Array<(bitmap: ImageBitmap, token: number) => void> = [];
+    const prepare = vi
+      .spyOn(staticImages, 'prepareShiftedQuadImage')
+      .mockImplementation((_img, copy) => copies.push(copy));
+    const token = vi.spyOn(staticImages, 'getQuadRasterToken').mockReturnValue(7);
+    const bitmap = { width: 16, height: 16 } as ImageBitmap;
+    const build = { drawImage: vi.fn() };
+    vi.stubGlobal('document', { createElement: () => ({ getContext: () => build }) });
+    const make = (name: string, offset: number, owner = destination) => {
+      const q = new QuadObject(game, name);
+      owner.addEntity(q);
+      q.textureOffsetX = offset;
+      q.affineTexture = true;
+      q.setSprite('wall');
+      return q;
+    };
+    try {
+      make('active', 1, scene);
+      make('plain', 0);
+      const a = make('left', 1);
+      const b = make('right', 1);
+      const late = make('late', 2);
+      await Promise.resolve();
+      expect(copies).toHaveLength(3);
+      copies[0](bitmap, 7);
+      copies[1](bitmap, 7);
+      expect(build.drawImage).toHaveBeenCalledTimes(2);
+      expect(build.drawImage).toHaveBeenCalledWith(bitmap, 0, 0, 16, 16, 1, 0, 16, 16);
+      game.sceneManager.currentScene = destination;
+      copies[2](bitmap, 7);
+      await Promise.resolve();
+      const ctx = createMockContext();
+      a.render(ctx);
+      b.render(ctx);
+      expect(build.drawImage).toHaveBeenCalledTimes(2);
+      late.render(ctx);
+      expect(build.drawImage).toHaveBeenCalledWith(image, 0, 0, 16, 16, 2, 0, 16, 16);
+      b.textureOffsetX = 3;
+      b.render(ctx);
+      expect(build.drawImage).toHaveBeenCalledWith(image, 0, 0, 16, 16, 3, 0, 16, 16);
+    } finally {
+      token.mockRestore();
+      prepare.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('distinguishes shifted crops and offsets and skips unverified textures', () => {
     const { game, scene } = createSceneFixture();
     const quad = new QuadObject(game, 'shifted');
