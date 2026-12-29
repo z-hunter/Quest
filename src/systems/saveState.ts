@@ -1,6 +1,7 @@
 import type { ConsoleState } from '../core/Console';
 import type { NpcPuppetMasterSaveState } from '../mechanics/NpcPuppetMaster';
 import type { ParserPendingState, ParserSceneTurnContext } from '../mechanics/parserTypes';
+import type { CommandKnowledgeState } from '../mechanics/CommandKnowledge';
 import type { SceneLogData } from '../scene/SceneLog';
 
 export const SAVE_STATE_VERSION = 1 as const;
@@ -45,6 +46,7 @@ export type SaveStateV1 = {
   scenes: SavedSceneDelta[];
   sceneProgress?: SceneScriptProgress;
   parser: { pendingState: ParserPendingState | null };
+  commandKnowledge?: CommandKnowledgeState;
   npcPuppetMaster: NpcPuppetMasterSaveState;
   console: ConsoleState;
 };
@@ -129,6 +131,84 @@ function validateConsoleSettings(value: unknown): void {
     assert(
       typeof value.parserPeekNavEnabled === 'boolean',
       'console.settings.parserPeekNavEnabled must be boolean'
+    );
+  }
+}
+
+function validateCommandKnowledge(value: unknown): asserts value is CommandKnowledgeState {
+  assert(isObject(value), 'commandKnowledge must be an object');
+  assert(
+    Number.isSafeInteger(value.sequence) && (value.sequence as number) >= 0,
+    'commandKnowledge.sequence must be a non-negative safe integer'
+  );
+  assert(isObject(value.expressions), 'commandKnowledge.expressions must be an object');
+  assert(isObject(value.patterns), 'commandKnowledge.patterns must be an object');
+  assert(isObject(value.disclosedObjects), 'commandKnowledge.disclosedObjects must be an object');
+  const maxSequence = value.sequence as number;
+  for (const [key, stat] of Object.entries(value.expressions)) {
+    assert(
+      !!key.trim() && key === key.trim() && key === key.toLocaleLowerCase() && isObject(stat),
+      `commandKnowledge.expressions.${key} must be a normalized key and object`
+    );
+    assert(
+      Number.isSafeInteger(stat.count) && (stat.count as number) > 0,
+      `commandKnowledge.expressions.${key}.count must be a positive safe integer`
+    );
+    assert(
+      Number.isSafeInteger(stat.lastUsed) &&
+        (stat.lastUsed as number) > 0 &&
+        (stat.lastUsed as number) <= maxSequence,
+      `commandKnowledge.expressions.${key}.lastUsed is invalid`
+    );
+    assert(
+      typeof stat.original === 'string' && !!stat.original.trim(),
+      `commandKnowledge.expressions.${key}.original must be non-empty`
+    );
+    assert(
+      key === stat.original.trim().toLocaleLowerCase(),
+      `commandKnowledge.expressions.${key} does not match its original value`
+    );
+  }
+  for (const [key, stat] of Object.entries(value.patterns)) {
+    assert(
+      !!key.trim() && key === key.trim() && key === key.toLocaleLowerCase() && isObject(stat),
+      `commandKnowledge.patterns.${key} must be a normalized key and object`
+    );
+    assert(
+      Number.isSafeInteger(stat.count) && (stat.count as number) > 0,
+      `commandKnowledge.patterns.${key}.count must be a positive safe integer`
+    );
+    assert(
+      Number.isSafeInteger(stat.lastUsed) &&
+        (stat.lastUsed as number) > 0 &&
+        (stat.lastUsed as number) <= maxSequence,
+      `commandKnowledge.patterns.${key}.lastUsed is invalid`
+    );
+    if (stat.scenes !== undefined) {
+      assert(
+        Array.isArray(stat.scenes) &&
+          stat.scenes.every((id) => typeof id === 'string' && id.trim()),
+        `commandKnowledge.patterns.${key}.scenes must contain scene IDs`
+      );
+    }
+  }
+  for (const [key, object] of Object.entries(value.disclosedObjects)) {
+    assert(!!key && isObject(object), `commandKnowledge.disclosedObjects.${key} must be an object`);
+    assert(
+      typeof object.sceneId === 'string' && !!object.sceneId,
+      `commandKnowledge.disclosedObjects.${key}.sceneId is required`
+    );
+    assert(
+      typeof object.objectId === 'string' && !!object.objectId,
+      `commandKnowledge.disclosedObjects.${key}.objectId is required`
+    );
+    assert(
+      typeof object.title === 'string' && !!object.title.trim(),
+      `commandKnowledge.disclosedObjects.${key}.title is required`
+    );
+    assert(
+      key === `${object.sceneId}\u0000${object.objectId}`,
+      `commandKnowledge.disclosedObjects.${key} identity is invalid`
     );
   }
 }
@@ -240,6 +320,7 @@ export function parseSaveState(input: unknown): SaveStateV1 {
   }
   validateConsoleSettings(input.console.settings);
   assert(isObject(input.parser), 'parser is required');
+  if (input.commandKnowledge !== undefined) validateCommandKnowledge(input.commandKnowledge);
   if (input.parser.pendingState !== null) {
     assert(isObject(input.parser.pendingState), 'parser.pendingState must be an object or null');
     assert(

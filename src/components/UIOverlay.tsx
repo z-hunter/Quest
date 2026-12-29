@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Game } from '../core/Game';
+import { getGameDesignResolution } from '../core/Resolution';
+import { getPromptScreenY } from '../core/Input';
+import type { CommandCompletionCandidate } from '../mechanics/CommandCompletion';
 import { useEditorStore } from '../store/editorStore';
 import { ConsoleOverlay } from './ConsoleOverlay';
 import { InventoryEntityCanvas } from './inventory/InventoryEntityCanvas';
@@ -10,6 +13,277 @@ type FileBrowserProps = React.ComponentProps<FileBrowserComponent>;
 interface UIOverlayProps {
   game: Game | null;
 }
+
+interface CommandCompletionPanelProps {
+  game: Game;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  revision: number;
+  direction: 'forward' | 'reverse' | null;
+}
+
+const completionGap = 8;
+const emptyCompletionCandidates: CommandCompletionCandidate[] = [];
+
+const CommandCompletionPanel: React.FC<CommandCompletionPanelProps> = ({
+  game,
+  inputRef,
+  revision,
+  direction,
+}) => {
+  const panelRef = React.useRef<HTMLDivElement>(null);
+  const previousRows = React.useRef<HTMLButtonElement[]>([]);
+  const previousFooter = React.useRef(false);
+  const [layout, setLayout] = useState<{ visible: boolean; width: number; fontSize: number }>({
+    visible: false,
+    width: 0,
+    fontSize: 0,
+  });
+  const [, setClickRevision] = useState(0);
+  const [liveRefreshRevision, setLiveRefreshRevision] = useState(0);
+  const completions = game.commandAutocompletionEnabled ? game.getCommandCompletions() : null;
+  const candidates = completions?.candidates ?? emptyCompletionCandidates;
+  const candidateSignature = candidates
+    .map((candidate) => `${candidate.kind}:${candidate.text}`)
+    .join('\n');
+  const count = candidates.length;
+  const footer = completions?.footer === true;
+  const rows = [...candidates].reverse();
+  const activeRow = count - (footer ? 2 : 1);
+
+  React.useLayoutEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const { width, height } = getGameDesignResolution();
+    const style = window.getComputedStyle(inputRef.current!);
+    const viewportHeight =
+      Number.parseFloat(style.getPropertyValue('--game-viewport-height')) ||
+      (height * layout.fontSize) / 7;
+    const viewportTop = Number.parseFloat(style.getPropertyValue('--game-viewport-top')) || 0;
+    const lineHeight = (viewportHeight * 10) / height;
+    panel.style.lineHeight = `${lineHeight}px`;
+    let frame = 0;
+    let previousMargin = Number.NaN;
+    const align = () => {
+      const crt = game.settings.screenProfile.crt;
+      const naturalY = getPromptScreenY(game, 5 / width, 1 - 7 / height);
+      const spaceBelow = window.innerHeight - viewportTop - naturalY * viewportHeight;
+      game.commandPromptInset =
+        !crt.crtEmulation && footer && spaceBelow < lineHeight * 1.5 ? 10 : 0;
+      const y = game.commandPromptInset
+        ? getPromptScreenY(game, 5 / width, 1 - (7 + game.commandPromptInset) / height)
+        : naturalY;
+      const margin = (1 - y) * viewportHeight - lineHeight / 2;
+      if (margin !== previousMargin) {
+        const offset = margin < 0 ? `- ${-margin}px` : `+ ${margin}px`;
+        panel.style.bottom = `calc(100vh - var(--game-viewport-top, 0px) - var(--game-viewport-height, 0px) ${offset})`;
+        previousMargin = margin;
+      }
+      if (crt.crtEmulation && crt.breathing > 0 && game.virtualScreen) {
+        frame = window.requestAnimationFrame(align);
+      }
+    };
+    align();
+    return () => {
+      window.cancelAnimationFrame(frame);
+      game.commandPromptInset = 0;
+    };
+  }, [game, inputRef, layout, liveRefreshRevision, candidateSignature, footer]);
+
+  React.useLayoutEffect(() => {
+    const panel = panelRef.current;
+    const previous = previousRows.current;
+    const hadFooter = previousFooter.current;
+    previousFooter.current = footer;
+    const buttons = panel
+      ? Array.from(panel.querySelectorAll<HTMLButtonElement>('.command-completion-candidate'))
+      : [];
+    previousRows.current = buttons;
+    if (
+      !panel ||
+      !direction ||
+      buttons.length < 2 ||
+      previous.length !== buttons.length ||
+      previous.some((button) => !buttons.includes(button)) ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
+    const reverse = direction === 'reverse';
+    const outgoing = previous[reverse ? 0 : previous.length - 1];
+    const height = buttons[0].getBoundingClientRect().height;
+    const rowOffset = Number(hadFooter) - Number(footer);
+    const animations: Animation[] = [];
+    const animate = (element: HTMLElement, frames: Keyframe[]) => {
+      if (element.animate)
+        animations.push(element.animate(frames, { duration: 160, easing: 'ease-out' }));
+    };
+    const clip = document.createElement('div');
+    if (!hadFooter || reverse) {
+      clip.setAttribute('aria-hidden', 'true');
+      Object.assign(clip.style, {
+        position: 'absolute',
+        left: '0',
+        right: `-${completionGap}px`,
+        top: `${height * ((reverse ? 0 : count - 1) + rowOffset)}px`,
+        overflow: 'hidden',
+        pointerEvents: 'none',
+      });
+      const ghost = outgoing.cloneNode(true) as HTMLButtonElement;
+      ghost.tabIndex = -1;
+      ghost.className = 'command-completion-outgoing';
+      ghost.style.color = reverse ? '#888' : '#bbb';
+      clip.appendChild(ghost);
+      panel.appendChild(clip);
+      animate(ghost, [
+        { transform: 'translateX(0)' },
+        { transform: 'translateX(100%)', offset: 0.55 },
+        { transform: 'translateX(100%)' },
+      ]);
+    }
+    for (const [index, button] of buttons.entries()) {
+      if (button === outgoing) {
+        animate(button, [{ opacity: 0 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }]);
+      } else {
+        const distance = (previous.indexOf(button) - index + rowOffset) * height;
+        animate(button, [
+          { transform: `translateY(${distance}px)` },
+          { transform: 'translateY(0)' },
+        ]);
+      }
+    }
+    const removeGhost = () => clip.remove();
+    if (animations.length) animations[0].onfinish = removeGhost;
+    else removeGhost();
+    return () => {
+      animations.forEach((animation) => animation.cancel());
+      removeGhost();
+    };
+  }, [revision, direction, candidateSignature, layout.visible, footer, count]);
+
+  useEffect(() => {
+    const measure = () => {
+      const input = inputRef.current;
+      if (!input || input.ownerDocument.activeElement !== input || count === 0) {
+        setLayout((current) => (current.visible ? { ...current, visible: false } : current));
+        return;
+      }
+
+      const style = window.getComputedStyle(input);
+      const viewportLeft = Number.parseFloat(style.getPropertyValue('--game-viewport-left')) || 0;
+      const viewportWidth = Number.parseFloat(style.getPropertyValue('--game-viewport-width')) || 0;
+      const designWidth = getGameDesignResolution().width;
+      const designScale = viewportWidth > 0 ? viewportWidth / designWidth : 1;
+      const freeWidth = viewportLeft - completionGap;
+      const fontSize = Math.max(7, 7 * designScale);
+      const canvas = document.createElement('canvas');
+      const context = canvas.getContext('2d');
+      if (context) context.font = `${fontSize}px monospace`;
+      const minimumContentWidth = context?.measureText('LOOK').width ?? fontSize * 2.5;
+      const longest = candidates.reduce((max, candidate) => {
+        const width =
+          context?.measureText(candidate.text).width ?? candidate.text.length * fontSize * 0.62;
+        return Math.max(max, width);
+      }, 0);
+      const desiredWidth = Math.min(
+        280 * designScale,
+        Math.max(minimumContentWidth + 16, longest + 16)
+      );
+      const visible = freeWidth >= minimumContentWidth + 8;
+      const next = { visible, width: Math.max(0, Math.min(desiredWidth, freeWidth)), fontSize };
+      setLayout((current) =>
+        current.visible === next.visible &&
+        current.width === next.width &&
+        current.fontSize === next.fontSize
+          ? current
+          : next
+      );
+    };
+
+    measure();
+    window.addEventListener('resize', measure);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    const input = inputRef.current;
+    if (input?.parentElement?.parentElement) observer?.observe(input.parentElement.parentElement);
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer?.disconnect();
+    };
+  }, [candidates, candidateSignature, inputRef, revision, count]);
+
+  // Scene scripts can change visibility without producing input or console events.
+  // Recheck only while an active completion panel has candidates; this updates this
+  // small component without rerendering UIOverlay or the application tree.
+  useEffect(() => {
+    const input = inputRef.current;
+    if (!layout.visible || !input || input.ownerDocument.activeElement !== input || count === 0)
+      return;
+    const timer = window.setInterval(() => {
+      setLiveRefreshRevision((current) => current + 1);
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [candidateSignature, inputRef, layout.visible, count]);
+
+  if (!layout.visible || candidates.length === 0) return null;
+
+  const applyCandidate = (candidate: CommandCompletionCandidate) => {
+    const applied = game.applyCommandCompletionCandidate(candidate);
+    if (applied) game.focusCommandInput();
+    setClickRevision((current) => current + 1);
+  };
+
+  return (
+    <div
+      className="command-completion-panel"
+      ref={panelRef}
+      data-testid="command-completion-panel"
+      data-refresh-revision={liveRefreshRevision}
+      aria-label="Command completions"
+      style={{
+        position: 'fixed',
+        right: `calc(100vw - var(--game-viewport-left, 0px) + ${completionGap}px)`,
+        width: `${layout.width}px`,
+        translate: footer ? '0 1lh' : undefined,
+        boxSizing: 'border-box',
+        padding: 0,
+        background: 'rgba(0, 0, 0, 0.82)',
+        color: '#888',
+        fontFamily: 'monospace',
+        fontSize: `${layout.fontSize}px`,
+        pointerEvents: 'auto',
+        zIndex: 1100,
+      }}
+    >
+      {rows.map((candidate, index) => (
+        <button
+          key={`${candidate.kind}:${candidate.text}`}
+          type="button"
+          className="command-completion-candidate"
+          data-completion-kind={candidate.kind}
+          aria-current={index === activeRow ? 'true' : undefined}
+          data-completion-footer={footer && index === count - 1 ? 'true' : undefined}
+          title={candidate.text}
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={() => applyCandidate(candidate)}
+          style={{
+            display: 'block',
+            width: '100%',
+            border: 0,
+            padding: '0 5px',
+            textAlign: 'left',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
+            color: index === activeRow ? '#bbb' : 'inherit',
+            background: 'transparent',
+            font: 'inherit',
+            cursor: 'pointer',
+          }}
+        >
+          {candidate.text}
+        </button>
+      ))}
+    </div>
+  );
+};
 
 export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
   const [message, setMessage] = useState<{ id: number; text: string } | null>(null);
@@ -33,6 +307,15 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
   const [isConsoleOpen, setIsConsoleOpen] = useState(false);
   const [isConsoleModal, setIsConsoleModal] = useState(false);
   const parserInputRef = React.useRef<HTMLInputElement | null>(null);
+  const [completionRevision, setCompletionRevision] = useState(0);
+  const [completionDirection, setCompletionDirection] = useState<'forward' | 'reverse' | null>(
+    null
+  );
+
+  const refreshCompletions = React.useCallback(() => {
+    setCompletionDirection(null);
+    setCompletionRevision((revision) => revision + 1);
+  }, []);
 
   useEffect(() => {
     if (game) {
@@ -103,16 +386,38 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
     return () => game.setCommandInput(null);
   }, [game]);
 
+  useEffect(() => {
+    if (!game) return;
+    const previous = game.onSceneChange;
+    const handleSceneChange = (sceneName: string) => {
+      previous?.(sceneName);
+      game.invalidateCommandCompletionSession();
+      refreshCompletions();
+    };
+    game.onSceneChange = handleSceneChange;
+    return () => {
+      if (game.onSceneChange === handleSceneChange) game.onSceneChange = previous;
+    };
+  }, [game, refreshCompletions]);
+
   // Separate effect for console subscription to handle cleanup properly
   useEffect(() => {
     if (game && game.console) {
       const unsubscribe = game.console.subscribe(() => {
         setIsConsoleOpen(game.console.isOpen);
         setIsConsoleModal(game.console.isClosedModal);
+        if (game.console.isClosedModal) game.invalidateCommandCompletionSession();
+        refreshCompletions();
       });
       return unsubscribe;
     }
-  }, [game]);
+  }, [game, refreshCompletions]);
+
+  useEffect(() => {
+    if (game && (fileBrowserProps || choiceDialog || isConsoleModal || editorEnabled)) {
+      game.invalidateCommandCompletionSession();
+    }
+  }, [game, fileBrowserProps, choiceDialog, isConsoleModal, editorEnabled]);
 
   const subscribeInventory = React.useCallback(
     (onChange: () => void) => game?.subscribeInventoryUi(onChange) ?? (() => {}),
@@ -160,9 +465,11 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
     const restoreCommandFocus = () => {
       if (Date.now() < suppressCommandFocusUntilRef.current) return;
       if (!shouldLockCommandFocus()) return;
-      const caret = input.selectionStart ?? input.value.length;
+      const alreadyFocused = document.activeElement === input;
+      const selectionStart = input.selectionStart ?? input.value.length;
+      const selectionEnd = input.selectionEnd ?? selectionStart;
       input.focus({ preventScroll: true });
-      input.setSelectionRange(caret, caret);
+      input.setSelectionRange(selectionStart, alreadyFocused ? selectionEnd : selectionStart);
     };
 
     const scheduleRestoreCommandFocus = (event?: Event) => {
@@ -253,8 +560,22 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
             autoFocus={!isConsoleModal && (!editorEnabled || isConsoleOpen)}
             disabled={isConsoleModal || (editorEnabled && !isConsoleOpen)}
             onKeyDown={(e) => {
+              if (game && !game.commandAutocompletionEnabled) {
+                game.invalidateCommandCompletionSession();
+              }
+              const completionInputActive =
+                game?.commandAutocompletionEnabled &&
+                !fileBrowserProps &&
+                !choiceDialog &&
+                !isConsoleModal &&
+                (!editorEnabled || isConsoleOpen) &&
+                document.activeElement === e.currentTarget;
+
+              if (e.code === 'Backquote') game?.invalidateCommandCompletionSession();
+
               if (e.code === 'Backquote' && game?.console.isClosedModal) {
                 e.preventDefault();
+                game.invalidateCommandCompletionSession();
                 game.console.toggle();
                 return;
               }
@@ -262,6 +583,55 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
               if (game?.console.continueClosedModal()) {
                 e.preventDefault();
                 return;
+              }
+
+              if (
+                e.key === 'Escape' &&
+                completionInputActive &&
+                game?.restoreCommandCompletionSession()
+              ) {
+                e.preventDefault();
+                e.stopPropagation();
+                e.nativeEvent.stopImmediatePropagation();
+                setHistoryIndex(-1);
+                refreshCompletions();
+                return;
+              }
+
+              if (
+                e.key === 'Tab' &&
+                completionInputActive &&
+                !e.ctrlKey &&
+                !e.metaKey &&
+                !e.altKey
+              ) {
+                if (game?.cycleCommandCompletion(e.shiftKey)) {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  e.nativeEvent.stopImmediatePropagation();
+                  setHistoryIndex(-1);
+                  setCompletionDirection(e.shiftKey ? 'reverse' : 'forward');
+                  setCompletionRevision((revision) => revision + 1);
+                  return;
+                }
+              } else if (game && !completionInputActive) {
+                game.invalidateCommandCompletionSession();
+              }
+
+              if (
+                e.key === 'Enter' ||
+                e.key === 'Home' ||
+                e.key === 'End' ||
+                e.key === 'ArrowLeft' ||
+                e.key === 'ArrowRight' ||
+                e.key === 'ArrowUp' ||
+                e.key === 'ArrowDown' ||
+                e.key === 'Backspace' ||
+                e.key === 'Delete' ||
+                ((e.ctrlKey || e.metaKey) &&
+                  (e.key.toLowerCase() === 'z' || e.key.toLowerCase() === 'y'))
+              ) {
+                game?.invalidateCommandCompletionSession();
               }
 
               // Layer 2: React Event Fallback (fires if Global Capture misses or bubbles up)
@@ -295,6 +665,10 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
 
               if (e.key === 'Home' || e.key === 'End') {
                 game?.revealCommandCursor();
+              }
+
+              if (!e.ctrlKey && !e.metaKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+                e.preventDefault();
               }
 
               // History Navigation: Ctrl + Up/Down
@@ -365,6 +739,14 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
                 setHistoryIndex(-1);
               }
             }}
+            onInput={() => {
+              game?.invalidateCommandCompletionSession();
+              setHistoryIndex(-1);
+              refreshCompletions();
+            }}
+            onSelect={() => {
+              if (game?.getCommandCompletionSelection() == null) refreshCompletions();
+            }}
             style={{
               opacity: 0,
               position: 'absolute',
@@ -378,6 +760,15 @@ export const UIOverlay: React.FC<UIOverlayProps> = ({ game }) => {
           />
         </div>
       </div>
+
+      {game && !editorEnabled && !isConsoleModal && !fileBrowserProps && !choiceDialog && (
+        <CommandCompletionPanel
+          game={game}
+          inputRef={parserInputRef}
+          revision={completionRevision}
+          direction={completionDirection}
+        />
+      )}
 
       {/* Notification Toast - Keeping for non-game/system messages if any */}
       {message && (

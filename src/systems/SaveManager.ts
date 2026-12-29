@@ -62,6 +62,7 @@ export class SaveManager {
       scenes,
       sceneProgress: this.clone(this.game.sceneManager.getSceneScriptProgress()),
       parser: { pendingState: this.clone(this.game.parser.pendingState) },
+      commandKnowledge: this.game.commandKnowledge.toJSON(),
       npcPuppetMaster: this.game.npcPuppetMaster.exportSaveState(),
       console: this.game.console.toJSON(),
     };
@@ -146,6 +147,7 @@ export class SaveManager {
 
   restoreState(state: SaveStateV1, ignoreHashMismatch: boolean = false): void {
     const parsed = migrateSaveState(state);
+    this.game.invalidateCommandCompletionSession?.();
     const sources = new Map(
       this.game.sceneManager.getSaveSceneSources().map((source) => [source.id, source])
     );
@@ -184,6 +186,11 @@ export class SaveManager {
     this.game.inventoryManager.handleSceneChange();
     this.game.score = parsed.game.score;
     this.game.parser.pendingState = this.clone(parsed.parser.pendingState);
+    if (parsed.commandKnowledge) {
+      this.game.commandKnowledge.fromJSON(parsed.commandKnowledge);
+    } else {
+      this.game.commandKnowledge.reset();
+    }
     this.game.npcPuppetMaster.importSaveState(parsed.npcPuppetMaster);
     this.game.console.fromJSON(parsed.console);
     if (parsed.sceneProgress?.gameStarted === false) {

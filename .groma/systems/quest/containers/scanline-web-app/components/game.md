@@ -12,7 +12,7 @@ groma:
 description: Coordinates the runtime and provides parser, NPC, world, navigation, and semantic APIs.
 ---
 
-Game constructs the player Parser and NPC Puppet Master with the selected LLM provider, owns scene and runtime services, and schedules NPC work in response to scene events, player speech, and world changes. It also exposes deterministic action APIs that delegate to GameSemanticAPI and other gameplay systems.
+Game constructs the player Parser and NPC Puppet Master with the selected LLM provider, owns scene and runtime services, and schedules NPC work in response to scene events, player speech and world changes. It delegates deterministic actions to GameSemanticAPI and other gameplay systems. For command completion, Game owns the knowledge and temporary session, checks current scene visibility and inventory membership, and passes eligible titles to the suggestion builder. It handles Ctrl+Click through scene picking or inventory selection and draws the command prompt.
 
 ## Relationships
 
@@ -29,3 +29,9 @@ Game constructs the player Parser and NPC Puppet Master with the selected LLM pr
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/systems/SaveManager.ts](../../../../../../src/systems/SaveManager.ts) | Delegates save and load operations | TypeScript |
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/core/Input.ts](../../../../../../src/core/Input.ts) | Reads player input state | TypeScript |
 | [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/core/ScriptRegistry.ts](../../../../../../src/core/ScriptRegistry.ts) | Ticks active scripts | Game frame update |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/CommandKnowledge.ts](../../../../../../src/mechanics/CommandKnowledge.ts) | Owns command knowledge | Game API |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/CommandCompletion.ts](../../../../../../src/mechanics/CommandCompletion.ts) | Builds command suggestions | Completion API |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/CommandCompletionSession.ts](../../../../../../src/mechanics/CommandCompletionSession.ts) | Tracks completion sessions | Completion session API |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/mechanics/CommandTitleInsertion.ts](../../../../../../src/mechanics/CommandTitleInsertion.ts) | Inserts disclosed titles | Title insertion helper |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/scene/SceneInteraction.ts](../../../../../../src/scene/SceneInteraction.ts) | Picks Ctrl+Click targets | Scene hit testing |
+| [src/core/Game.ts](../../../../../../src/core/Game.ts) | [src/scene/SceneTextLayer.ts](../../../../../../src/scene/SceneTextLayer.ts) | Checks disclosed title visibility | Scene text snapshot |

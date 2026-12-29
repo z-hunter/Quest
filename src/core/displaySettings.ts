@@ -14,6 +14,7 @@ export const QUEST_SCREEN_MODES: readonly ScreenMode[] = [
 export const DEFAULT_QUEST_SCREEN_MODE = QUEST_SCREEN_MODES[0];
 
 export interface QuestSettings {
+  commandAutocompletion: boolean;
   screenProfile: ScreenProfile;
   editor: {
     uiScale: number;
@@ -26,6 +27,7 @@ export interface QuestSettings {
 
 export function createDefaultQuestSettings(): QuestSettings {
   return {
+    commandAutocompletion: true,
     screenProfile: defaultScreenProfile(DEFAULT_QUEST_SCREEN_MODE.id),
     editor: { uiScale: 1.0, viewportZoom: 'fit' },
     audio: { attachedVolume: 1.0 },
@@ -135,10 +137,16 @@ export function loadQuestSettings(
   if (!loaded) return { settings: defaults, shouldPersist: false };
 
   const settings: QuestSettings = {
+    commandAutocompletion: defaults.commandAutocompletion,
     screenProfile: defaults.screenProfile,
     editor: { ...defaults.editor },
     audio: { ...defaults.audio },
   };
+
+  const commandAutocompletion = findLegacyValue(loaded, 'commandAutocompletion');
+  if (typeof commandAutocompletion === 'boolean') {
+    settings.commandAutocompletion = commandAutocompletion;
+  }
 
   const canonicalCandidate = loaded.screenProfile ?? asRecord(loaded.settings)?.screenProfile;
   const canonical = isCanonicalProfile(canonicalCandidate)

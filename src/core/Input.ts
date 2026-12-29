@@ -1,4 +1,20 @@
 import { getGameDesignResolution } from './Resolution';
+import type { Game } from './Game';
+
+// Invert the CRT's screen-to-source mapping at the prompt, including the bezel.
+export function getPromptScreenY(game: Game, sourceX: number, sourceY: number): number {
+  const crt = game.settings.screenProfile.crt;
+  if (!crt.crtEmulation) return sourceY;
+  const raster = crt.breathing > 0 ? (game.virtualScreen?.rasterScale ?? 1) : 1;
+  const x = (2 * sourceX - 1) / raster;
+  const y = (2 * sourceY - 1) / raster;
+  const curve = crt.curvature;
+  const zoom = 1 + curve * 0.1;
+  // The shader warps X first, then uses that warped X to calculate Y.
+  const warpedY = y / (1 + (x * x * curve) / 3.2);
+  const inset = crt.bezelThickness / (game.rendererCanvas?.height || 1);
+  return inset + (0.5 + warpedY / (2 * zoom)) * (1 - 2 * inset);
+}
 
 export class Input {
   game: any; // Using any to avoid circular dependency for now
@@ -29,7 +45,7 @@ export class Input {
       this.updateMouse(e);
       this.mouse.clicked = true;
       if (this.game.onMouseClick) {
-        this.game.onMouseClick(this.mouse.x, this.mouse.y);
+        this.game.onMouseClick(this.mouse.x, this.mouse.y, e.button === 0 && e.ctrlKey);
       }
     };
 

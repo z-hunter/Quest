@@ -18,12 +18,24 @@ describe('Quest screen profile', () => {
   it('defaults to quest-420x300 and exposes all supported modes', () => {
     const settings = createDefaultQuestSettings();
 
+    expect(settings.commandAutocompletion).toBe(true);
     expect(settings.screenProfile.virtualScreen.modeId).toBe('quest-420x300');
     expect(QUEST_SCREEN_MODES.map((mode) => mode.id)).toEqual([
       'quest-420x300',
       'quest-800x600',
       'quest-1024x768',
     ]);
+  });
+
+  it('loads the saved Command Autocompletion preference, including OFF', () => {
+    const defaults = createDefaultQuestSettings();
+    expect(
+      loadQuestSettings({ commandAutocompletion: false }, defaults).settings.commandAutocompletion
+    ).toBe(false);
+    expect(
+      loadQuestSettings({ commandAutocompletion: true }, defaults).settings.commandAutocompletion
+    ).toBe(true);
+    expect(loadQuestSettings({}, defaults).settings.commandAutocompletion).toBe(true);
   });
 
   it('falls back to the default mode while retaining a canonical profile', () => {

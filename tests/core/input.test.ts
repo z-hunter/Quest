@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createDefaultQuestSettings } from '../../src/core/displaySettings';
-import { Input } from '../../src/core/Input';
+import { getPromptScreenY, Input } from '../../src/core/Input';
 import {
   GAME_DESIGN_HEIGHT,
   GAME_DESIGN_WIDTH,
@@ -22,6 +22,33 @@ function mapMouse(game: any, x: number, y: number) {
 }
 
 describe('CRT mouse coordinates', () => {
+  it.each([0, 0.13, 0.45])('maps the prompt back to the screen at curvature %s', (curvature) => {
+    const settings = createDefaultQuestSettings();
+    Object.assign(settings.screenProfile.crt, {
+      crtEmulation: true,
+      curvature,
+      breathing: 0.5,
+      bezelThickness: 6,
+    });
+    const game = {
+      settings,
+      canvas: { getBoundingClientRect: () => ({ left: 0, top: 0, width: 1512, height: 1080 }) },
+      rendererCanvas: { width: 3024, height: 2160 },
+      virtualScreen: { rasterScale: 1.01 },
+    };
+    const sourceX = 5 / GAME_DESIGN_WIDTH;
+    const sourceY = 1 - 7 / GAME_DESIGN_HEIGHT;
+    const screenY = getPromptScreenY(game as any, sourceX, sourceY);
+    const zoom = 1 + curvature * 0.1;
+    const centeredY = ((screenY - 6 / 2160) / (1 - 12 / 2160) - 0.5) * 2 * zoom;
+    const centeredX = (2 * sourceX - 1) / 1.01 / (1 + (centeredY ** 2 * curvature) / 5);
+    const screenX = 6 / 3024 + (0.5 + centeredX / (2 * zoom)) * (1 - 12 / 3024);
+    const point = mapMouse(game, screenX * 1512, screenY * 1080);
+    expect(point.x).toBeCloseTo(5);
+    expect(point.y).toBeCloseTo(GAME_DESIGN_HEIGHT - 7);
+    settings.screenProfile.crt.crtEmulation = false;
+    expect(getPromptScreenY(game as any, sourceX, sourceY)).toBe(sourceY);
+  });
   it('maps game input through the CRT curve and breathing raster but leaves editor coordinates linear', () => {
     setGameDesignResolution(100, 100);
     const settings = createDefaultQuestSettings();

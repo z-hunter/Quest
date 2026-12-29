@@ -250,11 +250,26 @@ export class Parser {
 
       const envelopeJson = measure('envelopeJson', () => JSON.stringify(envelope));
       timings.push({ label: 'totalBeforeResponse', ms: this.now() - parseStartedAt });
+      const parsedResult = JSON.parse(resultJson) as ParserResult;
+      if (
+        !actionEnvelope &&
+        !this.isSayInput(trimmed) &&
+        parsedResult.coreDecision?.kind === 'execute_plan'
+      ) {
+        this.game.commandKnowledge?.registerAcceptedIntent(
+          trimmed,
+          envelope,
+          this.game.textAssets.getParserLexicon(),
+          this.game.textAssets.getParserCommands(),
+          originScene?.id
+        );
+      }
       const response = this.buildResponse(
         resultJson,
         envelopeJson,
         contextJson,
         scopeJson,
+        parsedResult,
         timings
       );
 
@@ -4935,9 +4950,9 @@ export class Parser {
     envelopeJson: string,
     contextJson: string,
     scopeJson: string,
+    result: ParserResult,
     timings: ParserTimingEntry[] = []
   ): ParserResponse {
-    const result = JSON.parse(resultJson) as ParserResult;
     const nlpDebug = this.nlpCascade.getLastDebugInfo();
     const llmDebug = this.llmCascade.getLastDebugInfo();
     const coreDecision = result.coreDecision;

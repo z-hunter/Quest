@@ -22,6 +22,20 @@ export const SettingsProperties: React.FC = () => {
   return (
     <>
       <div className="e-row">
+        <label className="e-label" style={{ display: 'flex', justifyContent: 'space-between' }}>
+          Command Autocompletion
+          <input
+            type="checkbox"
+            checked={settings.commandAutocompletion}
+            onChange={(event) => {
+              settings.commandAutocompletion = event.target.checked;
+              incrementObjectVersion();
+            }}
+          />
+        </label>
+      </div>
+
+      <div className="e-row">
         <label
           className="e-label ui-text-accent-green ui-font-bold"
           style={{ marginBottom: '10px' }}

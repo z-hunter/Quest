@@ -14,7 +14,7 @@ groma:
 description: Bridges Game input and state to React overlays.
 ---
 
-App mounts UIOverlay over GameCanvas. It binds Game callbacks for notifications, file browsing, and choice dialogs; connects the hidden parser input and manages focus across gameplay, console, editor, and modal states. Game.renderUI paints the visible low-resolution prompt and cursor; UIOverlay provides the DOM input and caret state. It mounts ConsoleOverlay, FileBrowser, choice and toast UI, and the inventory-item preview; InventoryEntityCanvas renders the preview image. UIOverlay subscribes to console and inventory UI changes. PlayerInventoryPanel is mounted separately by App.
+App mounts UIOverlay over GameCanvas. It connects the hidden parser input to Game and manages focus across gameplay, console, editor and dialogs. Game draws the prompt and cursor. UIOverlay handles Tab, Shift+Tab, Escape and mouse selection, animates the ordered suggestions and aligns the active row with the CRT-adjusted prompt. It hides the panel when the left margin is too narrow. It also hosts ConsoleOverlay, FileBrowser, choice dialogs, notifications and the inventory preview. App mounts PlayerInventoryPanel separately.
 
 ## Relationships
 
@@ -25,3 +25,4 @@ App mounts UIOverlay over GameCanvas. It binds Game callbacks for notifications,
 | [src/components/UIOverlay.tsx](../../../../../../src/components/UIOverlay.tsx) | [src/components/ConsoleOverlay.tsx](../../../../../../src/components/ConsoleOverlay.tsx) | Mounts console interface | React |
 | [src/components/UIOverlay.tsx](../../../../../../src/components/UIOverlay.tsx) | [src/components/inventory/InventoryEntityCanvas.tsx](../../../../../../src/components/inventory/InventoryEntityCanvas.tsx) | Renders inventory preview | React canvas |
 | [src/components/UIOverlay.tsx](../../../../../../src/components/UIOverlay.tsx) | [src/store/editorStore.ts](../../../../../../src/store/editorStore.ts) | Reads editor mode | React state store |
+| [src/components/UIOverlay.tsx](../../../../../../src/components/UIOverlay.tsx) | [src/core/Input.ts](../../../../../../src/core/Input.ts) | Aligns suggestions with prompt | CRT projection |

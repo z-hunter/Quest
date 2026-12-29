@@ -6,6 +6,18 @@ import {
 } from 'scanline-virtual-screen/core';
 import { Input } from './Input';
 import { Parser } from '../mechanics/Parser';
+import {
+  getCommandCompletions,
+  type CommandCompletionCandidate,
+  type CommandCompletions,
+} from '../mechanics/CommandCompletion';
+import { CommandCompletionSession } from '../mechanics/CommandCompletionSession';
+import { insertCommandTitle } from '../mechanics/CommandTitleInsertion';
+import {
+  CommandKnowledge,
+  COMMAND_KNOWLEDGE_INVENTORY_SCOPE,
+  type DisclosedObject,
+} from '../mechanics/CommandKnowledge';
 import { SceneManager } from '../scene/SceneManager';
 import type { SceneEditor } from '../tools/SceneEditor';
 import type { SpriteEditor } from '../tools/SpriteEditor';
@@ -32,6 +44,8 @@ import type { IGame } from './IGame';
 import { InventoryManager } from '../systems/InventoryManager';
 import { GameSemanticAPI } from '../systems/GameSemanticAPI';
 import type { Scene } from '../scene/Scene';
+import { getInteractiveCommandTitleAtScreenPoint } from '../scene/SceneInteraction';
+import { buildSceneTextLayerSnapshot } from '../scene/SceneTextLayer';
 import type { SpatialRelationType } from '../scene/spatialTypes';
 import { GAME_DESIGN_HEIGHT, GAME_DESIGN_WIDTH, setGameDesignResolution } from './Resolution';
 import { ActorNavigationService } from '../systems/ActorNavigationService';
@@ -78,6 +92,10 @@ export class Game implements IGame {
 
   input: Input;
   parser: Parser;
+  commandKnowledge = new CommandKnowledge();
+  private commandCompletionSession: CommandCompletionSession | null = null;
+  commandPromptInset = 0;
+  private commandCompletionScene: Scene | null = null;
   npcPuppetMaster: NpcPuppetMaster;
   private readonly llmProvider: ILlmProvider;
   npcWorldModelBuilder: NpcWorldModelBuilder;
@@ -551,6 +569,7 @@ export class Game implements IGame {
   consoleInput: HTMLInputElement | null = null; // Command input provided by UI layer
 
   setCommandInput(input: HTMLInputElement | null): void {
+    if (this.consoleInput !== input) this.invalidateCommandCompletionSession();
     this.consoleInput = input;
   }
 
@@ -558,8 +577,148 @@ export class Game implements IGame {
     return this.consoleInput;
   }
 
+  get commandAutocompletionEnabled(): boolean {
+    const input = this.consoleInput;
+    return (
+      this.settings.commandAutocompletion &&
+      this.getEditorMode() === 'game' &&
+      !this.isEditorModeRequested &&
+      !this.console.isClosedModal &&
+      !this.sceneManager.hasDeferredSceneScripts &&
+      !!this.sceneManager.currentScene &&
+      !!input &&
+      !input.disabled
+    );
+  }
+
+  getCommandCompletions(): CommandCompletions | null {
+    if (!this.commandAutocompletionEnabled) {
+      this.invalidateCommandCompletionSession();
+      return null;
+    }
+    if (this.commandCompletionSession) {
+      if (!this.isCommandCompletionSessionCurrent()) {
+        this.invalidateCommandCompletionSession();
+        return null;
+      }
+      return this.commandCompletionSession.completions;
+    }
+    const input = this.consoleInput!;
+    return getCommandCompletions(
+      input.value,
+      input.selectionStart ?? input.value.length,
+      input.selectionEnd ?? input.selectionStart ?? input.value.length,
+      this.commandKnowledge.toJSON(),
+      this.textAssets.getParserLexicon(),
+      this.getKnownCommandTitles(),
+      this.sceneManager.currentScene?.id
+    );
+  }
+
+  getCommandCompletionSelection(): number | null {
+    return this.commandCompletionSession?.selection ?? null;
+  }
+
+  cycleCommandCompletion(reverse = false): boolean {
+    const session = this.getOrStartCommandCompletionSession();
+    return session?.cycle(reverse) || false;
+  }
+
+  applyCommandCompletionCandidate(candidate: CommandCompletionCandidate): boolean {
+    const session = this.getOrStartCommandCompletionSession();
+    if (!session) return false;
+    const index = session.completions.candidates.findIndex(
+      (current) =>
+        current.kind === candidate.kind &&
+        current.text === candidate.text &&
+        current.objectTitle === candidate.objectTitle
+    );
+    return index >= 0 && session.apply(index);
+  }
+
+  restoreCommandCompletionSession(): boolean {
+    if (!this.commandCompletionSession) return false;
+    const canRestore =
+      this.commandAutocompletionEnabled &&
+      this.commandCompletionScene === this.sceneManager.currentScene &&
+      this.commandCompletionSession.isCurrent();
+    if (canRestore) this.commandCompletionSession.restore();
+    this.invalidateCommandCompletionSession();
+    return canRestore;
+  }
+
+  invalidateCommandCompletionSession(): void {
+    this.commandCompletionSession = null;
+    this.commandCompletionScene = null;
+  }
+
+  private retainLiveCompletionCandidates(): boolean {
+    if (!this.commandCompletionSession) return false;
+    const candidates = this.commandCompletionSession.completions.candidates;
+    if (!candidates.some((candidate) => candidate.kind === 'object')) return true;
+    const knownTitles = new Set(this.getKnownCommandTitles());
+    return this.commandCompletionSession.retain((candidate: CommandCompletionCandidate) => {
+      if (candidate.kind !== 'object') return true;
+      return !!candidate.objectTitle && knownTitles.has(candidate.objectTitle);
+    });
+  }
+
+  private getOrStartCommandCompletionSession(): CommandCompletionSession | null {
+    if (!this.commandAutocompletionEnabled) {
+      this.invalidateCommandCompletionSession();
+      return null;
+    }
+    if (this.commandCompletionSession) {
+      if (this.isCommandCompletionSessionCurrent()) return this.commandCompletionSession;
+      this.invalidateCommandCompletionSession();
+      return null;
+    }
+    const input = this.consoleInput!;
+    const completions = this.getCommandCompletions();
+    if (!completions?.candidates.length) return null;
+    this.commandCompletionSession = new CommandCompletionSession(input, completions);
+    this.commandCompletionScene = this.sceneManager.currentScene;
+    return this.commandCompletionSession;
+  }
+
+  private isCommandCompletionSessionCurrent(): boolean {
+    if (
+      !this.commandCompletionSession ||
+      !this.commandCompletionSession.isCurrent() ||
+      this.commandCompletionScene !== this.sceneManager.currentScene ||
+      !this.retainLiveCompletionCandidates()
+    )
+      return false;
+    return true;
+  }
+
   focusCommandInput(): void {
     this.consoleInput?.focus();
+  }
+
+  insertCommandTitleFromClick(title: string, objectId: string, sceneId?: string): boolean {
+    if (!this.commandAutocompletionEnabled || !title.trim() || !objectId) return false;
+    const input = this.consoleInput;
+    if (!input) return false;
+    const start = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? start;
+    const result = insertCommandTitle(
+      input.value,
+      start,
+      end,
+      title,
+      this.textAssets.getParserLexicon()
+    );
+    input.value = result.value;
+    this.invalidateCommandCompletionSession();
+    this.focusCommandInput();
+    input.setSelectionRange(result.caret, result.caret);
+    this.commandKnowledge.registerDisclosedObject(
+      sceneId ?? COMMAND_KNOWLEDGE_INVENTORY_SCOPE,
+      objectId,
+      title.trim()
+    );
+    return true;
   }
 
   revealCommandCursor(): void {
@@ -580,7 +739,10 @@ export class Game implements IGame {
       : this.console.CLOSED_CONSOLE_VISIBLE_LINES;
     const continueLineCount = isClosedModal ? 1 : 0;
     const inputLineCount = isClosedModal ? 0 : 1;
-    const consoleHeight = lineHeight * (outputLineCount + continueLineCount + inputLineCount) + 4;
+    const consoleHeight =
+      lineHeight * (outputLineCount + continueLineCount + inputLineCount) +
+      4 +
+      (isClosedModal ? 0 : this.commandPromptInset);
 
     ctx.font = '10px monospace';
     ctx.textBaseline = 'top';
@@ -648,7 +810,15 @@ export class Game implements IGame {
     }
   }
 
-  onMouseClick(x: number, y: number): void {
+  onMouseClick(x: number, y: number, ctrlClick = false): void {
+    if (ctrlClick && this.commandAutocompletionEnabled && !this.editor?.enabled) {
+      const scene = this.sceneManager.currentScene;
+      const target = scene ? getInteractiveCommandTitleAtScreenPoint(scene, x, y) : null;
+      if (target && scene) {
+        this.insertCommandTitleFromClick(target.title, target.objectId, scene.id);
+      }
+      return;
+    }
     if (this.console.continueClosedModal()) {
       return;
     }
@@ -670,7 +840,8 @@ export class Game implements IGame {
     this.console.log(text);
   }
 
-  logResponse(messages: string[]): void {
+  logResponse(messages: string[], revealedObjects: DisclosedObject[] = []): void {
+    this.registerDisclosedTitles(messages, revealedObjects);
     if (typeof this.console?.logResponse !== 'function') {
       for (const message of messages) {
         this.log(message);
@@ -682,6 +853,100 @@ export class Game implements IGame {
       console.log(`[GAME LOG] ${message}`);
     }
     this.console.logResponse(messages);
+  }
+
+  registerDisclosedResponse(message: string, revealedObject: DisclosedObject): void {
+    this.registerDisclosedTitles([message], [revealedObject]);
+  }
+
+  getKnownCommandTitles(): string[] {
+    const disclosed = this.commandKnowledge.getDisclosedObjects();
+    const disclosedByIdentity = new Map(
+      disclosed.map((entry) => [`${entry.sceneId}\u0000${entry.objectId}`, entry.title])
+    );
+    const titles = new Map<string, string>();
+    const add = (title: string) => {
+      const key = title.toLocaleLowerCase();
+      if (!titles.has(key)) titles.set(key, title);
+    };
+
+    const scene = this.sceneManager.currentScene;
+    if (scene) {
+      const snapshot = buildSceneTextLayerSnapshot(scene, this);
+      for (const entry of snapshot.entries) {
+        if (
+          !entry.inInactiveSubscene &&
+          disclosedByIdentity.get(`${scene.id}\u0000${entry.object.name}`) === entry.title
+        ) {
+          add(entry.title);
+        }
+      }
+    }
+
+    for (const item of this.inventory) {
+      if (item.disabled) continue;
+      const title = this.textAssets.getResolvedObjectField(item, 'title')?.trim();
+      if (
+        title &&
+        disclosedByIdentity.get(`${COMMAND_KNOWLEDGE_INVENTORY_SCOPE}\u0000${item.name}`) === title
+      ) {
+        add(title);
+      }
+    }
+
+    return [...titles.values()];
+  }
+
+  private registerDisclosedTitles(messages: string[], revealedObjects: DisclosedObject[]): void {
+    const scene = this.sceneManager.currentScene;
+    if (!scene || !messages.length) return;
+    const snapshot = buildSceneTextLayerSnapshot(scene, this);
+    const eligible = snapshot.entries
+      .filter((entry) => !entry.inInactiveSubscene)
+      .map(({ object, title }) => ({ object, title }));
+    const containsTitle = (text: string, title: string) => {
+      const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(?<![\\p{L}\\p{N}_])${escaped}(?![\\p{L}\\p{N}_])`, 'iu').test(text);
+    };
+
+    const explicitTitles = new Set<string>();
+    for (const disclosed of revealedObjects) {
+      if (disclosed.sceneId !== scene.id || !disclosed.title.trim()) continue;
+      const match = eligible.find(
+        ({ object, title }) =>
+          object.name === disclosed.objectId && title === disclosed.title.trim()
+      );
+      if (match && messages.some((message) => containsTitle(message, match.title))) {
+        this.commandKnowledge.registerDisclosedObject(scene.id, match.object.name, match.title);
+        explicitTitles.add(match.title.toLocaleLowerCase());
+      }
+    }
+
+    const remaining = eligible.filter(
+      ({ title }) => !explicitTitles.has(title.toLocaleLowerCase())
+    );
+    const matched = remaining.filter(({ title }) =>
+      messages.some((message) => containsTitle(message, title))
+    );
+    for (const candidate of matched) {
+      if (
+        matched.some(
+          ({ title }) =>
+            title.length > candidate.title.length && containsTitle(title, candidate.title)
+        )
+      )
+        continue;
+      const sameTitle = matched.filter(
+        ({ title }) => title.toLocaleLowerCase() === candidate.title.toLocaleLowerCase()
+      );
+      if (sameTitle.length === 1) {
+        this.commandKnowledge.registerDisclosedObject(
+          scene.id,
+          candidate.object.name,
+          candidate.title
+        );
+      }
+    }
   }
 
   async submitGameplayInput(input: string): Promise<void> {

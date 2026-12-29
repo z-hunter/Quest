@@ -34,6 +34,10 @@ export interface IGame {
   showMessage(text: string): void;
   log(text: string): void;
   logResponse?(messages: string[]): void;
+  registerDisclosedResponse?(
+    message: string,
+    revealedObject: { sceneId: string; objectId: string; title: string }
+  ): void;
   text(key: string, params?: Record<string, string | number>): string;
   getSeeMessage(target: SceneObject): string | null;
   getBlockedAccessOutcome(entity: SceneObject): GameActionOutcome | null;

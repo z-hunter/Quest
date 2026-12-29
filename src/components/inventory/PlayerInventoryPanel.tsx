@@ -1,5 +1,6 @@
 import React from 'react';
 import type { Game } from '../../core/Game';
+import { COMMAND_KNOWLEDGE_INVENTORY_SCOPE } from '../../mechanics/CommandKnowledge';
 import { InventoryEntityCanvas } from './InventoryEntityCanvas';
 
 type PlayerInventoryPanelProps = {
@@ -10,15 +11,19 @@ const readSlots = (game: Game) => {
   const preview = game.getInventoryPreviewEntity();
   return game.inventory
     .filter((entity) => !entity.disabled)
-    .map((item) => ({
-      item,
-      name: item.name,
-      isActive: preview === item,
-      title: game.textAssets.getResolvedObjectField(item, 'title') || item.name,
-      description:
-        game.textAssets.getResolvedObjectField(item, 'description') ||
-        (typeof item.description === 'string' ? item.description : null),
-    }));
+    .map((item) => {
+      const resolvedTitle = game.textAssets.getResolvedObjectField(item, 'title')?.trim() || null;
+      return {
+        item,
+        name: item.name,
+        isActive: preview === item,
+        resolvedTitle,
+        title: resolvedTitle || item.name,
+        description:
+          game.textAssets.getResolvedObjectField(item, 'description') ||
+          (typeof item.description === 'string' ? item.description : null),
+      };
+    });
 };
 
 type Slots = ReturnType<typeof readSlots>;
@@ -67,6 +72,7 @@ export const PlayerInventoryPanel: React.FC<PlayerInventoryPanelProps> = ({ game
             slot.item === previous[i].item &&
             slot.name === previous[i].name &&
             slot.isActive === previous[i].isActive &&
+            slot.resolvedTitle === previous[i].resolvedTitle &&
             slot.title === previous[i].title &&
             slot.description === previous[i].description
         )
@@ -105,6 +111,18 @@ export const PlayerInventoryPanel: React.FC<PlayerInventoryPanelProps> = ({ game
   }, [game, syncInventoryArrivals]);
 
   React.useEffect(() => {
+    for (const { item, resolvedTitle } of slots) {
+      if (resolvedTitle) {
+        game.commandKnowledge.registerDisclosedObject(
+          COMMAND_KNOWLEDGE_INVENTORY_SCOPE,
+          item.name,
+          resolvedTitle
+        );
+      }
+    }
+  }, [game, slots]);
+
+  React.useEffect(() => {
     return () => {
       arrivalTimeoutsRef.current.forEach((timeoutId) => window.clearTimeout(timeoutId));
       arrivalTimeoutsRef.current = [];
@@ -116,7 +134,7 @@ export const PlayerInventoryPanel: React.FC<PlayerInventoryPanelProps> = ({ game
   return (
     <aside className="player-inventory-panel">
       <div className="player-inventory-grid">
-        {slots.map(({ item, name, title, description, isActive }) => {
+        {slots.map(({ item, name, title, description, resolvedTitle, isActive }) => {
           const isArriving = arrivingItems[name] !== undefined;
           return (
             <button
@@ -125,7 +143,17 @@ export const PlayerInventoryPanel: React.FC<PlayerInventoryPanelProps> = ({ game
               className={`player-inventory-slot${isActive ? ' is-active' : ''}${
                 isArriving ? ' is-arriving' : ''
               }`}
-              onClick={() => {
+              onClick={(event) => {
+                if (event.button === 0 && event.ctrlKey && game.commandAutocompletionEnabled) {
+                  if (resolvedTitle) {
+                    game.insertCommandTitleFromClick(
+                      resolvedTitle,
+                      item.name,
+                      COMMAND_KNOWLEDGE_INVENTORY_SCOPE
+                    );
+                  }
+                  return;
+                }
                 game.openInventoryPreview(item, null);
                 if (description && description.trim()) {
                   game.log(description);

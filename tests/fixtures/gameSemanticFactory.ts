@@ -1,4 +1,5 @@
 import { Game } from '../../src/core/Game';
+import { CommandKnowledge } from '../../src/mechanics/CommandKnowledge';
 import { Scene } from '../../src/scene/Scene';
 import { createSceneFixture, type SceneFixture } from './sceneFactory';
 
@@ -9,6 +10,7 @@ export type GameSemanticFixture = SceneFixture & {
 export function createGameSemanticFixture(sceneId: string = 'test_scene'): GameSemanticFixture {
   const fixture = createSceneFixture(sceneId);
 
+  Object.assign(fixture.game, { commandKnowledge: new CommandKnowledge() });
   Object.setPrototypeOf(fixture.game, Game.prototype);
   for (const methodName of [
     'lookScene',

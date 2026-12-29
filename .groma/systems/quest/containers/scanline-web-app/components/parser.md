@@ -34,3 +34,4 @@ Parser orchestrates the player command path in src/mechanics/Parser.ts. It build
 | [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/mechanics/parserTypes.ts](../../../../../../src/mechanics/parserTypes.ts) | Uses parser DSL types | TypeScript |
 | [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/systems/GameSemanticAPI.ts](../../../../../../src/systems/GameSemanticAPI.ts) | Dispatches player semantic verbs | TypeScript |
 | [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/mechanics/parserLanguage.ts](../../../../../../src/mechanics/parserLanguage.ts) | Matches deterministic commands | Parser lexicon rules |
+| [src/mechanics/Parser.ts](../../../../../../src/mechanics/Parser.ts) | [src/mechanics/CommandKnowledge.ts](../../../../../../src/mechanics/CommandKnowledge.ts) | Records accepted command forms | Parser knowledge API |

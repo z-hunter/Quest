@@ -42,7 +42,7 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 
 | File | Role |
 | ------ | ------ |
-| `Game.ts` | Central game loop, systems wiring, global state holder |
+| `Game.ts` | Central game loop, systems wiring, global state holder; ACC completion/title insertion API |
 | `IGame.ts` | Interface contract consumed by all services (enables testability) |
 | `Console.ts` | In-game text console UI and message queue |
 | `TextAssetManager.ts` | Loads and caches `.json` text assets; drives TA-Driven world model |
@@ -50,6 +50,7 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 | `ScriptRegistry.ts` | Registers and invokes authored game scripts |
 | `AssetLoader.ts` | Image, audio, and scene asset loading pipeline |
 | `Input.ts` | Keyboard, mouse, pointer input abstraction |
+| `displaySettings.ts` | Настройка `commandAutocompletion` (по умолчанию включена) |
 
 ### `src/mechanics/` вЂ” Parser, LLM, NPC
 
@@ -63,6 +64,8 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 | `NpcWorldModelBuilder.ts` | Builds `NpcWorldModel` / `NpcActorContext` for each NPC |
 | `ActorPlanExecutor.ts` | Executes typed `NpcPlanStep[]` (MOVE_TO, TAKE, PUT, COMMAND, SAY, вЂ¦) |
 | `ActorCommandExecutor.ts` | Runs authored commands defined in Text Assets |
+| `CommandKnowledge.ts` | Изученные выражения и шаблоны, а также раскрытые названия с идентичностью сцены/объекта |
+| `CommandCompletion.ts`, `CommandCompletionSession.ts` | Контекстные варианты и сессия перебора, восстановления и замены фрагмента |
 | `parserTypes.ts` | Parser DSL type definitions |
 | `npcTypes.ts` | NPC plan, world model, and trigger type definitions |
 | `llm/ILlmProvider.ts` | LLM provider abstraction interface |
@@ -351,6 +354,14 @@ Built on the Web Audio API, mapping 2.5D parallax to 3D coordinates:
 `Parser.ts` serializes player inputs, applies the deterministic rule/command layer, invokes `NlpCascade` on handoff, then optionally invokes `LlmCascade` for an unresolved input or recoverable post-API outcome. All branches return a common envelope to Parser Core; only the engine confirms world changes. The current NLP.js cascade classifies a **fixed set of intents** from input text with a code-defined confidence threshold; it does not reason over `ParserContext` (its context argument is currently unused).
 
 **Owner:** [`Parser.md`](Parser.md), with authoritative runtime paths `src/mechanics/Parser.ts`, `NlpCascade.ts`, `LlmCascade.ts` and `ParserWorldModelBuilder.ts`. The detailed intents, escalation rules, provider defaults and thresholds belong there or in the code, not in this overview.
+
+### Автодополнение команд (ACC)
+
+ACC работает в строке ввода отдельно от каскадов парсера. Изученные выражения регистрируются после получения исполняемого плана; текстовые ответы и команды диагностики не обучают систему. Подсказки используют текущую позицию/выделение и не меняют ввод сами. `Tab` / `Shift+Tab` перебирают кандидатов, `Escape` восстанавливает исходное редактирование; `Ctrl+Click` вставляет раскрытое название доступного объекта сцены или предмета инвентаря.
+
+Публичность названия проверяется по идентичности и текущему проецированию: сценовый объект должен оставаться видимым в активном текстовом слое с тем же title; предмет инвентаря — оставаться у игрока с тем же title. Знание названия не делает скрытый или недоступный объект аргументом парсера. При отключённой настройке `commandAutocompletion` ACC выключено; при недостаточном левом поле скрывается только панель, клавиатурное завершение и `Ctrl+Click` остаются доступны. `SaveStateV1.commandKnowledge` необязательно и хранит знания ACC без изменения версии формата; старое сохранение без поля загружает пустое знание.
+
+**Реализация:** `src/core/Game.ts`, `src/mechanics/CommandKnowledge.ts`, `CommandCompletion.ts`, `CommandCompletionSession.ts`, `src/components/UIOverlay.tsx`, `src/systems/SaveManager.ts` и `saveState.ts`.
 
 ### 4.2 LLM Provider Boundary
 

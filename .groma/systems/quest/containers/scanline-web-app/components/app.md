@@ -19,3 +19,4 @@ groma:
 | --- | --- | --- | --- |
 | [src/App.tsx](../../../../../../src/App.tsx) | [src/components/GameCanvas.tsx](../../../../../../src/components/GameCanvas.tsx) | Displays game surface | React |
 | [src/App.tsx](../../../../../../src/App.tsx) | [src/components/UIOverlay.tsx](../../../../../../src/components/UIOverlay.tsx) | Mounts gameplay overlay | React |
+| [src/App.tsx](../../../../../../src/App.tsx) | [src/components/inventory/PlayerInventoryPanel.tsx](../../../../../../src/components/inventory/PlayerInventoryPanel.tsx) | Mounts player inventory | React |

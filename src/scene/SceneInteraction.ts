@@ -299,6 +299,17 @@ function executeLookOverrideOnClick(scene: Scene, obj: SceneObject): boolean {
   return true;
 }
 
+function logClickResponse(
+  scene: Scene,
+  obj: SceneObject,
+  message: string,
+  title: string | null
+): void {
+  scene.game.log(message);
+  if (!title) return;
+  scene.game.registerDisclosedResponse?.(message, { sceneId: scene.id, objectId: obj.name, title });
+}
+
 function revealLookableByClick(scene: Scene, obj: SceneObject): void {
   const titleOwner = resolveSubtriggerTarget(scene, obj);
   if (isInspectionOnly(titleOwner)) return;
@@ -427,6 +438,28 @@ function findBestMeaningfulHit(
     }
   }
   return null;
+}
+
+export function getInteractiveCommandTitleAtScreenPoint(
+  scene: Scene,
+  screenX: number,
+  screenY: number
+): { objectId: string; title: string } | null {
+  const candidates = scene.activeSubscene
+    ? getSubsceneClickCandidates(scene)
+    : getSortedClickableCandidates(scene);
+  const rawHit = scene.activeSubscene
+    ? findTopLayerHitCandidatesAtScreenPoint(scene, candidates, screenX, screenY).find((obj) =>
+        hasMeaningfulClickResult(scene, obj)
+      ) || null
+    : findBestMeaningfulHit(scene, candidates, screenX, screenY);
+  if (!rawHit) return null;
+
+  const object = resolveSubtriggerTarget(scene, rawHit);
+  const accessState = getSceneTextLayerAccessState(scene, scene.game, object);
+  if (accessState.hidden || accessState.inInactiveSubscene) return null;
+  const title = accessState.title?.trim();
+  return title ? { objectId: object.name, title } : null;
 }
 
 export function getHoverCursorAtScreenPoint(
@@ -596,9 +629,14 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
         ? null
         : scene.game.textAssets.getResolvedObjectField(subsceneHit, 'title');
       if (seeMessage) {
-        scene.game.log(seeMessage);
+        logClickResponse(scene, subsceneHit, seeMessage, title);
       } else if (title && title.trim()) {
-        scene.game.log(scene.game.text('engine.click_you_see', { title }));
+        logClickResponse(
+          scene,
+          subsceneHit,
+          scene.game.text('engine.click_you_see', { title }),
+          title
+        );
       }
       activateOrApproachPlayer(scene, subsceneHit);
       return;
@@ -634,12 +672,12 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
     const activated = activateOrApproachPlayer(scene, hitObj);
 
     if (seeMessage) {
-      scene.game.log(seeMessage);
+      logClickResponse(scene, hitObj, seeMessage, title);
       return;
     }
 
     if (title) {
-      scene.game.log(scene.game.text('engine.click_you_see', { title }));
+      logClickResponse(scene, hitObj, scene.game.text('engine.click_you_see', { title }), title);
       return;
     }
 
@@ -664,11 +702,16 @@ export function handleSceneClick(scene: Scene, x: number, y: number): void {
       ? null
       : scene.game.textAssets.getResolvedObjectField(visibleHitObj, 'title');
     if (seeMessage) {
-      scene.game.log(seeMessage);
+      logClickResponse(scene, visibleHitObj, seeMessage, title);
       return;
     }
     if (title && title.trim()) {
-      scene.game.log(scene.game.text('engine.click_you_see', { title }));
+      logClickResponse(
+        scene,
+        visibleHitObj,
+        scene.game.text('engine.click_you_see', { title }),
+        title
+      );
       return;
     }
   }

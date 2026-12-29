@@ -1,10 +1,10 @@
 {
-  "title": "Static_697",
+  "title": "cofee maker",
   "description": "You see nothing special.",
-  "details": "",
+  "details": "A cheap drip coffee maker. This modern contraption from an ubiquitous brand can’t compare to the classic percolators of old. The resulting brew is watery—and if it sits for too long, it ends up tasting burnt.",
   "lore": "",
   "memory": [],
   "objectives": [],
-  "takeFailure": "",
+  "takeFailure": "You’re not that much of a coffee enthusiast. And even if you were, you’d be even less likely to want to carry this around.",
   "synonyms": []
 }

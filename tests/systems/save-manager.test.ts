@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Console } from '../../src/core/Console';
+import { Game } from '../../src/core/Game';
+import { createDefaultQuestSettings } from '../../src/core/displaySettings';
 import { ScriptRegistry } from '../../src/core/ScriptRegistry';
 import { Entity } from '../../src/entities/Entity';
 import { Actor } from '../../src/entities/Actor';
@@ -9,6 +11,7 @@ import { SaveManager } from '../../src/systems/SaveManager';
 import { StateEventSystem } from '../../src/systems/StateEventSystem';
 import { ComponentSystem } from '../../src/systems/ComponentSystem';
 import { NpcWorldModelBuilder } from '../../src/mechanics/NpcWorldModelBuilder';
+import { CommandKnowledge } from '../../src/mechanics/CommandKnowledge';
 import { createTestGame } from '../fixtures/gameFactory';
 
 function createHarness() {
@@ -78,10 +81,214 @@ function createHarness() {
     importSaveState: vi.fn(),
   };
   game.saveManager = new SaveManager(game);
+  game.commandKnowledge = new CommandKnowledge();
   return { game, manager, room, hall, player, npc, key };
 }
 
 describe('SaveManager', () => {
+  it('round-trips command knowledge into a fresh Game harness', () => {
+    const source = createHarness();
+    source.game.commandKnowledge.registerDisclosedObject('room', 'key', 'Brass key');
+    source.game.commandKnowledge.registerAcceptedIntent(
+      'look key',
+      {
+        stage: 'regex-v1',
+        output: { kind: 'plan', actions: [{ type: 'lookTarget', target: 'key' }] },
+        debug: {
+          rawInput: 'look key',
+          normalizedInput: 'LOOK KEY',
+          verb: 'LOOK',
+          noun: 'KEY',
+          intent: 'look',
+        },
+      } as any,
+      source.game.textAssets.getParserLexicon(),
+      source.game.textAssets.getParserCommands()
+    );
+    const state = JSON.parse(JSON.stringify(source.game.saveManager.createState('knowledge')));
+    expect(state.commandKnowledge).toEqual(source.game.commandKnowledge.toJSON());
+    expect(state.commandKnowledge.expressions.look).toMatchObject({
+      count: 1,
+      lastUsed: 1,
+      original: 'look',
+    });
+    expect(state.commandKnowledge.patterns['look <object>']).toMatchObject({
+      count: 1,
+      lastUsed: 1,
+    });
+    const savedSnapshot = JSON.stringify(state.commandKnowledge);
+
+    const target = createHarness();
+    target.game.commandKnowledge.fromJSON({
+      expressions: {},
+      patterns: {},
+      sequence: 0,
+      disclosedObjects: {},
+    });
+    target.game.saveManager.restoreState(state, true);
+
+    expect(target.game.commandKnowledge.toJSON()).toEqual(source.game.commandKnowledge.toJSON());
+    target.game.commandKnowledge.registerAcceptedIntent(
+      'look key',
+      {
+        stage: 'regex-v1',
+        output: { kind: 'plan', actions: [{ type: 'lookTarget', target: 'key' }] },
+        debug: {
+          rawInput: 'look key',
+          normalizedInput: 'LOOK KEY',
+          verb: 'LOOK',
+          noun: 'KEY',
+          intent: 'look',
+        },
+      } as any,
+      target.game.textAssets.getParserLexicon(),
+      target.game.textAssets.getParserCommands()
+    );
+    expect(target.game.commandKnowledge.toJSON().expressions.look).toMatchObject({
+      count: 2,
+      lastUsed: 2,
+    });
+    expect(target.game.commandKnowledge.toJSON().patterns['look <object>']).toMatchObject({
+      count: 2,
+      lastUsed: 2,
+    });
+    expect(target.game.commandKnowledge.toJSON().sequence).toBe(2);
+    expect(JSON.stringify(state.commandKnowledge)).toBe(savedSnapshot);
+  });
+
+  it('isolates command knowledge between switched save slots', () => {
+    const { game } = createHarness();
+    game.commandKnowledge.registerDisclosedObject('room', 'key', 'Key A');
+    const slotA = game.saveManager.createState('slot-a');
+    game.commandKnowledge.reset();
+    game.commandKnowledge.registerDisclosedObject('room', 'key', 'Key B');
+    const slotB = game.saveManager.createState('slot-b');
+
+    game.saveManager.restoreState(slotA, true);
+    expect(game.commandKnowledge.getDisclosedObjects()).toContainEqual({
+      sceneId: 'room',
+      objectId: 'key',
+      title: 'Key A',
+    });
+    game.saveManager.restoreState(slotB, true);
+    expect(game.commandKnowledge.getDisclosedObjects()).toContainEqual({
+      sceneId: 'room',
+      objectId: 'key',
+      title: 'Key B',
+    });
+    expect(game.commandKnowledge.getDisclosedObjects()).toHaveLength(1);
+  });
+
+  it('clears command knowledge when restoring a save without the optional field', () => {
+    const { game } = createHarness();
+    const legacy = game.saveManager.createState('legacy') as any;
+    delete legacy.commandKnowledge;
+    game.commandKnowledge.registerDisclosedObject('room', 'key', 'Current key');
+
+    game.saveManager.restoreState(legacy, true);
+
+    expect(game.commandKnowledge.toJSON()).toEqual({
+      expressions: {},
+      patterns: {},
+      sequence: 0,
+      disclosedObjects: {},
+    });
+  });
+
+  it('rejects invalid command knowledge before mutating live knowledge or scenes', () => {
+    const { game, manager } = createHarness();
+    const state = game.saveManager.createState('invalid') as any;
+    state.commandKnowledge = {
+      expressions: { look: { count: -1, lastUsed: 0, original: 'look' } },
+      patterns: {},
+      sequence: 0,
+      disclosedObjects: {},
+    };
+    game.commandKnowledge.registerDisclosedObject('room', 'key', 'Current key');
+    const restoreScenes = vi.spyOn(manager, 'restoreSavedScenes');
+
+    expect(() => game.saveManager.restoreState(state)).toThrow(/commandKnowledge/i);
+    expect(game.commandKnowledge.getDisclosedObjects()).toEqual([
+      { sceneId: 'room', objectId: 'key', title: 'Current key' },
+    ]);
+    expect(restoreScenes).not.toHaveBeenCalled();
+  });
+
+  it('rejects whitespace and mismatched normalized command knowledge keys', () => {
+    const { game } = createHarness();
+    const base = game.saveManager.createState('bad-knowledge-key') as any;
+    const whitespaceKey = structuredClone(base);
+    whitespaceKey.commandKnowledge.expressions[' '] = { count: 1, lastUsed: 1, original: 'look' };
+    whitespaceKey.commandKnowledge.sequence = 1;
+    expect(() => game.saveManager.restoreState(whitespaceKey, true)).toThrow(/normalized key/i);
+
+    const mismatchedKey = structuredClone(base);
+    mismatchedKey.commandKnowledge.expressions.look = { count: 1, lastUsed: 1, original: 'take' };
+    mismatchedKey.commandKnowledge.sequence = 1;
+    expect(() => game.saveManager.restoreState(mismatchedKey, true)).toThrow(/does not match/i);
+
+    const invalidScenes = structuredClone(base);
+    invalidScenes.commandKnowledge.sequence = 1;
+    invalidScenes.commandKnowledge.patterns['turn light on'] = {
+      count: 1,
+      lastUsed: 1,
+      scenes: [''],
+    };
+    expect(() => game.saveManager.restoreState(invalidScenes, true)).toThrow(/scene IDs/i);
+  });
+
+  it('invalidates an active completion session when restoring a save in the same scene', () => {
+    const { game: rawGame, manager } = createHarness();
+    const game = Object.setPrototypeOf(rawGame, Game.prototype) as any;
+    game.settings = createDefaultQuestSettings();
+    game.requestedEditorMode = 'game';
+    game.editor = null;
+    game.spriteEditor = null;
+    let start = 2;
+    let end = 2;
+    game.consoleInput = {
+      value: 'LO',
+      disabled: false,
+      get selectionStart() {
+        return start;
+      },
+      get selectionEnd() {
+        return end;
+      },
+      setSelectionRange(nextStart: number, nextEnd: number) {
+        start = nextStart;
+        end = nextEnd;
+      },
+    };
+    game.commandKnowledge.registerAcceptedIntent(
+      'LOOK',
+      {
+        stage: 'regex-v1',
+        output: { kind: 'plan', actions: [{ type: 'lookScene' }] },
+        debug: {
+          rawInput: 'LOOK',
+          normalizedInput: 'LOOK',
+          verb: 'LOOK',
+          noun: '',
+          intent: 'look',
+        },
+      },
+      game.textAssets.getParserLexicon()
+    );
+    const scene = manager.currentScene;
+    expect(Game.prototype.cycleCommandCompletion.call(game)).toBe(true);
+    expect(game.restoreCommandCompletionSession()).toBe(true);
+
+    const state = game.saveManager.createState('session-reset');
+    vi.spyOn(manager, 'restoreSavedScenes').mockImplementation(() => {});
+    expect(Game.prototype.cycleCommandCompletion.call(game)).toBe(true);
+
+    game.saveManager.restoreState(state, true);
+
+    expect(manager.currentScene).toBe(scene);
+    expect(game.restoreCommandCompletionSession()).toBe(false);
+  });
+
   it('blocks saving during deferred scene startup and lets an initialized scene be saved', async () => {
     const { game, manager } = createHarness();
     game.isEditorModeRequested = true;

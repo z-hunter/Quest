@@ -8,7 +8,7 @@ groma:
 description: 'Contains two distinct input paths: the player parser cascade and the event-driven NPC Puppet Master planner.'
 ---
 
-Player commands are resolved sequentially by Parser: deterministic handling, NLP fallback, then optional LLM interpretation. The Puppet Master uses a separate NPC world model and scheduler, with a local SLM fast path for eligible single-NPC calls and the shared LLM provider as fallback. Both paths produce structured actions that deterministic runtime APIs validate and execute. The NPC path does not send its structured plans through the player's text parser.
+Player commands are resolved sequentially by Parser: deterministic handling, NLP fallback, then optional LLM interpretation. The player command input also offers learned expression and disclosed-title completion; these suggestions do not change parser scope or access. The Puppet Master uses a separate NPC world model and scheduler, with a local SLM fast path for eligible single-NPC calls and the shared LLM provider as fallback. Both paths produce structured actions that deterministic runtime APIs validate and execute. The NPC path does not send its structured plans through the player text parser.
 
 ## Members
 
@@ -39,3 +39,7 @@ Player commands are resolved sequentially by Parser: deterministic handling, NLP
 - [SlmOutputAdapter](../systems/quest/containers/scanline-web-app/components/slmoutputadapter.md "slmoutputadapter")
 - [SlmVocabulary](../systems/quest/containers/scanline-web-app/components/slmvocabulary.md "slmvocabulary")
 - [WorldModelTarget](../systems/quest/containers/scanline-web-app/components/worldmodeltarget.md "worldmodeltarget")
+- [Command knowledge](../systems/quest/containers/scanline-web-app/components/commandknowledge.md "commandknowledge")
+- [Command completion](../systems/quest/containers/scanline-web-app/components/commandcompletion.md "commandcompletion")
+- [Command completion session](../systems/quest/containers/scanline-web-app/components/commandcompletionsession.md "commandcompletionsession")
+- [Command title insertion](../systems/quest/containers/scanline-web-app/components/commandtitleinsertion.md "commandtitleinsertion")

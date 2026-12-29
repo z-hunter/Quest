@@ -19,6 +19,10 @@ const { CRTSettingsSection, DisplaySettingsSection } =
   await import('scanline-virtual-screen/react');
 const { createDefaultQuestSettings, QUEST_SCREEN_MODES } =
   await import('../../src/core/displaySettings');
+const { SettingsProperties } =
+  await import('../../src/components/editor/properties/SettingsProperties');
+const { PropertiesContext } =
+  await import('../../src/components/editor/properties/PropertiesContext');
 
 const roots: ReturnType<typeof createRoot>[] = [];
 
@@ -83,5 +87,48 @@ describe('SVS controlled settings integration', () => {
 
     expect(nextProfile.virtualScreen.modeId).toBe('quest-420x300');
     expect(nextProfile.crt.crtEmulation).toBe(false);
+  });
+
+  it('toggles and persists the Command Autocompletion preference in Settings', () => {
+    const element = document.createElement('div');
+    document.body.append(element);
+    const root = createRoot(element);
+    roots.push(root);
+    const settings = createDefaultQuestSettings();
+    const game = { setScreenProfile: () => undefined, saveSettings: () => undefined };
+    const incrementObjectVersion = () => undefined;
+    const context = {
+      obj: settings,
+      game,
+      selectedObjectType: 'SETTINGS',
+      selectedObjectId: 'SETTINGS',
+      mode: 'edit',
+      selectedVertexIndex: null,
+      uiScale: 1,
+      handleChange: () => undefined,
+      incrementObjectVersion,
+      incrementHierarchyVersion: () => undefined,
+      formatPanelNumber: (value: unknown) => Number(value),
+      setSectionRef: () => () => undefined,
+      scrollToSection: () => undefined,
+      lastUndoObjectKeyRef: { current: null },
+      anyExpanded: true,
+      collapseAll: () => undefined,
+      expandAll: () => undefined,
+    };
+
+    act(() => {
+      root.render(
+        React.createElement(
+          PropertiesContext.Provider,
+          { value: context as any },
+          React.createElement(SettingsProperties)
+        )
+      );
+    });
+    const toggle = element.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(toggle.checked).toBe(true);
+    act(() => toggle.click());
+    expect(settings.commandAutocompletion).toBe(false);
   });
 });

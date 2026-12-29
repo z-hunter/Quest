@@ -13,7 +13,7 @@ groma:
 description: Keyboard, mouse, and pointer input abstraction
 ---
 
-Captures keyboard, mouse, and pointer events on the game Canvas and maps screen coordinates into game design space using Resolution.
+Captures keyboard and mouse events on the game canvas and maps pointer positions to design coordinates using Resolution. It forwards Ctrl+left-click to Game. Its inverse CRT mapping gives UIOverlay the screen position of the prompt after curvature, bezel and raster scaling.
 
 ## Relationships
 

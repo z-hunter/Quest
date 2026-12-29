@@ -27,7 +27,7 @@
     "max": 1,
     "horizon": 161,
     "front": 486,
-    "correctionalScale": 1.1
+    "correctionalScale": 1
   },
   "entities": [
     {
@@ -45,29 +45,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -66.75,
-      "y": 41.25,
+      "x": -63.25,
+      "y": 48.75,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -99,
-          "y": -15,
+          "x": -92,
+          "y": 1,
           "p": 0.55
         },
         {
-          "x": -36,
-          "y": 24,
+          "x": -35,
+          "y": 36,
           "p": 0.5
         },
         {
-          "x": -36,
-          "y": 44,
+          "x": -35,
+          "y": 55,
           "p": 0.5
         },
         {
-          "x": -98,
-          "y": 97,
+          "x": -91,
+          "y": 103,
           "p": 0.5499213392340621,
           "binding": {
             "targetName": "Quad_756",
@@ -141,14 +141,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -137.5,
-      "y": 307.25,
+      "x": -127,
+      "y": 293.75,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -36,
-          "y": 44,
+          "x": -35,
+          "y": 55,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_660",
@@ -158,17 +158,17 @@
         },
         {
           "x": -21,
-          "y": 44,
+          "y": 55,
           "p": 0.5
         },
         {
-          "x": 169,
-          "y": 575,
+          "x": 152,
+          "y": 537,
           "p": 1
         },
         {
-          "x": -662,
-          "y": 565,
+          "x": -604,
+          "y": 528,
           "p": 1
         }
       ],
@@ -223,14 +223,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -11,
-      "y": 42.25,
+      "x": -12,
+      "y": 49.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
           "x": -21,
-          "y": 44,
+          "y": 55,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_138",
@@ -240,17 +240,17 @@
         },
         {
           "x": -21,
-          "y": 24,
+          "y": 36,
           "p": 0.5
         },
         {
-          "x": -1,
-          "y": -15,
+          "x": -3,
+          "y": 1,
           "p": 0.5527
         },
         {
-          "x": -1,
-          "y": 100,
+          "x": -3,
+          "y": 106,
           "p": 0.5516405130152033,
           "binding": {
             "targetName": "cor_floor_right",
@@ -259,15 +259,15 @@
           }
         }
       ],
-      "spriteName": "corr_wall",
+      "spriteName": "corr_wall2",
       "flipX": false,
-      "flipY": true,
+      "flipY": false,
       "textureRotation": 90,
       "textureMode": "tile",
-      "textureOffsetX": 0,
-      "textureOffsetY": -21,
-      "tileScaleX": 0.5,
-      "tileScaleY": 1.05,
+      "textureOffsetX": 311,
+      "textureOffsetY": 0,
+      "tileScaleX": 0.93125,
+      "tileScaleY": 1,
       "affineTexture": false,
       "separateTextureFiltering": false,
       "farTextureBlurStart": 8,
@@ -324,28 +324,28 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -186.25,
-      "y": 127.5,
+      "x": -171.25,
+      "y": 130.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -186,
-          "y": 97,
+          "x": -171,
+          "y": 103,
           "p": 0.55
         },
         {
-          "x": -98,
-          "y": 97,
+          "x": -91,
+          "y": 103,
           "p": 0.5499213392340621
         },
         {
-          "x": -173,
+          "x": -159,
           "y": 159,
           "p": 0.6100859779341263
         },
         {
-          "x": -288,
+          "x": -264,
           "y": 157,
           "p": 0.61
         }
@@ -399,7 +399,7 @@
       "components": [
         {
           "type": "Depth scaling controller",
-          "min": 0.21,
+          "min": 0.22,
           "max": 0.41
         },
         {
@@ -415,28 +415,28 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 67.5,
-      "y": 132.75,
+      "x": 59.25,
+      "y": 135.75,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -1,
-          "y": 100,
+          "x": -3,
+          "y": 106,
           "p": 0.5516405130152033
         },
         {
-          "x": 88,
-          "y": 100,
+          "x": 78,
+          "y": 106,
           "p": 0.552
         },
         {
-          "x": 161,
+          "x": 144,
           "y": 166,
           "p": 0.6131
         },
         {
-          "x": 22,
+          "x": 18,
           "y": 165,
           "p": 0.6130849077516205
         }
@@ -492,14 +492,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 43.5,
-      "y": 50.5,
+      "x": 37.5,
+      "y": 53.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -1,
-          "y": -15,
+          "x": -3,
+          "y": 1,
           "p": 0.5527,
           "binding": {
             "targetName": "Quad_56",
@@ -508,13 +508,13 @@
           }
         },
         {
-          "x": 88,
-          "y": -15,
+          "x": 78,
+          "y": 1,
           "p": 0.552
         },
         {
-          "x": 88,
-          "y": 100,
+          "x": 78,
+          "y": 106,
           "p": 0.552,
           "binding": {
             "targetName": "cor_floor_right",
@@ -523,8 +523,8 @@
           }
         },
         {
-          "x": -1,
-          "y": 100,
+          "x": -3,
+          "y": 106,
           "p": 0.5516405130152033,
           "binding": {
             "targetName": "Quad_56",
@@ -584,19 +584,19 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -142,
-      "y": 49,
+      "x": -131.25,
+      "y": 52,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -186,
-          "y": -15,
+          "x": -171,
+          "y": 1,
           "p": 0.55
         },
         {
-          "x": -99,
-          "y": -15,
+          "x": -92,
+          "y": 1,
           "p": 0.55,
           "binding": {
             "targetName": "Quad_660",
@@ -605,13 +605,13 @@
           }
         },
         {
-          "x": -98,
-          "y": 97,
+          "x": -91,
+          "y": 103,
           "p": 0.5499825240540408
         },
         {
-          "x": -186,
-          "y": 97,
+          "x": -171,
+          "y": 103,
           "p": 0.55,
           "binding": {
             "targetName": "Quad_756",
@@ -671,19 +671,19 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -237.5,
-      "y": 56.5,
+      "x": -218,
+      "y": 58.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -290,
-          "y": -46,
+          "x": -266,
+          "y": -27,
           "p": 0.61
         },
         {
-          "x": -186,
-          "y": -15,
+          "x": -171,
+          "y": 1,
           "p": 0.55,
           "binding": {
             "targetName": "Quad_902",
@@ -692,8 +692,8 @@
           }
         },
         {
-          "x": -186,
-          "y": 97,
+          "x": -171,
+          "y": 103,
           "p": 0.55,
           "binding": {
             "targetName": "Quad_756",
@@ -702,7 +702,7 @@
           }
         },
         {
-          "x": -288,
+          "x": -264,
           "y": 157,
           "p": 0.61,
           "binding": {
@@ -763,14 +763,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 124.5,
-      "y": 58.75,
+      "x": 110.75,
+      "y": 60.75,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 88,
-          "y": -15,
+          "x": 78,
+          "y": 1,
           "p": 0.552,
           "binding": {
             "targetName": "Quad_193",
@@ -779,12 +779,12 @@
           }
         },
         {
-          "x": 159,
-          "y": -49,
+          "x": 143,
+          "y": -30,
           "p": 0.6131
         },
         {
-          "x": 161,
+          "x": 144,
           "y": 166,
           "p": 0.6131,
           "binding": {
@@ -794,8 +794,8 @@
           }
         },
         {
-          "x": 88,
-          "y": 100,
+          "x": 78,
+          "y": 106,
           "p": 0.552,
           "binding": {
             "targetName": "cor_floor_right",
@@ -855,29 +855,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 1088.8078945235309,
-      "y": 1033.592103419623,
+      "x": 944,
+      "y": 925.75,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 555.3061655008918,
-          "y": 853.3531200420696,
+          "x": 503,
+          "y": 790,
           "p": 1
         },
         {
-          "x": 1330.3061655008912,
-          "y": 845.3531200420696,
+          "x": 1207,
+          "y": 783,
           "p": 1
         },
         {
-          "x": 1145.3061655008917,
-          "y": 1155.3531200420696,
+          "x": 1039,
+          "y": 1065,
           "p": 1
         },
         {
-          "x": 1132.3061655008917,
-          "y": 1155.3531200420696,
+          "x": 1027,
+          "y": 1065,
           "p": 1
         }
       ],
@@ -934,23 +934,23 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -416,
-      "y": 119.25,
+      "x": -378,
+      "y": 112.25,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -644,
-          "y": -248,
+          "x": -587,
+          "y": -211,
           "p": 1
         },
         {
-          "x": -176,
-          "y": -46,
+          "x": -162,
+          "y": -27,
           "p": 0.61
         },
         {
-          "x": -173,
+          "x": -159,
           "y": 159,
           "p": 0.6100859779341263,
           "binding": {
@@ -960,8 +960,8 @@
           }
         },
         {
-          "x": -662,
-          "y": 565,
+          "x": -604,
+          "y": 528,
           "p": 1,
           "binding": {
             "targetName": "Quad_138",
@@ -1023,23 +1023,23 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 91.5,
-      "y": 136.5,
+      "x": 82,
+      "y": 115.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 157,
-          "y": -247,
+          "x": 141,
+          "y": -210,
           "p": 1
         },
         {
-          "x": 21,
-          "y": -49,
+          "x": 17,
+          "y": -30,
           "p": 0.61
         },
         {
-          "x": 22,
+          "x": 18,
           "y": 165,
           "p": 0.6130849077516205,
           "binding": {
@@ -1049,8 +1049,8 @@
           }
         },
         {
-          "x": 169,
-          "y": 575,
+          "x": 152,
+          "y": 537,
           "p": 1,
           "binding": {
             "targetName": "Quad_138",
@@ -1110,29 +1110,29 @@
       "visible": false,
       "hidden": false,
       "parallax": 1,
-      "x": -425.1521791015045,
-      "y": 529.438808935362,
+      "x": 127.75,
+      "y": 463.25,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -425.1521791015045,
-          "y": 529.438808935362,
+          "x": -388,
+          "y": 496,
           "p": 0.9990473760586602
         },
         {
-          "x": -273.94765122760896,
-          "y": 527.7594288927952,
+          "x": -251,
+          "y": 494,
           "p": 0.9989562039945946
         },
         {
-          "x": 717.1783250527593,
-          "y": 460.6603831179308,
+          "x": 650,
+          "y": 433,
           "p": 0.6128956183144139
         },
         {
-          "x": 551.7297082133241,
-          "y": 457.07549756082216,
+          "x": 500,
+          "y": 430,
           "p": 0.612519379479439
         }
       ],
@@ -1187,18 +1187,18 @@
       "visible": true,
       "hidden": false,
       "parallax": 0.45,
-      "x": 1,
-      "y": 84,
-      "width": 126.4,
-      "height": 84.80000000000001,
+      "x": -1,
+      "y": 91,
+      "width": 114.9090909090909,
+      "height": 77.09090909090911,
       "baseWidth": 1264,
       "baseHeight": 848.0000000000001,
       "spriteName": "window-view",
       "color": "#AAAAAA",
       "filled": true,
-      "scale": 0.1,
-      "refScale": 0.1,
-      "modelScale": 0.1,
+      "scale": 0.09090909090909091,
+      "refScale": 0.09090909090909091,
+      "modelScale": 0.09090909090909091,
       "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 150,
@@ -1229,29 +1229,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -112.00881154804672,
-      "y": 359.2535622658955,
+      "x": -103.75,
+      "y": 341.25,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -172.50881154804676,
-          "y": 184.25356226589554,
+          "x": -159,
+          "y": 182,
           "p": 0.7587284011467064
         },
         {
-          "x": 28.491188451953263,
-          "y": 146.25356226589554,
+          "x": 24,
+          "y": 148,
           "p": 0.6130849077516205
         },
         {
-          "x": 170.49118845195324,
-          "y": 559.2535622658952,
+          "x": 153,
+          "y": 523,
           "p": 1
         },
         {
-          "x": -474.50881154804665,
-          "y": 547.2535622658952,
+          "x": -433,
+          "y": 512,
           "p": 1
         }
       ],
@@ -1309,19 +1309,19 @@
         "parentNodeId": "cor_floor",
         "relation": "in"
       },
-      "parallax": 0.5193437087383473,
-      "x": -33.101567774706126,
-      "y": 45.84138076393237,
-      "width": 7.036268721345279,
-      "height": 7.036268721345279,
-      "baseWidth": 159.25883832165147,
-      "baseHeight": 159.25883832165147,
+      "parallax": 0.5560834127650351,
+      "x": -36.95979069788873,
+      "y": 60.338744283215746,
+      "width": 6.7747834780469445,
+      "height": 6.7747834780469445,
+      "baseWidth": 159.2588383216514,
+      "baseHeight": 159.2588383216514,
       "spriteName": "office-plant",
       "color": "#AAAAAA",
       "filled": true,
-      "scale": 0.04418133897934309,
-      "refScale": 1,
-      "modelScale": 1,
+      "scale": 0.04253945055384663,
+      "refScale": 0.9090909090909091,
+      "modelScale": 0.9090909090909091,
       "depthSortMode": "parallax",
       "ignoreScaling": false,
       "animationSpeed": 150,
@@ -1338,8 +1338,8 @@
       "colliderHeight": 26.033488415544774,
       "surfaceAnchor": {
         "parentNodeId": "cor_floor",
-        "u": 0.21645014396956247,
-        "v": 0.03868741747669488
+        "u": 0.29032243876212194,
+        "v": 0.1121668255300702
       }
     },
     {
@@ -1357,14 +1357,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -19.245356503751566,
-      "y": 52.20920006680709,
+      "x": -37.75,
+      "y": 18.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -99,
-          "y": -15,
+          "x": -92,
+          "y": 1,
           "p": 0.55,
           "binding": {
             "targetName": "Quad_660",
@@ -1373,8 +1373,8 @@
           }
         },
         {
-          "x": -1,
-          "y": -15,
+          "x": -3,
+          "y": 1,
           "p": 0.5527,
           "binding": {
             "targetName": "Quad_56",
@@ -1384,7 +1384,7 @@
         },
         {
           "x": -21,
-          "y": 24,
+          "y": 36,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_56",
@@ -1393,8 +1393,8 @@
           }
         },
         {
-          "x": -36,
-          "y": 24,
+          "x": -35,
+          "y": 36,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_660",
@@ -1454,14 +1454,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -52.50222109020829,
-      "y": -22.84297076169942,
+      "x": -60,
+      "y": -13.75,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -176,
-          "y": -46,
+          "x": -162,
+          "y": -27,
           "p": 0.61,
           "binding": {
             "targetName": "Quad_1",
@@ -1470,8 +1470,8 @@
           }
         },
         {
-          "x": 21,
-          "y": -49,
+          "x": 17,
+          "y": -30,
           "p": 0.61,
           "binding": {
             "targetName": "Quad_2",
@@ -1480,8 +1480,8 @@
           }
         },
         {
-          "x": -1,
-          "y": -15,
+          "x": -3,
+          "y": 1,
           "p": 0.5527,
           "binding": {
             "targetName": "Quad_56",
@@ -1490,8 +1490,8 @@
           }
         },
         {
-          "x": -99,
-          "y": -15,
+          "x": -92,
+          "y": 1,
           "p": 0.55,
           "binding": {
             "targetName": "Quad_660",
@@ -1551,14 +1551,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -94.4807638657989,
-      "y": -71.35794220606913,
+      "x": -147.75,
+      "y": -119.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -644,
-          "y": -248,
+          "x": -587,
+          "y": -211,
           "p": 1,
           "binding": {
             "targetName": "Quad_1",
@@ -1567,8 +1567,8 @@
           }
         },
         {
-          "x": 157,
-          "y": -247,
+          "x": 141,
+          "y": -210,
           "p": 1,
           "binding": {
             "targetName": "Quad_2",
@@ -1577,8 +1577,8 @@
           }
         },
         {
-          "x": 21,
-          "y": -49,
+          "x": 17,
+          "y": -30,
           "p": 0.61,
           "binding": {
             "targetName": "Quad_2",
@@ -1587,8 +1587,8 @@
           }
         },
         {
-          "x": -176,
-          "y": -46,
+          "x": -162,
+          "y": -27,
           "p": 0.61,
           "binding": {
             "targetName": "Quad_1",
@@ -1648,14 +1648,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -37.026709790196485,
-      "y": 88.79006266226006,
+      "x": -28,
+      "y": 45.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -36,
-          "y": 24,
+          "x": -35,
+          "y": 36,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_660",
@@ -1665,7 +1665,7 @@
         },
         {
           "x": -21,
-          "y": 24,
+          "y": 36,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_56",
@@ -1675,7 +1675,7 @@
         },
         {
           "x": -21,
-          "y": 44,
+          "y": 55,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_138",
@@ -1684,8 +1684,8 @@
           }
         },
         {
-          "x": -36,
-          "y": 44,
+          "x": -35,
+          "y": 55,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_660",
@@ -1763,29 +1763,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -266.93747508684044,
-      "y": 160.80439980870415,
+      "x": -245,
+      "y": 160.25,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -827.9374750868404,
-          "y": -395.19560019129585,
+          "x": -755,
+          "y": -345,
           "p": 1
         },
         {
-          "x": 285.06252491315956,
-          "y": -395.19560019129585,
+          "x": 257,
+          "y": -345,
           "p": 1
         },
         {
-          "x": 302.06252491315956,
-          "y": 722.804399808704,
+          "x": 273,
+          "y": 672,
           "p": 1
         },
         {
-          "x": -827.9374750868404,
-          "y": 708.804399808704,
+          "x": -755,
+          "y": 659,
           "p": 1
         }
       ],
@@ -1840,14 +1840,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -114.57245833266552,
-      "y": 213.65971259263762,
+      "x": -58.75,
+      "y": 133.25,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -98,
-          "y": 97,
+          "x": -91,
+          "y": 103,
           "p": 0.5499213392340621,
           "binding": {
             "targetName": "Quad_660",
@@ -1856,8 +1856,8 @@
           }
         },
         {
-          "x": -1,
-          "y": 100,
+          "x": -3,
+          "y": 106,
           "p": 0.5516405130152033,
           "binding": {
             "targetName": "Quad_56",
@@ -1866,7 +1866,7 @@
           }
         },
         {
-          "x": 22,
+          "x": 18,
           "y": 165,
           "p": 0.6130849077516205,
           "binding": {
@@ -1876,7 +1876,7 @@
           }
         },
         {
-          "x": -173,
+          "x": -159,
           "y": 159,
           "p": 0.6100859779341263,
           "binding": {
@@ -1937,14 +1937,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -55.81395581389559,
-      "y": 207.10423799785485,
+      "x": -37.5,
+      "y": 79.75,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -36,
-          "y": 44,
+          "x": -35,
+          "y": 55,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_660",
@@ -1954,7 +1954,7 @@
         },
         {
           "x": -21,
-          "y": 44,
+          "y": 55,
           "p": 0.5,
           "binding": {
             "targetName": "Quad_138",
@@ -1963,8 +1963,8 @@
           }
         },
         {
-          "x": -1,
-          "y": 100,
+          "x": -3,
+          "y": 106,
           "p": 0.5516405130152033,
           "binding": {
             "targetName": "Quad_56",
@@ -1973,8 +1973,8 @@
           }
         },
         {
-          "x": -98,
-          "y": 97,
+          "x": -91,
+          "y": 103,
           "p": 0.5499213392340621,
           "binding": {
             "targetName": "Quad_660",
@@ -2034,29 +2034,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -35.61710817767541,
-      "y": 115.72830099870461,
+      "x": -30.25,
+      "y": 59.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -35,
-          "y": 45,
+          "x": -34,
+          "y": 56,
           "p": 0.5038401030180047
         },
         {
           "x": -25,
-          "y": 46,
+          "y": 56,
           "p": 0.5155166036042101
         },
         {
           "x": -25,
-          "y": 54,
+          "y": 64,
           "p": 0.5362624577090052
         },
         {
-          "x": -39,
-          "y": 52,
+          "x": -37,
+          "y": 62,
           "p": 0.523044248604918
         }
       ],
@@ -2114,9 +2114,9 @@
           "collider": true,
           "portal": true,
           "depthTolerance": 0.3,
-          "entryOffsetX": 39,
-          "entryOffsetY": -43,
-          "entryParallax": 0.675,
+          "entryOffsetX": 0,
+          "entryOffsetY": 20,
+          "entryParallax": 0.665,
           "entryLayer": 1,
           "entryDirection": "right",
           "exitSound": "",
@@ -2131,29 +2131,29 @@
         "relation": "on"
       },
       "parallax": 1,
-      "x": -81.20469999014558,
-      "y": 104.419275270597,
+      "x": -39,
+      "y": 49,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -42.95899700738824,
-          "y": 26.443696682998247,
+          "x": -41,
+          "y": 39,
           "p": 0.512
         },
         {
-          "x": -39,
-          "y": 28,
+          "x": -37,
+          "y": 40,
           "p": 0.511534831041572
         },
         {
-          "x": -39,
-          "y": 47,
+          "x": -37,
+          "y": 57,
           "p": 0.5115203090540144
         },
         {
-          "x": -42.95913437028493,
-          "y": 50.44556033806816,
+          "x": -41,
+          "y": 60,
           "p": 0.512
         }
       ],
@@ -2208,14 +2208,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 101.72793765724947,
-      "y": -15.515277184568049,
+      "x": 58.75,
+      "y": -14.5,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 21,
-          "y": -49,
+          "x": 17,
+          "y": -30,
           "p": 0.61,
           "binding": {
             "targetName": "Quad_2",
@@ -2224,8 +2224,8 @@
           }
         },
         {
-          "x": 159,
-          "y": -49,
+          "x": 143,
+          "y": -30,
           "p": 0.6131,
           "binding": {
             "targetName": "Quad_95",
@@ -2234,8 +2234,8 @@
           }
         },
         {
-          "x": 88,
-          "y": -15,
+          "x": 78,
+          "y": 1,
           "p": 0.552,
           "binding": {
             "targetName": "Quad_193",
@@ -2244,8 +2244,8 @@
           }
         },
         {
-          "x": -1,
-          "y": -15,
+          "x": -3,
+          "y": 1,
           "p": 0.5527,
           "binding": {
             "targetName": "Quad_56",
@@ -2323,18 +2323,18 @@
       "visible": true,
       "hidden": false,
       "parallax": 0.1,
-      "x": 198,
-      "y": 303,
-      "width": 1762.8999999999999,
-      "height": 1762.8999999999999,
+      "x": 178,
+      "y": 290,
+      "width": 1602.6363636363635,
+      "height": 1602.6363636363635,
       "baseWidth": 1037,
       "baseHeight": 1037,
       "spriteName": "city_reflection_alpha",
       "color": "#AAAAAA",
       "filled": true,
-      "scale": 1.7,
-      "refScale": 1.7,
-      "modelScale": 1.7,
+      "scale": 1.5454545454545454,
+      "refScale": 1.5454545454545454,
+      "modelScale": 1.5454545454545454,
       "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 150,
@@ -2365,18 +2365,18 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 485,
-      "y": 701,
-      "width": 456,
-      "height": 1114,
+      "x": 439,
+      "y": 652,
+      "width": 414.5454545454545,
+      "height": 1012.7272727272727,
       "baseWidth": 456,
       "baseHeight": 1114,
       "spriteName": null,
       "color": "#000000",
       "filled": true,
-      "scale": 1,
-      "refScale": 1,
-      "modelScale": 1,
+      "scale": 0.9090909090909091,
+      "refScale": 0.9090909090909091,
+      "modelScale": 0.9090909090909091,
       "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 150,
@@ -2407,18 +2407,18 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -998,
-      "y": 620,
-      "width": 456,
-      "height": 1114,
+      "x": -909,
+      "y": 578,
+      "width": 414.5454545454545,
+      "height": 1012.7272727272727,
       "baseWidth": 456,
       "baseHeight": 1114,
       "spriteName": null,
       "color": "#000000",
       "filled": true,
-      "scale": 1,
-      "refScale": 1,
-      "modelScale": 1,
+      "scale": 0.9090909090909091,
+      "refScale": 0.9090909090909091,
+      "modelScale": 0.9090909090909091,
       "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 150,
@@ -2449,14 +2449,14 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": -357.8855278185059,
-      "y": 11.701338378774224,
+      "x": -172.75,
+      "y": -13,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": -290,
-          "y": -46,
+          "x": -266,
+          "y": -27,
           "p": 0.61,
           "binding": {
             "targetName": "Quad_307",
@@ -2465,8 +2465,8 @@
           }
         },
         {
-          "x": -176,
-          "y": -46,
+          "x": -162,
+          "y": -27,
           "p": 0.61,
           "binding": {
             "targetName": "Quad_1",
@@ -2475,8 +2475,8 @@
           }
         },
         {
-          "x": -99,
-          "y": -15,
+          "x": -92,
+          "y": 1,
           "p": 0.55,
           "binding": {
             "targetName": "Quad_660",
@@ -2485,8 +2485,8 @@
           }
         },
         {
-          "x": -186,
-          "y": -15,
+          "x": -171,
+          "y": 1,
           "p": 0.55,
           "binding": {
             "targetName": "Quad_902",
@@ -2546,18 +2546,18 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 144,
-      "y": 172,
-      "width": 43,
-      "height": 100.00000000000001,
+      "x": 129,
+      "y": 171,
+      "width": 39.09090909090909,
+      "height": 90.9090909090909,
       "baseWidth": 143.33333333333334,
       "baseHeight": 333.33333333333337,
       "spriteName": "miles2_ds-idle-left",
       "color": "#AAAAAA",
       "filled": true,
-      "scale": 0.3,
-      "refScale": 0.3,
-      "modelScale": 0.3,
+      "scale": 0.2727272727272727,
+      "refScale": 0.2727272727272727,
+      "modelScale": 0.2727272727272727,
       "depthSortMode": "y",
       "ignoreScaling": false,
       "animationSpeed": 150,
@@ -2616,29 +2616,29 @@
       "visible": true,
       "hidden": false,
       "parallax": 1,
-      "x": 92.07545663722873,
-      "y": 180.55312191289354,
+      "x": 126.5,
+      "y": 85.25,
       "ignoreScaling": true,
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 131,
-          "y": 20,
+          "x": 117,
+          "y": 33,
           "p": 0.5841535372448539
         },
         {
-          "x": 153,
-          "y": 18,
+          "x": 137,
+          "y": 31,
           "p": 0.6084058411384444
         },
         {
-          "x": 152.39410301788513,
-          "y": 144.97719570114327,
+          "x": 137,
+          "y": 146,
           "p": 0.6058969821149696
         },
         {
-          "x": 129,
-          "y": 128,
+          "x": 115,
+          "y": 131,
           "p": 0.5833172509036957
         }
       ],
@@ -2673,6 +2673,111 @@
       "brightness": 1.25,
       "saturation": 0.65,
       "contrast": 0.65,
+      "hueShift": 0,
+      "receive3DParallax": true,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "elevator-door_1",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": "",
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [
+        {
+          "type": "Mirror",
+          "enabled": true,
+          "actorSideMode": "mirroredScreen",
+          "actorView": "apertureObserver",
+          "actorProfileAngle": 9,
+          "approachAxis": "viewportU",
+          "viewport": {
+            "kind": "linked",
+            "targetName": "cor_floor_right"
+          },
+          "opticalPlane": {
+            "kind": "linkedQuad",
+            "targetName": "Quad_95"
+          },
+          "vertexMap": [0, 1, 2, 3],
+          "registrationOffset": {
+            "x": -23,
+            "y": 0
+          },
+          "heightOffset": 0,
+          "reflectActors": true,
+          "reflectStatics": true,
+          "reflectQuads": false,
+          "renderScale": 1,
+          "updateMode": "onChange"
+        }
+      ],
+      "layer": 0.5,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 95.5,
+      "y": 73.75,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": 91,
+          "y": 33,
+          "p": 0.5841535372448539
+        },
+        {
+          "x": 101,
+          "y": 33,
+          "p": 0.6084058411384444
+        },
+        {
+          "x": 101,
+          "y": 120,
+          "p": 0.6058969821149696
+        },
+        {
+          "x": 89,
+          "y": 109,
+          "p": 0.5833172509036957
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureRotation": 0,
+      "textureMode": "stretch",
+      "textureOffsetX": 0,
+      "textureOffsetY": 0,
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "affineTexture": false,
+      "separateTextureFiltering": true,
+      "farTextureBlurStart": 8,
+      "farTextureBlur": 0,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 0.9,
+      "blendMode": "overlay",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": false,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 1,
+      "brightness": 1.25,
+      "saturation": 0.65,
+      "contrast": 0.6,
       "hueShift": 0,
       "receive3DParallax": true,
       "colliderWidth": 0,
@@ -2719,20 +2824,20 @@
       "visible": true,
       "hidden": false,
       "spatial": {
-        "parentNodeId": "cor_floor_right",
+        "parentNodeId": "cor_floor",
         "relation": "on"
       },
-      "parallax": 0.5893329857343872,
-      "x": 59.34618625412942,
-      "y": 133.51598102849778,
-      "width": 38.646242637673446,
-      "height": 92.6987576782032,
+      "parallax": 0.9590381634147165,
+      "x": -92.91404866044844,
+      "y": 165.54075684365046,
+      "width": 39.9475830381003,
+      "height": 95.82021607111896,
       "baseWidth": 148,
       "baseHeight": 355,
-      "spriteName": "miles2_ds-idle-left.json",
+      "spriteName": "miles2_ds-idle-up.json",
       "color": "#00ffff",
       "filled": true,
-      "scale": 0.2611232610653611,
+      "scale": 0.2699161016087858,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -2745,12 +2850,12 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": true,
+      "flipX": false,
       "flipY": false,
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "right",
+      "direction": "up",
       "animSets": {
         "idle": {
           "id": "idle",
@@ -2769,111 +2874,6 @@
       },
       "colliderWidth": 88,
       "colliderHeight": 4
-    },
-    {
-      "name": "elevator-door_1",
-      "type": "Quad",
-      "locked": false,
-      "disabled": false,
-      "groupID": "",
-      "customName": "",
-      "textRedirects": {},
-      "interactions": {},
-      "interactionParams": {},
-      "components": [
-        {
-          "type": "Mirror",
-          "enabled": true,
-          "actorSideMode": "mirroredScreen",
-          "actorView": "apertureObserver",
-          "actorProfileAngle": 9,
-          "approachAxis": "viewportU",
-          "viewport": {
-            "kind": "linked",
-            "targetName": "cor_floor_right"
-          },
-          "opticalPlane": {
-            "kind": "linkedQuad",
-            "targetName": "Quad_95"
-          },
-          "vertexMap": [0, 1, 2, 3],
-          "registrationOffset": {
-            "x": -23,
-            "y": 0
-          },
-          "heightOffset": 0,
-          "reflectActors": true,
-          "reflectStatics": true,
-          "reflectQuads": false,
-          "renderScale": 1,
-          "updateMode": "onChange"
-        }
-      ],
-      "layer": 0.5,
-      "visible": true,
-      "hidden": false,
-      "parallax": 1,
-      "x": 104.71791218753323,
-      "y": 73.08842897075598,
-      "ignoreScaling": true,
-      "depthScalingVersion": 1,
-      "vertices": [
-        {
-          "x": 102,
-          "y": 20,
-          "p": 0.5841535372448539
-        },
-        {
-          "x": 113,
-          "y": 20,
-          "p": 0.6084058411384444
-        },
-        {
-          "x": 113,
-          "y": 116,
-          "p": 0.6058969821149696
-        },
-        {
-          "x": 100,
-          "y": 104,
-          "p": 0.5833172509036957
-        }
-      ],
-      "spriteName": null,
-      "flipX": false,
-      "flipY": false,
-      "textureRotation": 0,
-      "textureMode": "stretch",
-      "textureOffsetX": 0,
-      "textureOffsetY": 0,
-      "tileScaleX": 1,
-      "tileScaleY": 1,
-      "affineTexture": false,
-      "separateTextureFiltering": true,
-      "farTextureBlurStart": 8,
-      "farTextureBlur": 0,
-      "perspective": true,
-      "perspectiveAmount": 1,
-      "color": "#52779aff",
-      "sortMode": "ignore",
-      "opacity": 0.9,
-      "blendMode": "overlay",
-      "isGrid": false,
-      "gridLinesX": 5,
-      "gridLinesY": 5,
-      "lineWidth": 1,
-      "gridColor": "#ffffff",
-      "filled": false,
-      "checkerboard": false,
-      "secondColor": "#000000",
-      "blur": 1,
-      "brightness": 1.25,
-      "saturation": 0.65,
-      "contrast": 0.6,
-      "hueShift": 0,
-      "receive3DParallax": true,
-      "colliderWidth": 0,
-      "colliderHeight": 0
     }
   ],
   "folders": [],
@@ -2884,7 +2884,7 @@
   },
   "autoCenter": true,
   "cameraSpeed": 2.5,
-  "camDeadzoneX": 30,
+  "camDeadzoneX": 15,
   "camDeadzoneY": 70,
   "box3dPerspective": 1,
   "opticalZoom": true,

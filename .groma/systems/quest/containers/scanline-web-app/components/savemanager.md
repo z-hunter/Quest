@@ -20,3 +20,4 @@ Handles saving and restoring game state snapshots (delta-compressed scene state,
 | --- | --- | --- | --- |
 | [src/systems/SaveManager.ts](../../../../../../src/systems/SaveManager.ts) | [src/platform/fileApi.ts](../../../../../../src/platform/fileApi.ts) | Reads and writes save files | Platform I/O |
 | [src/systems/SaveManager.ts](../../../../../../src/systems/SaveManager.ts) | [src/systems/saveState.ts](../../../../../../src/systems/saveState.ts) | Serializes and migrates save deltas | TypeScript |
+| [src/systems/SaveManager.ts](../../../../../../src/systems/SaveManager.ts) | [src/mechanics/CommandKnowledge.ts](../../../../../../src/mechanics/CommandKnowledge.ts) | Persists command knowledge | SaveState v1 |
