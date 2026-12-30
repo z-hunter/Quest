@@ -1,8 +1,36 @@
 # Исходные замеры производительности Quest
 
+## Mirror: authored wall/floor integration checks (30 декабря 2026)
+
+**Условия.** Vite dev server и Chromium, `game.bufferCanvas` размером 420 × 300, центр кадра (210, 150), камера (185.4017, −104.0650), zoom 1, `box3dPerspective` 1, Optical Zoom включён. Сцены `wtest.json` (стеновой host `mirror`, viewport `floor`) и `wtest3.json` (напольный host `mirror`, viewport `floor_1`) загружались через Debug API. Для каждой сцены снимали буфер после двух `requestAnimationFrame`, отключали Mirror, снимали второй буфер и повторно включали Mirror. Повторные включённые кадры совпали побайтно.
+
+| Сцена | Host aperture в координатах буфера (x, y) | Пиксели, отличающиеся при Mirror on/off | Центры изменённых пикселей внутри полигона | Центры за полигоном, но не дальше 1 px от края | Центры дальше 1 px |
+| ----- | ----------------------------------------- | -------------------------------------: | ------------------------------------------: | ---------------------------------------------: | -----------------: |
+| `wtest.json` | (107.876, 83.244), (236.876, 84.244), (237.876, 187.244), (106.876, 186.244) | 4 380 | 4 159 | 221; максимум 0,495 px | 0 |
+| `wtest3.json` | (52.048, 248.393), (114.849, 198.705), (206.849, 199.705), (182.048, 251.393) | 5 617 | 5 452 | 165; максимум 0,559 px | 0 |
+
+В `wtest3.json` выбранные Mirror команды включали `Quad_533`, `Quad_634`, `plant` и `miles`. Центр пикселя — `(x + 0.5, y + 0.5)`; классификация выполнена относительно полигона, захваченного `captureMirrorFrameCorners`. Изменённые центры снаружи лежат в пределах 1 px от ребра, что соответствует растеризации и сглаживанию границы; проверка не доказывает идеальное совпадение субпиксельных значений или поведение других камер и размеров буфера.
+
+При временном scene-level `VisualMod` (`opacity −15%`, `blur 1.5`, `brightness +25%`, `saturation −10%`, `contrast +10%`, `hue +6°`) изменилось 60 956 пикселей буфера. В этом состоянии переключение Mirror изменило ещё 7 125 пикселей; после удаления временного компонента кадр совпал с исходным. Отдельные host/source filter contracts дополнительно проверены unit-тестами. С включённым CRT в финальном отображаемом кадре видны CRT-обработка и отражение. Не приводим полный screenshot pixel-diff, так как он включает UI и уведомление о сохранении настройки, а не только Mirror.
+
+## Mirror: final 96-row synthetic benchmark (30 декабря 2026)
+
+**Условия.** Vite dev server, Chromium 159, synthetic buffer 640 × 480, один или четыре Mirror-хоста; у каждого включённого host свой Actor source. Проверены Mirror off/on, stationary/moving camera, render scale 0.5/1/2 и `everyFrame`, `onChange`, `fps30`, `fps15`: 96 строк, 48 с включённым Mirror. Перед каждой строкой выполнено 10 прогревочных и 2 окна по 12 синхронных `SceneRenderer.render` вызовов. Update scheduler получает синтетические timestamps с шагом 60 Hz; wall-clock elapsed time замеряется вокруг синхронного render-вызова; это не изолированное CPU thread time и не GPU time. Значения p50/p95 в таблице — миллисекунды на один вызов рендера, не FPS и не GPU-время. Приведены финальные результаты при render scale 1.
+
+| Камера | Хостов | Mirror | everyFrame p50/p95 | onChange p50/p95 | fps30 p50/p95 | fps15 p50/p95 |
+| ------ | -----: | ------ | -----------------: | ---------------: | ------------: | ------------: |
+| стоит | 1 | вкл. | 0,6 / 0,8 | 0,7 / 1,4 | 0,4 / 1,2 | 0,2 / 0,6 |
+| стоит | 4 | вкл. | 1,2 / 1,6 | 1,1 / 1,7 | 0,3 / 1,0 | 0,3 / 1,5 |
+| движется | 1 | вкл. | 0,4 / 0,6 | 0,5 / 1,0 | 0,5 / 0,8 | 0,5 / 1,0 |
+| движется | 4 | вкл. | 1,3 / 2,5 | 1,1 / 1,4 | 1,8 / 2,5 | 1,7 / 2,3 |
+
+Mirror-off controls were approximately 0,1–0,2 ms p50 and 0,1–0,5 ms p95 across these scale-1 conditions. At stationary camera with an animated Actor per host, one-host `everyFrame` and `onChange` each updated 24/24 measured calls; `fps30` updated 8/24 and `fps15` 6/24. For four hosts, `fps30` updated 8/24 and `fps15` 5/24 per host. The representative four-host `everyFrame` row observed all five Actor frame Y positions `[0, 16, 32, 48, 64]`; all enabled rows had one candidate and one drawn command per host, with no failure reason.
+
+At scale 0.5/1/2 the target buffers were 50 × 36, 100 × 72, and 200 × 144. The probe counted only `createCanvas()` calls: measured-window calls were zero in every row, while warmup calls ranged from one to four with host count. This does not measure canvas resize bytes, retained backing-store memory, garbage collection, GPU work, or allocations below that API. The reported p95 has only 24 samples and is noisy; 13 stationary `fps15` rows observed only frame Y=0 because the cadence phase aliased the actor's stepped frame state. Other representative modes/scales reached all five frames. These synthetic timings do not predict production FPS or replace browser profiling of full authored scenes. Probe: [HTML](../../tests/browser/mirror-perf-probe.html) · [TypeScript](../../tests/browser/mirror-perf-probe.ts).
+
 ## Mirror: Chromium browser probe (uncommitted, 20 декабря 2026)
 
-**Состояние и среда.** Замер текущей рабочей копии без сравнения ревизий: Vite dev server, Playwright Chromium 159 на Windows 10 x64 (user agent), canvas 640 × 480, сцена из 28 Entity: 24 простых источника и четыре Static-хоста Mirror. CRT не используется. Хосты занимают разные X, камера либо оставалась неподвижной, либо сдвигалась на 0,35 единицы перед каждым кадром. Проверены 1 и 4 включённых хоста, режимы `everyFrame`, `onChange`, `fps30`, `fps15`, зеркало выключено/включено. Для каждой комбинации: 30 прогревочных и 4 окна по 120 вызовов `SceneRenderer.render`. Сначала измерялась длительность всего окна, затем деление на 120; p50 — nearest-rank медиана четырёх средних значений, диапазон показывает min–max этих окон. Единица — мс CPU на вызов render; это не FPS и не GPU-время. Сначала провели замер до исправления fps-throttle, затем повторили на той же сцене и с той же методикой после runtime fix.
+**Состояние и среда.** Замер текущей рабочей копии без сравнения ревизий: Vite dev server, Playwright Chromium 159 на Windows 10 x64 (user agent), canvas 640 × 480, сцена из 28 Entity: 24 простых источника и четыре Static-хоста Mirror. CRT не используется. Хосты занимают разные X, камера либо оставалась неподвижной, либо сдвигалась на 0,35 единицы перед каждым кадром. Проверены 1 и 4 включённых хоста, режимы `everyFrame`, `onChange`, `fps30`, `fps15`, зеркало выключено/включено. Для каждой комбинации: 30 прогревочных и 4 окна по 120 вызовов `SceneRenderer.render`. Сначала измерялась длительность всего окна, затем деление на 120; p50 — nearest-rank медиана четырёх средних значений, диапазон показывает min–max этих окон. Единица — wall-clock ms на синхронный вызов `SceneRenderer.render`; это не оценка CPU usage, не FPS и не GPU-время. Сначала провели замер до исправления fps-throttle, затем повторили на той же сцене и с той же методикой после runtime fix.
 
 **До исправления throttling.** Таблица фиксирует исходное поведение: fps modes обновляли каждый draw.
 

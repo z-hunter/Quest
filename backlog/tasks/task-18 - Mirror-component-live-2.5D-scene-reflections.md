@@ -1,17 +1,17 @@
 ---
 id: TASK-18
 title: 'Mirror component: live 2.5D scene reflections'
-status: In Progress
+status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-19T02:13:07Z'
-updated_date: '2026-12-19T02:30:37Z'
+updated_date: '2026-12-30T17:38:19Z'
 labels: []
 dependencies: []
 references:
   - docs/specifications/Quest_Mirror_TZ_Codex.md
 type: feature
-ordinal: 10000
+ordinal: 250
 ---
 
 ## Description

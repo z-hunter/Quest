@@ -412,6 +412,7 @@ export class MirrorRenderer {
     try {
       const opticalPlane = resolveMirrorOpticalPlane(component, host, aperture, scene, view);
       return JSON.stringify([
+        component.updateMode,
         component.viewport,
         component.vertexMap,
         component.registrationOffset,

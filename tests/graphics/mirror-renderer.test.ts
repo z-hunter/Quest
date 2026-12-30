@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Entity } from '../../src/entities/Entity';
 import { QuadObject } from '../../src/entities/QuadObject';
 import { Box3DObject } from '../../src/entities/Box3DObject';
 import { MirrorRenderer } from '../../src/graphics/MirrorRenderer';
@@ -447,6 +448,33 @@ describe('MirrorRenderer', () => {
     expect(renderer.getDiagnostics(host)).toBeNull();
   });
 
+  it('invalidates an onChange frame when a non-image source moves', () => {
+    const { scene, host, component } = createMirrorFixture();
+    component.updateMode = 'onChange';
+    const source = new Entity(host.game, 0, 0, 12, 12, 'Static');
+    source.parallax = 1.2;
+    scene.addEntity(source);
+    const sourceRenderer = { render: vi.fn() };
+    const backing = createTarget();
+    const renderer = new MirrorRenderer({ createCanvas: () => backing.canvas, sourceRenderer });
+    const ctx = new TestContext(640, 480) as unknown as CanvasRenderingContext2D;
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+
+    expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+    expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+    expect(sourceRenderer.render).toHaveBeenCalledOnce();
+    expect(
+      sourceRenderer.render.mock.calls[0][1].some((command) => command.source === source)
+    ).toBe(true);
+
+    source.x += 8;
+    expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+    expect(sourceRenderer.render).toHaveBeenCalledTimes(2);
+    expect(
+      sourceRenderer.render.mock.calls[1][1].some((command) => command.source === source)
+    ).toBe(true);
+  });
+
   it('forces redraw for dynamic canvas inputs in onChange mode', () => {
     const { scene, host, component } = createMirrorFixture();
     component.updateMode = 'onChange';
@@ -464,6 +492,46 @@ describe('MirrorRenderer', () => {
     renderer.draw(ctx, scene, host, component);
     renderer.draw(ctx, scene, host, component);
     expect(sourceRenderer.render).toHaveBeenCalledTimes(2);
+    expect(renderer.getDiagnostics(host)?.cacheSkips).toBe(0);
+  });
+
+  it('refreshes ready source assets and changed source effects in onChange mode', () => {
+    const { scene, host, component } = createMirrorFixture();
+    component.updateMode = 'onChange';
+    const source = new Entity(host.game, 0, 0, 12, 12, 'Static');
+    source.parallax = 1.2;
+    const image = { complete: false, naturalWidth: 0, naturalHeight: 0 } as HTMLImageElement;
+    source.image = image;
+    scene.addEntity(source);
+    const sourceVisuals: VisualValues = {
+      opacity: 1,
+      blur: 0,
+      brightness: 1,
+      saturation: 1,
+      contrast: 1,
+      hueShift: 0,
+    };
+    const visualMods = new Map<Entity, VisualValues>([[source, sourceVisuals]]);
+    const sourceRenderer = { render: vi.fn() };
+    const backing = createTarget();
+    const renderer = new MirrorRenderer({ createCanvas: () => backing.canvas, sourceRenderer });
+    const ctx = new TestContext(640, 480) as unknown as CanvasRenderingContext2D;
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+
+    expect(renderer.draw(ctx, scene, host, component, visualMods)).toBe(true);
+    image.complete = true;
+    image.naturalWidth = 12;
+    image.naturalHeight = 12;
+    visualMods.set(source, { ...sourceVisuals, brightness: 1.4 });
+    expect(renderer.draw(ctx, scene, host, component, visualMods)).toBe(true);
+
+    expect(sourceRenderer.render).toHaveBeenCalledTimes(2);
+    expect(
+      sourceRenderer.render.mock.calls[0][1].some((command) => command.source === source)
+    ).toBe(true);
+    expect(
+      sourceRenderer.render.mock.calls[1][1].some((command) => command.source === source)
+    ).toBe(true);
     expect(renderer.getDiagnostics(host)?.cacheSkips).toBe(0);
   });
 
@@ -497,4 +565,29 @@ describe('MirrorRenderer', () => {
       expect(renderer.getDiagnostics(host)?.updates).toBe(3);
     }
   );
+
+  it('applies a live switch from fps30 to fps15 and starts the new cadence immediately', () => {
+    const { scene, host, component } = createMirrorFixture();
+    component.updateMode = 'fps30';
+    const sourceRenderer = { render: vi.fn() };
+    const backing = createTarget();
+    const renderer = new MirrorRenderer({ createCanvas: () => backing.canvas, sourceRenderer });
+    const ctx = new TestContext(640, 480) as unknown as CanvasRenderingContext2D;
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+
+    expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+    component.updateMode = 'fps15';
+    now = 1;
+    expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+    expect(sourceRenderer.render).toHaveBeenCalledTimes(2);
+
+    now = 2;
+    expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+    expect(sourceRenderer.render).toHaveBeenCalledTimes(2);
+    now = 68;
+    expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+    expect(sourceRenderer.render).toHaveBeenCalledTimes(3);
+  });
 });

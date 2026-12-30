@@ -277,6 +277,9 @@ describe('MirrorSourceRenderer', () => {
     const canvas = { width: 23, height: 17 } as HTMLCanvasElement;
     source.dynamicCanvasSource = canvas;
     renderer.render(target, [command(source, 2)], new Map());
+    (canvas as HTMLCanvasElement & { revision?: number }).revision = 2;
+    renderer.render(target, [command(source, 2)], new Map());
+    expect(drawSprite).toHaveBeenCalledTimes(2);
     expect(drawSprite.mock.calls.at(-1)?.[0]).toMatchObject({
       image: canvas,
       frame: { x: 0, y: 0, w: 23, h: 17 },
