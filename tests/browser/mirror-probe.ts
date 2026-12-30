@@ -329,13 +329,20 @@ function runProbe(): ProbeResult {
   const pannedPixels = renderPixels(ctx, renderer, scene);
   const pannedBounds = hostBounds(canvas, camera, host);
   const panned = scanPixels(pannedPixels, canvas.width, pannedBounds);
+  host.components = [];
+  const pannedWithoutMirror = renderPixels(ctx, renderer, scene);
+  host.components = [component];
+  let pannedActorReflection = 0;
+  for (let y = pannedBounds.top; y < pannedBounds.bottom; y++) {
+    for (let x = pannedBounds.left; x < pannedBounds.right; x++) {
+      const offset = (y * canvas.width + x) * 4;
+      const isActorPixel = (data: Uint8ClampedArray) =>
+        data[offset] > 180 && data[offset + 1] > 180 && data[offset + 2] < 50;
+      if (isActorPixel(pannedPixels) && !isActorPixel(pannedWithoutMirror)) pannedActorReflection++;
+    }
+  }
   const pannedAfter = snapshot(camera, host, source, actor, animator, probeQuads);
   const pannedWallSources = {
-    actor: wallMeasure(
-      wallActor,
-      (data, offset) => data[offset] > 180 && data[offset + 1] > 180 && data[offset + 2] < 50,
-      pannedBounds
-    ),
     filledQuad: wallMeasure(
       filledQuad,
       (data, offset) => data[offset + 1] > 150 && data[offset + 2] > 150 && data[offset] < 80,
@@ -353,7 +360,10 @@ function runProbe(): ProbeResult {
     if (count === 0) failures.push(`Pan/zoom lost wall ${kind} reflection`);
   }
   assert(panned.green > 0, 'Reflection disappeared after camera pan/zoom');
-  assert(panned.yellow > 0, 'Actor reflection disappeared after camera pan/zoom');
+  assert(
+    pannedActorReflection > 0,
+    'Actor reflection disappeared from the wall aperture after camera pan/zoom'
+  );
   assert(
     panned.outsideGreen === 0 &&
       panned.greenBounds.left >= pannedBounds.left &&
@@ -549,6 +559,7 @@ function runProbe(): ProbeResult {
     baselineHostBounds: baseBounds,
     wallSources: { ...wallSources, candidates: wallCandidates },
     pannedZoomed: panned,
+    pannedActorReflection,
     pannedHostBounds: pannedBounds,
     pannedWallSources,
     floorQuad: floorEvidence,

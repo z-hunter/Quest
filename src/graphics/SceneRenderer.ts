@@ -1103,7 +1103,7 @@ export class SceneRenderer {
       if (
         this.mirrorRenderer.draw(ctx, scene, mirrorHost, mirror, this.visualMods, {
           frameId: this.box3dRenderFrame,
-          ...(!fragment.entity ? { clipPolygon } : {}),
+          ...(!fragment.entity || fragment.fragmented ? { clipPolygon } : {}),
         })
       )
         return;

@@ -23,16 +23,18 @@ export function getMirrorViewportReferenceWarning(
   if (!viewport || typeof viewport !== 'object') return null;
   const bindings =
     viewport.kind === 'linked'
-      ? [viewport.targetName]
+      ? [{ name: viewport.targetName, type: undefined }]
       : viewport.kind === 'manual' && Array.isArray(viewport.vertices)
         ? viewport.vertices.flatMap((vertex) =>
-            vertex?.binding ? [vertex.binding.targetName] : []
+            vertex?.binding ? [{ name: vertex.binding.targetName, type: vertex.binding.type }] : []
           )
         : [];
-  for (const name of bindings) {
+  for (const { name, type } of bindings) {
     const target = findViewportTarget(scene, name);
     if (!target) return 'Mirror viewport target was not found.';
     if (target instanceof Actor) return 'Mirror viewport target is invalid.';
+    if (type === 'grid' && !(target instanceof QuadObject))
+      return 'Mirror viewport target is invalid.';
     if (target instanceof QuadObject) {
       const issue = getQuadBindingIssue(target, scene);
       if (issue === 'cycle') return 'Mirror viewport contains a cyclic Quad binding.';

@@ -3,6 +3,10 @@ import { EditorSelectionManager } from '../../src/tools/editor/EditorSelectionMa
 import { Entity } from '../../src/entities/Entity';
 import { QuadObject } from '../../src/entities/QuadObject';
 
+const testNavigator =
+  globalThis.navigator ??
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: {} }).navigator;
+
 function fixture() {
   const scene: any = {
     entities: [],
@@ -64,10 +68,10 @@ function mirrorHost(game: any, targetName: string) {
 }
 
 describe('Mirror references through editor transfers', () => {
-  const clipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const clipboardDescriptor = Object.getOwnPropertyDescriptor(testNavigator, 'clipboard');
   afterEach(() => {
-    if (clipboardDescriptor) Object.defineProperty(navigator, 'clipboard', clipboardDescriptor);
-    else Reflect.deleteProperty(navigator, 'clipboard');
+    if (clipboardDescriptor) Object.defineProperty(testNavigator, 'clipboard', clipboardDescriptor);
+    else Reflect.deleteProperty(testNavigator, 'clipboard');
   });
 
   it('remaps linked targets through clipboard copy/paste payloads', async () => {
@@ -78,7 +82,7 @@ describe('Mirror references through editor transfers', () => {
     manager.setMultiSelection([target, host]);
 
     let copiedText = '';
-    Object.defineProperty(navigator, 'clipboard', {
+    Object.defineProperty(testNavigator, 'clipboard', {
       configurable: true,
       value: {
         writeText: async (text: string) => {

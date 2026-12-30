@@ -863,6 +863,50 @@ describe('SceneRenderer Quad depth sorting', () => {
 });
 
 describe('Mirror scene integration', () => {
+  it('passes a fragmented entity Mirror its Box3D fragment polygon', () => {
+    const fixture = createSceneFixture();
+    const surface = new QuadObject(fixture.game, 'surface');
+    const host = fixture.addEntity('attached_mirror');
+    host.components = [
+      {
+        type: 'Mirror',
+        viewport: { kind: 'linked', targetName: surface.name },
+        vertexMap: [0, 1, 2, 3],
+        heightOffset: 0,
+        reflectActors: true,
+        reflectStatics: true,
+        reflectQuads: true,
+        renderScale: 1,
+        updateMode: 'everyFrame',
+      } as any,
+    ];
+    const projected = [
+      { x: 10, y: 20 },
+      { x: 40, y: 20 },
+      { x: 35, y: 50 },
+    ];
+    const renderer = new SceneRenderer(fixture.game);
+    const draw = vi.spyOn(MirrorRenderer.prototype, 'draw').mockReturnValue(true);
+    try {
+      (renderer as any).renderBox3DFragment(
+        createMockContext(),
+        { quad: surface, entity: host, projected, fragmented: true },
+        fixture.scene,
+        400,
+        300
+      );
+
+      expect(draw.mock.calls[0][5].clipPolygon).toEqual(
+        projected.map((point) => ({
+          x: 400 + (point.x - fixture.scene.camera.x) * fixture.scene.camera.zoom,
+          y: 300 + (point.y - fixture.scene.camera.y) * fixture.scene.camera.zoom,
+        }))
+      );
+    } finally {
+      draw.mockRestore();
+    }
+  });
+
   it('renders a Box3D Mirror face once per frame and composites each split fragment', () => {
     const fixture = createSceneFixture();
     const boxes: Box3DObject[] = [];

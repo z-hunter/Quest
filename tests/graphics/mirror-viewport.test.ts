@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { Entity } from '../../src/entities/Entity';
 import { QuadObject } from '../../src/entities/QuadObject';
 import {
+  getMirrorViewportReferenceWarning,
   resolveMirrorOpticalPlane,
   resolveMirrorViewport,
 } from '../../src/graphics/MirrorViewport';
@@ -256,6 +257,34 @@ describe('Mirror viewport resolution', () => {
       x: view.center.x + view.zoom * (80 - view.camera.x),
       y: view.center.y + view.zoom * (70 - view.camera.y),
     });
+  });
+
+  it('allows Static vertex bindings but rejects Static grid bindings', () => {
+    const { scene, addEntity } = createSceneFixture();
+    const source = addEntity('static source');
+    const manual = (type: 'vertex' | 'grid') =>
+      mirror({
+        kind: 'manual',
+        vertices: [
+          {
+            x: 0,
+            y: 0,
+            p: 1,
+            binding:
+              type === 'vertex'
+                ? { type, targetName: source.name, index: 0 }
+                : { type, targetName: source.name, gridU: 0.5, gridV: 0.5 },
+          },
+          { x: 50, y: 0, p: 1 },
+          { x: 50, y: 50, p: 1 },
+          { x: 0, y: 50, p: 1 },
+        ],
+      });
+
+    expect(getMirrorViewportReferenceWarning(manual('vertex'), scene)).toBeNull();
+    expect(getMirrorViewportReferenceWarning(manual('grid'), scene)).toBe(
+      'Mirror viewport target is invalid.'
+    );
   });
 
   it('rejects linked Quads with dangling or cyclic vertex chains without throwing', () => {
