@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-19T02:13:41Z'
-updated_date: '2026-12-20T07:53:33Z'
+updated_date: '2026-12-30T01:44:37Z'
 labels: []
 dependencies:
   - TASK-18.2
@@ -54,4 +54,6 @@ Stage D: expose the Mirror component to scene authors and preserve references an
 Added basic component controls and rename propagation for linked and bound viewport references; scene rename tests pass. Manual binding UI, overlays, diagnostics, update modes, duplication/prefab handling and full persistence validation remain outstanding.
 
 Updated tech-spec.md with current Mirror host, viewport/binding, editor, update/cache, rendering-order, fallback and serialization contracts; verified against MirrorRenderer, MirrorViewport, ComponentSystem and editor controls. `git diff --check -- tech-spec.md` passes.
+
+Verified editor target selection, manual vertex binding, handle dragging, linked/manual save and reload, rename and selection duplication in the focused suite. Vertex mapping remains serialized but its editor control was removed after testing because it did not rotate reflection. Remaining: reconcile the editor contract, test warning behavior for cyclic/deleted references, prefab and clipboard paths, and Portal regression.
 <!-- SECTION:NOTES:END -->

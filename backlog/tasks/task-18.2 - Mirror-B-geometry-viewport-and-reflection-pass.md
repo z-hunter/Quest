@@ -5,7 +5,7 @@ status: In Progress
 assignee:
   - '@codex'
 created_date: '2026-12-19T02:13:25Z'
-updated_date: '2026-12-29T05:42:44Z'
+updated_date: '2026-12-30T01:44:25Z'
 labels: []
 dependencies:
   - TASK-18.1
@@ -75,8 +75,8 @@ Stage B: create the first geometrically consistent reflection, using a finite au
 
 ## Acceptance Criteria
 <!-- AC:BEGIN -->
-- [ ] #1 Automated math tests cover plane and reflection, aperture clipping, source overlap, winding, vertex mapping, invalid depths, nonplanarity and degenerate cases.
-- [ ] #2 Manual and linked viewports select partially overlapping eligible sources including off-screen objects; excluded, hidden, behind-plane, helper and recursive sources are handled as specified.
+- [x] #1 Automated math tests cover plane and reflection, aperture clipping, source overlap, winding, vertex mapping, invalid depths, nonplanarity and degenerate cases.
+- [x] #2 Manual and linked viewports select partially overlapping eligible sources including off-screen objects; excluded, hidden, behind-plane, helper and recursive sources are handled as specified.
 - [ ] #3 Static, textured or filled Quad and an Actor billboard appear on wall, floor and oblique mirrors with correct clipping, ordering and camera pan/zoom, without simulation mutation.
 - [ ] #4 Invalid or unsupported geometry produces a safe host fallback and diagnostic; no full scene render recursion or unbounded allocation occurs.
 <!-- AC:END -->
@@ -119,4 +119,6 @@ Fixed fps30/fps15 scheduling to compare the current geometry against state.urgen
 Authored viewport approach-axis mode supports pseudo-perspective scenes without screen-X hardcoding. cor3 saved viewportU; live surface-bound test moves Miles right while reflected pixel centroid moves left, retaining floor and excluding Quad_95.
 
 Curated Mirror Groma ownership and relationships under Scene model and rendering.
+
+Verified math, filtering, viewport resolution and overlap in the 154-test focused run. Chromium mirror-probe passed Static/Actor wall reflection, pan/zoom, occlusion and floor/oblique Quad aperture probes. Remaining: full source matrix on floor/oblique hosts and explicit invalid geometry diagnostics (current fallback returns false without an error reason).
 <!-- SECTION:NOTES:END -->

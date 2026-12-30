@@ -70,6 +70,19 @@ describe('MirrorActorVisuals', () => {
       frame: { x: 2, y: 153, w: 20, h: 30 },
     });
     expect(load).toHaveBeenCalledTimes(1);
+    actor.animSets.custom = { ...actor.animSets.walk, id: 'custom' };
+    actor.overrideAnimSet = 'custom';
+    actor.animator.addAnimation(
+      'custom',
+      Array.from({ length: 5 }, () => ({
+        x: 0,
+        y: 0,
+        w: 10,
+        h: 20,
+      }))
+    );
+    actor.animator.currentAnimation = 'custom';
+    expect(visuals.resolve(actor, 'left')?.frame.y).toBe(123);
     expect({
       direction: actor.direction,
       spriteName: actor.spriteName,

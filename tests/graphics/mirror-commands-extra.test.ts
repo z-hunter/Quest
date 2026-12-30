@@ -53,6 +53,31 @@ describe('buildMirrorCommands ordering and invalid geometry', () => {
     expect(actor.direction).toBe('down');
   });
 
+  it('resolves two views of the same Actor without changing its direction', () => {
+    const { game, scene, host, component } = createMirror();
+    const other = new Entity(game, 0, 100, 400, 400, 'second');
+    other.parallax = host.parallax;
+    const second: MirrorComponent = { ...component, actorView: 'cameraObserver' };
+    other.components = [second];
+    scene.addEntity(other);
+    const actor = createSceneFixture().addPlayer('actor');
+    Object.assign(actor, { x: 0, y: 0, direction: 'down', parallax: 1 });
+    scene.addEntity(actor);
+    const directions: string[] = [];
+    for (const [mirror, settings] of [
+      [host, component],
+      [other, second],
+    ] as const) {
+      const frame = buildMirrorCommands(scene, mirror, settings, view, (_, direction) => {
+        directions.push(direction);
+        return null;
+      });
+      expect(frame?.commands.map(({ source }) => source)).toEqual([actor]);
+    }
+    expect(directions).toEqual(['up', 'down']);
+    expect(actor.direction).toBe('down');
+  });
+
   it('clips a crossing Quad at the optical plane while retaining its texture corners', () => {
     const { game, scene, host, component } = createMirror();
     const quad = new QuadObject(game, 'crossing');
