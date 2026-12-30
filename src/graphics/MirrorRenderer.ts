@@ -369,6 +369,7 @@ export class MirrorRenderer {
           entity.width,
           entity.height,
           entity.parallax,
+          entity.spatial,
           (entity as QuadObject).vertices,
           entity.visible,
           entity.disabled,

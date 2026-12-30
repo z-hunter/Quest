@@ -1,7 +1,11 @@
 import type { MirrorFrameCorner } from './MirrorFrame';
 import type { MirrorPlane, Vector3 } from '../utils/MirrorMath';
-import { intersectRayPlane, reflectPoint } from '../utils/MirrorMath';
-import { projectCanvasParallaxPoint, type Point2D } from '../utils/Parallax';
+import { getSignedDistanceToPlane, intersectRayPlane, reflectPoint } from '../utils/MirrorMath';
+import {
+  getParallaxFocalLength,
+  projectCanvasParallaxPoint,
+  type Point2D,
+} from '../utils/Parallax';
 import { getMirrorPolygonTolerance, isMirrorPolygonOnFrontSide } from './MirrorPlaneSide';
 
 const CAMERA_ORIGIN: Vector3 = { x: 0, y: 0, z: 0 };
@@ -25,46 +29,25 @@ export interface MirrorBillboardAnchor {
   target: Vector3;
 }
 
-/** Corrects radial projection width while keeping the reflected feet and vertical extent. */
-export function preserveProjectedBillboardAspect(
-  points: readonly Point2D[],
-  source: readonly Vector3[]
+/** Project a camera-facing sprite at its reflected feet, independent of observer yaw. */
+export function projectMirrorSprite(
+  anchor: Vector3,
+  source: readonly Vector3[],
+  view: MirrorProjectionView,
+  reversed: boolean,
+  inverted = false
 ): Point2D[] | null {
-  if (points.length !== 4 || source.length !== 4) return null;
-  const length3 = (a: Vector3, b: Vector3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
-  const sourceWidth = (length3(source[0], source[1]) + length3(source[3], source[2])) / 2;
-  const sourceHeight = (length3(source[0], source[3]) + length3(source[1], source[2])) / 2;
-  const width = (Math.abs(points[0].x - points[1].x) + Math.abs(points[3].x - points[2].x)) / 2;
-  const height = (Math.abs(points[0].y - points[3].y) + Math.abs(points[1].y - points[2].y)) / 2;
-  const targetWidth = height * (sourceWidth / sourceHeight);
-  const scale = targetWidth / width;
-  if (
-    ![sourceWidth, sourceHeight, width, height, scale].every(Number.isFinite) ||
-    sourceWidth <= MIN_DEPTH ||
-    sourceHeight <= MIN_DEPTH ||
-    width <= MIN_DEPTH ||
-    height <= MIN_DEPTH ||
-    scale < 0.5 ||
-    scale > 2
-  )
-    return null;
+  const feet = projectCanvasParallaxPoint(anchor, view.center, view.zoom);
+  if (!feet) return null;
+  const scale = (view.zoom * getParallaxFocalLength()) / anchor.z;
+  const height = Math.abs(source[0].y - source[3].y) * scale * (inverted ? -1 : 1);
+  const width = Math.hypot(source[2].x - source[3].x, source[2].z - source[3].z);
+  const half = width * scale * (reversed ? -0.5 : 0.5);
   return [
-    {
-      x: (points[0].x + points[1].x) / 2 + ((points[0].x - points[1].x) * scale) / 2,
-      y: points[0].y,
-    },
-    {
-      x: (points[0].x + points[1].x) / 2 - ((points[0].x - points[1].x) * scale) / 2,
-      y: points[1].y,
-    },
-    {
-      x: (points[2].x + points[3].x) / 2 + ((points[2].x - points[3].x) * scale) / 2,
-      y: points[2].y,
-    },
-    {
-      x: (points[2].x + points[3].x) / 2 - ((points[2].x - points[3].x) * scale) / 2,
-      y: points[3].y,
-    },
+    { x: feet.x - half, y: feet.y - height },
+    { x: feet.x + half, y: feet.y - height },
+    { x: feet.x + half, y: feet.y },
+    { x: feet.x - half, y: feet.y },
   ];
 }
 
@@ -72,7 +55,8 @@ export function preserveProjectedBillboardAspect(
 export function alignMirrorBillboardToAnchorDepth(
   points: readonly Vector3[],
   anchor: Vector3,
-  plane: MirrorPlane
+  plane: MirrorPlane,
+  depthFactor = 1
 ): Vector3[] | null {
   const normalLength = Math.hypot(plane.normal.x, plane.normal.y, plane.normal.z);
   if (
@@ -99,23 +83,24 @@ export function alignMirrorBillboardToAnchorDepth(
     (anchor.y - plane.point.y) * normal.y +
     (anchor.z - plane.point.z) * normal.z;
   const tolerance = getMirrorPolygonTolerance(points);
-  if (!Number.isFinite(tolerance) || anchorDistance <= tolerance) return null;
+  if (!Number.isFinite(tolerance) || anchorDistance < -MIN_DEPTH) return null;
   if (
     points.every(
       (point) =>
         (point.x - plane.point.x) * normal.x +
           (point.y - plane.point.y) * normal.y +
           (point.z - plane.point.z) * normal.z >=
-        -tolerance
+        (1 - depthFactor) * anchorDistance - MIN_DEPTH
     )
   ) {
     return points.map((point) => ({ ...point }));
   }
-  return points.map((point) => {
+  return points.map((point, index) => {
+    const base = points[index === 0 ? 3 : index === 1 ? 2 : index];
     const distance =
-      (point.x - plane.point.x) * normal.x +
-      (point.y - plane.point.y) * normal.y +
-      (point.z - plane.point.z) * normal.z;
+      (base.x - plane.point.x) * normal.x +
+      (base.y - plane.point.y) * normal.y +
+      (base.z - plane.point.z) * normal.z;
     const shift = anchorDistance - distance;
     return {
       x: point.x + shift * normal.x,
@@ -129,7 +114,8 @@ export function alignMirrorBillboardToAnchorDepth(
 export function reflectMirrorPoint(
   point: Vector3,
   plane: MirrorPlane,
-  approachAxis?: Vector3
+  approachAxis?: Vector3,
+  depthFactor = 1
 ): Vector3 | null {
   if (!approachAxis) return reflectPoint(point, plane);
   const axisLength = Math.hypot(approachAxis.x, approachAxis.y, approachAxis.z);
@@ -152,7 +138,7 @@ export function reflectMirrorPoint(
     (point.x - plane.point.x) * normal.x +
     (point.y - plane.point.y) * normal.y +
     (point.z - plane.point.z) * normal.z;
-  const scale = (2 * distance) / denominator;
+  const scale = ((1 + depthFactor) * distance) / denominator;
   const reflected = {
     x: point.x - scale * axis.x,
     y: point.y - scale * axis.y,
@@ -196,6 +182,56 @@ export function createMirrorBillboard(
   return points;
 }
 
+/** Keep shared viewport vertices on the common projection and extend free edges
+ * along their own lines through the optical plane. */
+function getFreeEdgeAxis(
+  index: number,
+  points: readonly Vector3[],
+  viewport: readonly MirrorFrameCorner[],
+  plane: MirrorPlane
+): Vector3 | undefined {
+  const point = points[index];
+  const touches = (p: Vector3) => Math.abs(getSignedDistanceToPlane(p, plane) ?? Infinity) < 1e-6;
+  if (
+    touches(point) ||
+    viewport.some(({ point: v }) => Math.hypot(v.x - point.x, v.y - point.y, v.z - point.z) < 1e-6)
+  )
+    return undefined;
+  const neighbors = [points[(index + 3) % 4], points[(index + 1) % 4]].filter(touches);
+  if (neighbors.length !== 1) return undefined;
+  const origin = neighbors[0];
+  return { x: point.x - origin.x, y: point.y - origin.y, z: point.z - origin.z };
+}
+
+/** Match the projected width of a wall's far edge by moving its shared
+ * endpoint along the viewport reflection ray. The same depth applies to actors. */
+export function getEdgeDepthFactor(
+  corners: readonly MirrorFrameCorner[],
+  viewport: readonly MirrorFrameCorner[],
+  plane: MirrorPlane,
+  axis: Vector3
+): number {
+  const points = corners.map(({ point }) => point);
+  for (let i = 0; i < 4; i++) {
+    const freeAxis = getFreeEdgeAxis(i, points, viewport, plane);
+    if (!freeAxis) continue;
+    const free = points[i];
+    const shared = [points[(i + 1) % 4], points[(i + 3) % 4]].find((p) =>
+      viewport.some(({ point: v }) => Math.hypot(v.x - p.x, v.y - p.y, v.z - p.z) < 1e-6)
+    );
+    if (!shared || Math.abs(shared.z - free.z) > 1e-6) continue;
+    const target = reflectMirrorPoint(free, plane, freeAxis);
+    const full = reflectMirrorPoint(shared, plane, axis);
+    if (!target || !full) continue;
+    // Intersect the shared endpoint's 3D path with the camera plane x/z = target.x/target.z.
+    const start = shared.x * target.z - shared.z * target.x;
+    const end = full.x * target.z - full.z * target.x;
+    const factor = (2 * start) / (start - end) - 1;
+    if (Number.isFinite(factor) && factor > 0) return factor;
+  }
+  return 1;
+}
+
 /**
  * Reflects and projects a source polygon through a plane. The caller owns aperture
  * clipping. Polygons crossing or wholly coplanar with the plane are rejected; a
@@ -206,7 +242,10 @@ export function reflectAndProjectPolygon(
   plane: MirrorPlane,
   view: MirrorProjectionView,
   approachAxis?: Vector3,
-  billboardAnchor?: MirrorBillboardAnchor
+  billboardAnchor?: MirrorBillboardAnchor,
+  edgeViewport?: readonly MirrorFrameCorner[],
+  depthFactor = 1,
+  clippedQuad = false
 ): ProjectedMirrorPolygon | null {
   if (
     !Array.isArray(corners) ||
@@ -220,13 +259,20 @@ export function reflectAndProjectPolygon(
 
   const sourcePoints = corners.map(({ point }) => point);
   const tolerance = getMirrorPolygonTolerance(sourcePoints);
-  if (!isMirrorPolygonOnFrontSide(sourcePoints, plane)) return null;
+  if (billboardAnchor) {
+    if ((getSignedDistanceToPlane(billboardAnchor.source, plane) ?? -Infinity) < -MIN_DEPTH)
+      return null;
+  } else if (!clippedQuad && !isMirrorPolygonOnFrontSide(sourcePoints, plane)) return null;
   const opticalAnchor = billboardAnchor ? reflectPoint(billboardAnchor.source, plane) : null;
   if (billboardAnchor && !opticalAnchor) return null;
 
   const points3D: Vector3[] = [];
   const points: Point2D[] = [];
-  for (const corner of corners) {
+  for (const [index, corner] of corners.entries()) {
+    const edgeAxis =
+      edgeViewport && corners.length === 4
+        ? getFreeEdgeAxis(index, sourcePoints, edgeViewport, plane)
+        : undefined;
     const opticalPoint = billboardAnchor ? reflectPoint(corner.point, plane) : null;
     const reflected =
       billboardAnchor && opticalPoint && opticalAnchor
@@ -235,7 +281,8 @@ export function reflectAndProjectPolygon(
             y: billboardAnchor.target.y + opticalPoint.y - opticalAnchor.y,
             z: billboardAnchor.target.z + opticalPoint.z - opticalAnchor.z,
           }
-        : reflectMirrorPoint(corner.point, plane, approachAxis);
+        : ((edgeAxis && reflectMirrorPoint(corner.point, plane, edgeAxis)) ??
+          reflectMirrorPoint(corner.point, plane, approachAxis, depthFactor));
     if (
       !reflected ||
       ![reflected.x, reflected.y, reflected.z].every(Number.isFinite) ||
@@ -247,7 +294,10 @@ export function reflectAndProjectPolygon(
     if (
       !intersection ||
       !Number.isFinite(rayLength) ||
-      !(intersection.t > 0 && intersection.t <= 1 + tolerance / Math.max(rayLength, MIN_DEPTH))
+      !(
+        intersection.t > 0 &&
+        (clippedQuad || intersection.t <= 1 + tolerance / Math.max(rayLength, MIN_DEPTH))
+      )
     )
       return null;
     const screen = projectCanvasParallaxPoint(reflected, view.center, view.zoom);

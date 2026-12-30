@@ -5,9 +5,9 @@ import {
   alignMirrorBillboardToAnchorDepth,
   reflectAndProjectPolygon,
   reflectMirrorPoint,
-  preserveProjectedBillboardAspect,
+  projectMirrorSprite,
 } from '../../src/graphics/MirrorProjection';
-import type { MirrorPlane } from '../../src/utils/MirrorMath';
+import { getWallConvergenceAxis, type MirrorPlane } from '../../src/utils/MirrorMath';
 
 const plane: MirrorPlane = { point: { x: 0, y: 0, z: 200 }, normal: { x: 0, y: 0, z: -1 } };
 const corners = (points: Array<{ x: number; y: number; z: number }>): MirrorFrameCorner[] =>
@@ -15,32 +15,36 @@ const corners = (points: Array<{ x: number; y: number; z: number }>): MirrorFram
 const view = { center: { x: 320, y: 180 }, zoom: 1 };
 
 describe('reflectAndProjectPolygon', () => {
-  it('preserves billboard aspect by resizing horizontal pairs around their midpoints', () => {
-    const points = [
-      { x: 0, y: 0 },
-      { x: 12, y: 0 },
-      { x: 12, y: 10 },
-      { x: 0, y: 10 },
-    ];
-    const source = [
-      { x: 0, y: -10, z: 10 },
-      { x: 10, y: -10, z: 10 },
-      { x: 10, y: 0, z: 10 },
-      { x: 0, y: 0, z: 10 },
-    ];
-    const result = preserveProjectedBillboardAspect(points, source)!;
-    expect(result[0].x).toBe(1);
-    expect(result[1].x).toBe(11);
-    expect(result[2].x).toBe(11);
-    expect(result[3].x).toBe(1);
-    expect(result[2].y).toBe(10);
-    expect(result[3].y).toBe(10);
+  it('continues a shared wall seam in a floor mirror when the viewport is above it', () => {
+    const floor = { point: { x: 0, y: 0, z: 200 }, normal: { x: 0, y: -1, z: 0 } };
+    const top = { x: -18, y: -80, z: 200 };
+    const bottom = { x: -20, y: 2, z: 200 };
+    const left = [{ x: -80, y: -80, z: 180 }, top, bottom, { x: -80, y: 2, z: 180 }];
+    const right = [top, { x: 60, y: -80, z: 200 }, { x: 60, y: 2, z: 200 }, bottom];
+    const axis = getWallConvergenceAxis([left, right], floor)!;
+    const reflected = reflectMirrorPoint(top, floor, axis)!;
+    const slope = (point: typeof top) =>
+      (point.x / point.z - bottom.x / bottom.z) / (point.y / point.z - bottom.y / bottom.z);
+    expect(slope(reflected)).toBeCloseTo(slope(top));
     expect(
-      preserveProjectedBillboardAspect(
-        points,
-        source.map((point) => ({ ...point, x: point.x * 10 }))
-      )
-    ).toBeNull();
+      getWallConvergenceAxis([left], { ...floor, point: { x: 0, y: 100, z: 200 } })
+    ).toBeUndefined();
+  });
+
+  it('keeps a side-on sprite at full width around its reflected feet', () => {
+    const source = [
+      { x: 0, y: -20, z: 15 },
+      { x: 0, y: -20, z: 5 },
+      { x: 0, y: 0, z: 5 },
+      { x: 0, y: 0, z: 15 },
+    ];
+    const result = projectMirrorSprite({ x: 0, y: 0, z: 210 }, source, view, true)!;
+    expect(result[0].x - result[1].x).toBeCloseTo(10 * view.zoom);
+    expect(result[3].y - result[0].y).toBeCloseTo(20 * view.zoom);
+    expect((result[2].x + result[3].x) / 2).toBeCloseTo(view.center.x);
+    expect(result[3].y).toBeCloseTo(view.center.y);
+    const inverted = projectMirrorSprite({ x: 0, y: 0, z: 210 }, source, view, false, true)!;
+    expect(inverted[0].y).toBeGreaterThan(inverted[3].y);
   });
   it('reflects vertical extent through a horizontal plane without an extra flip', () => {
     const horizontal: MirrorPlane = { point: { x: 0, y: 1, z: 0 }, normal: { x: 0, y: -1, z: 0 } };

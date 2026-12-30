@@ -63,6 +63,23 @@ describe('Mirror editor controls', () => {
     document.body.appendChild(container);
     const root = createRoot(container);
     act(() => root.render(React.createElement(Wrapper)));
+    const target = Array.from(container.querySelectorAll('label')).find(
+      (label) => label.textContent === 'Target'
+    )!.parentElement!;
+    act(() => target.querySelector<HTMLElement>('.custom-select-trigger')!.click());
+    const filter = target.querySelector<HTMLInputElement>('input[placeholder="Filter..."]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(domWindow.HTMLInputElement.prototype, 'value')!.set!.call(
+        filter,
+        'OPTICAL'
+      );
+      filter.dispatchEvent(new domWindow.Event('input', { bubbles: true }));
+    });
+    expect(component.viewport.targetName).toBe('mirror');
+    expect(target.querySelectorAll('.custom-option')).toHaveLength(1);
+    act(() => target.querySelector<HTMLElement>('.custom-option')!.click());
+    expect(component.viewport.targetName).toBe('optical_quad');
+    expect(component.vertexMap).toEqual([0, 1, 2, 3]);
     const opticalPlane = container.querySelector<HTMLSelectElement>(
       'select[aria-label="Mirror optical plane"]'
     )!;
@@ -91,6 +108,11 @@ describe('Mirror editor controls', () => {
       approachAxis.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
     });
     expect(component.approachAxis).toBe('viewportV');
+    act(() => {
+      approachAxis.value = 'edgeConvergence';
+      approachAxis.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
+    });
+    expect(component.approachAxis).toBe('edgeConvergence');
     act(() => {
       approachAxis.value = 'normal';
       approachAxis.dispatchEvent(new domWindow.Event('change', { bubbles: true }));

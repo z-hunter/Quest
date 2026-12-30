@@ -6,7 +6,6 @@ import { SceneObject } from '../../../entities/SceneObject';
 import { Actor } from '../../../entities/Actor';
 import { Entity, isStaticEntityType } from '../../../entities/Entity';
 import { captureMirrorFrameCorners } from '../../../graphics/MirrorFrame';
-import { isValidMirrorVertexMap } from '../../../utils/MirrorMath';
 import { VISUAL_VALUE_KEYS } from '../../../systems/VisualModTypes';
 import { StateEventSystem } from '../../../systems/StateEventSystem';
 import {
@@ -746,6 +745,29 @@ export const SectionComponents: React.FC = () => {
         const idx =
           selectedObjectType === 'Actor' && !hasActorComponent ? displayIdx - 1 : displayIdx;
         const isVirtualActorComponent = !!comp.__virtualActorComponent;
+        const mirrorTargets =
+          comp.type === 'Mirror' && o instanceof Entity
+            ? (o.scene?.entities ?? [])
+                .filter(
+                  (entity: Entity) => isStaticEntityType(entity.type) || entity.type === 'Quad'
+                )
+                .map((entity: Entity) => ({ value: entity.name, label: entity.name }))
+            : [];
+        const mirrorTargetPicker = (target: { targetName: string }) => (
+          <Select
+            filterable
+            options={mirrorTargets}
+            value={target.targetName}
+            placeholder={target.targetName || 'Select target'}
+            style={{ width: '100%' }}
+            onChange={(value) => {
+              if (value === target.targetName) return;
+              game.editor?.saveUndoState();
+              target.targetName = value;
+              incrementObjectVersion();
+            }}
+          />
+        );
 
         return (
           <div
@@ -815,15 +837,6 @@ export const SectionComponents: React.FC = () => {
 
             {comp.type === 'Mirror' && (
               <>
-                <datalist id="mirror-viewport-targets">
-                  {(o instanceof Entity ? (o.scene?.entities ?? []) : [])
-                    .filter(
-                      (entity: Entity) => isStaticEntityType(entity.type) || entity.type === 'Quad'
-                    )
-                    .map((entity: Entity) => (
-                      <option key={entity.name} value={entity.name} />
-                    ))}
-                </datalist>
                 <label className="e-label">
                   <input
                     type="checkbox"
@@ -880,11 +893,12 @@ export const SectionComponents: React.FC = () => {
                     value={comp.approachAxis ?? 'normal'}
                     onChange={(e) => {
                       if (e.target.value === 'normal') delete comp.approachAxis;
-                      else comp.approachAxis = e.target.value as 'viewportU' | 'viewportV';
+                      else comp.approachAxis = e.target.value as typeof comp.approachAxis;
                       incrementObjectVersion();
                     }}
                   >
                     <option value="normal">Normal reflection</option>
+                    <option value="edgeConvergence">Continue viewport edges</option>
                     <option value="viewportU">Viewport U (V0–V1)</option>
                     <option value="viewportV">Viewport V (V0–V3)</option>
                   </select>
@@ -1002,15 +1016,7 @@ export const SectionComponents: React.FC = () => {
                 {comp.viewport?.kind === 'linked' ? (
                   <div className="e-row">
                     <label className="e-label">Target</label>
-                    <input
-                      className="e-input"
-                      list="mirror-viewport-targets"
-                      value={comp.viewport.targetName ?? ''}
-                      onChange={(e) => {
-                        comp.viewport.targetName = e.target.value;
-                        incrementObjectVersion();
-                      }}
-                    />
+                    {mirrorTargetPicker(comp.viewport)}
                   </div>
                 ) : (
                   comp.viewport?.vertices?.map((vertex: any, index: number) => (
@@ -1058,18 +1064,7 @@ export const SectionComponents: React.FC = () => {
                           <option value="vertex">Vertex</option>
                           <option value="grid">Grid</option>
                         </select>
-                        {vertex.binding && (
-                          <input
-                            className="e-input"
-                            aria-label={`V${index} binding target`}
-                            list="mirror-viewport-targets"
-                            value={vertex.binding.targetName ?? ''}
-                            onChange={(e) => {
-                              vertex.binding.targetName = e.target.value;
-                              incrementObjectVersion();
-                            }}
-                          />
-                        )}
+                        {vertex.binding && mirrorTargetPicker(vertex.binding)}
                       </div>
                       {vertex.binding && (
                         <div className="e-row">
@@ -1152,32 +1147,6 @@ export const SectionComponents: React.FC = () => {
                       />
                     </div>
                   )}
-                <div className="e-row">
-                  <label className="e-label">Corner map</label>
-                  {[0, 1, 2, 3].map((index) => (
-                    <select
-                      key={index}
-                      aria-label={`Mirror corner ${index}`}
-                      className="e-input"
-                      value={comp.vertexMap?.[index] ?? index}
-                      onChange={(e) => {
-                        const next = [...(comp.vertexMap ?? [0, 1, 2, 3])];
-                        next[index] = Number(e.target.value);
-                        comp.vertexMap = next;
-                        incrementObjectVersion();
-                      }}
-                    >
-                      {[0, 1, 2, 3].map((value) => (
-                        <option key={value} value={value}>
-                          {value}
-                        </option>
-                      ))}
-                    </select>
-                  ))}
-                </div>
-                {!isValidMirrorVertexMap(comp.vertexMap ?? [0, 1, 2, 3]) && (
-                  <div className="e-label">Corner mapping must follow the viewport edge order.</div>
-                )}
                 {(['reflectActors', 'reflectStatics', 'reflectQuads'] as const).map((field) => (
                   <label key={field} className="e-label">
                     <input

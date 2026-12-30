@@ -3,18 +3,20 @@ import { Entity, isStaticEntityType } from '../entities/Entity';
 import { QuadObject } from '../entities/QuadObject';
 import type { Scene } from '../scene/Scene';
 import type { MirrorComponent } from '../systems/ComponentSystem';
-import { getSignedDistanceToPlane, type MirrorPlane } from '../utils/MirrorMath';
+import { getSignedDistanceToPlane, type MirrorPlane, type Vector3 } from '../utils/MirrorMath';
 import {
+  alignMirrorFeet,
   captureMirrorFrameCorners,
   type MirrorFrameCorner,
   type MirrorFrameView,
 } from './MirrorFrame';
 import { overlapsMirrorViewport, type MirrorViewportFrame } from './MirrorViewportGeometry';
-import { getMirrorPolygonTolerance, isMirrorPolygonOnFrontSide } from './MirrorPlaneSide';
+import { clipMirrorQuad, isMirrorPolygonOnFrontSide } from './MirrorPlaneSide';
 
 export interface MirrorCandidate {
   readonly source: Entity;
   readonly corners: readonly MirrorFrameCorner[];
+  readonly clipped?: boolean;
 }
 
 /** Selects renderable sources in stable scene order without changing scene state. */
@@ -23,7 +25,8 @@ export function selectMirrorCandidates(
   host: Entity,
   viewport: MirrorViewportFrame,
   plane: MirrorPlane,
-  view: MirrorFrameView
+  view: MirrorFrameView,
+  approachAxis?: Vector3
 ): MirrorCandidate[] {
   if (!scene || !host || !viewport || !plane || !view) return [];
   const hostMirror = host.components?.find((component) => component?.type === 'Mirror') as
@@ -53,26 +56,27 @@ export function selectMirrorCandidates(
     if (kind === 'static' && hostMirror.reflectStatics === false) continue;
     if (kind === 'quad' && hostMirror.reflectQuads === false) continue;
 
-    const corners = captureMirrorFrameCorners(source, view);
-    if (!corners || corners.length < 3) continue;
+    const frame = captureMirrorFrameCorners(source, view);
+    if (!frame || frame.length < 3) continue;
+    const corners =
+      kind === 'quad' ? frame : alignMirrorFeet(scene, source, frame, view, plane, approachAxis);
     const points = corners.map(({ point }) => point);
-    if (!isMirrorPolygonOnFrontSide(points, plane)) {
-      if (kind !== 'actor') continue;
-      const distances = points.map((point) => getSignedDistanceToPlane(point, plane));
-      const tolerance = getMirrorPolygonTolerance(points);
+    const front = isMirrorPolygonOnFrontSide(points, plane);
+    if (kind === 'quad' && !front) {
+      const clip = clipMirrorQuad(points, plane);
+      if (clip.length >= 3 && overlapsMirrorViewport(viewport, clip))
+        candidates.push({ source, corners, clipped: true });
+      continue;
+    }
+    if (!front) {
+      if (kind !== 'actor' && source.spatial?.relation !== 'on') continue;
       const feet = {
         x: (points[2].x + points[3].x) / 2,
         y: (points[2].y + points[3].y) / 2,
         z: (points[2].z + points[3].z) / 2,
       };
       const feetDistance = getSignedDistanceToPlane(feet, plane);
-      if (
-        !distances.some((distance) => distance !== null && distance > tolerance) ||
-        !distances.some((distance) => distance !== null && distance < -tolerance) ||
-        feetDistance === null ||
-        feetDistance <= tolerance
-      )
-        continue;
+      if (feetDistance === null || feetDistance < -1e-6) continue;
     }
     if (!overlapsMirrorViewport(viewport, points)) continue;
     candidates.push({ source, corners });

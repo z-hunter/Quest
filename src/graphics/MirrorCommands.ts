@@ -3,9 +3,15 @@ import { Entity, isStaticEntityType } from '../entities/Entity';
 import { QuadObject } from '../entities/QuadObject';
 import type { Scene } from '../scene/Scene';
 import type { MirrorComponent } from '../systems/ComponentSystem';
-import { doPolygonsIntersect2D } from '../utils/MirrorMath';
-import { getParallaxFocalLength } from '../utils/Parallax';
+import {
+  doPolygonsIntersect2D,
+  getEdgeConvergenceAxis,
+  getWallConvergenceAxis,
+  type MirrorPlane,
+} from '../utils/MirrorMath';
+import { getParallaxFocalLength, projectCanvasParallaxPoint } from '../utils/Parallax';
 import { selectMirrorCandidates } from './MirrorCandidates';
+import { clipMirrorQuad } from './MirrorPlaneSide';
 import {
   captureMirrorFrameCorners,
   type MirrorFrameCorner,
@@ -13,10 +19,11 @@ import {
 } from './MirrorFrame';
 import {
   createMirrorBillboard,
+  getEdgeDepthFactor,
   alignMirrorBillboardToAnchorDepth,
   reflectAndProjectPolygon,
   reflectMirrorPoint,
-  preserveProjectedBillboardAspect,
+  projectMirrorSprite,
 } from './MirrorProjection';
 import { resolveMirrorOpticalPlane, resolveMirrorViewport } from './MirrorViewport';
 import { createMirrorViewportFrame } from './MirrorViewportGeometry';
@@ -26,6 +33,7 @@ import type { MirrorActorVisual } from './MirrorActorVisuals';
 export interface MirrorDrawCommand {
   source: Entity;
   corners: MirrorFrameCorner[];
+  clip?: { x: number; y: number }[];
   depth: number;
   layer: number;
   actorVisual?: MirrorActorVisual;
@@ -69,18 +77,7 @@ export function buildMirrorCommands(
   const viewport = createMirrorViewportFrame(viewportCorners, component.vertexMap);
   const plane = optical?.plane;
   if (!plane || !viewport) return null;
-  const [v0, v1, , v3] = viewportCorners.map(({ point }) => point);
-  const approachEnd =
-    component.approachAxis === 'viewportU'
-      ? v1
-      : component.approachAxis === 'viewportV'
-        ? v3
-        : undefined;
-  const approachAxis = approachEnd && {
-    x: approachEnd.x - v0.x,
-    y: 0,
-    z: approachEnd.z - v0.z,
-  };
+  let approachAxis = getMirrorApproachAxis(component, viewportCorners, plane);
   // Keep the Actor artwork's view independent of pseudo-perspective positional calibration.
   const observer = reflectMirrorPoint({ x: 0, y: 0, z: 0 }, plane);
   if (!observer) return null;
@@ -109,10 +106,37 @@ export function buildMirrorCommands(
       : { x: 0, y: 0 };
   const shiftX = offsetX + scaleOrigin.x * (1 - scale);
   const shiftY = offsetY + scaleOrigin.y * (1 - scale);
-  for (const candidate of selectMirrorCandidates(scene, host, viewport, plane, view)) {
+  let candidates = selectMirrorCandidates(scene, host, viewport, plane, view, approachAxis);
+  if (
+    component.approachAxis === 'edgeConvergence' &&
+    !approachAxis &&
+    Math.abs(plane.normal.y) > 0.85
+  ) {
+    approachAxis = getWallConvergenceAxis(
+      candidates
+        .filter(({ source }) => source instanceof QuadObject)
+        .map(({ corners }) => corners.map(({ point }) => point)),
+      plane
+    );
+    if (approachAxis)
+      candidates = selectMirrorCandidates(scene, host, viewport, plane, view, approachAxis);
+  }
+  let depthFactor = 1;
+  if (component.approachAxis === 'edgeConvergence' && approachAxis) {
+    for (const { source, corners } of candidates) {
+      if (source instanceof QuadObject) {
+        depthFactor = Math.min(
+          depthFactor,
+          getEdgeDepthFactor(corners, viewportCorners, plane, approachAxis)
+        );
+      }
+    }
+  }
+  for (const candidate of candidates) {
+    const sourceFrame = candidate.corners;
     let actorVisual: MirrorActorVisual | undefined;
     if (candidate.source instanceof Actor && resolveActorVisual) {
-      const [, , br, bl] = candidate.corners;
+      const [, , br, bl] = sourceFrame;
       const anchor = {
         x: (bl.point.x + br.point.x) / 2,
         y: (bl.point.y + br.point.y) / 2,
@@ -138,37 +162,37 @@ export function buildMirrorCommands(
       candidate.source instanceof QuadObject
         ? null
         : createMirrorBillboard(
-            candidate.corners,
+            sourceFrame,
             observer,
             actorVisual?.widthScale,
             actorVisual?.heightScale
           );
     if (!(candidate.source instanceof QuadObject) && !billboard) continue;
-    const actorBillboard =
-      billboard && candidate.source instanceof Actor
-        ? alignMirrorBillboardToAnchorDepth(
-            billboard,
-            {
-              x: (candidate.corners[2].point.x + candidate.corners[3].point.x) / 2,
-              y: (candidate.corners[2].point.y + candidate.corners[3].point.y) / 2,
-              z: (candidate.corners[2].point.z + candidate.corners[3].point.z) / 2,
-            },
-            plane
-          )
-        : billboard;
+    const actorBillboard = billboard
+      ? alignMirrorBillboardToAnchorDepth(
+          billboard,
+          {
+            x: (sourceFrame[2].point.x + sourceFrame[3].point.x) / 2,
+            y: (sourceFrame[2].point.y + sourceFrame[3].point.y) / 2,
+            z: (sourceFrame[2].point.z + sourceFrame[3].point.z) / 2,
+          },
+          plane,
+          depthFactor
+        )
+      : billboard;
     if (!(candidate.source instanceof QuadObject) && !actorBillboard) continue;
     const sourceCorners = billboard
-      ? candidate.corners.map((corner, index) => ({ ...corner, point: actorBillboard![index] }))
-      : candidate.corners;
+      ? sourceFrame.map((corner, index) => ({ ...corner, point: actorBillboard![index] }))
+      : sourceFrame;
     let billboardAnchor;
-    if (billboard && approachAxis) {
+    if (billboard) {
       const [, , br, bl] = sourceCorners;
       const sourceAnchor = {
         x: (bl.point.x + br.point.x) / 2,
         y: (bl.point.y + br.point.y) / 2,
         z: (bl.point.z + br.point.z) / 2,
       };
-      const projectedAnchor = reflectMirrorPoint(sourceAnchor, plane, approachAxis);
+      const projectedAnchor = reflectMirrorPoint(sourceAnchor, plane, approachAxis, depthFactor);
       if (projectedAnchor) billboardAnchor = { source: sourceAnchor, target: projectedAnchor };
     }
     const reflected = reflectAndProjectPolygon(
@@ -176,21 +200,42 @@ export function buildMirrorCommands(
       plane,
       view,
       billboardAnchor ? undefined : approachAxis,
-      billboardAnchor
+      billboardAnchor,
+      component.approachAxis === 'edgeConvergence' && approachAxis && !billboard
+        ? viewportCorners
+        : undefined,
+      depthFactor,
+      candidate.clipped
     );
     if (!reflected) continue;
     const aspectPoints =
-      component.preserveSpriteAspect === true &&
-      (candidate.source instanceof Actor || isStaticEntityType(candidate.source.type))
-        ? (preserveProjectedBillboardAspect(
-            reflected.points,
-            sourceCorners.map(({ point }) => point)
+      component.preserveSpriteAspect === true && billboardAnchor && billboard
+        ? (projectMirrorSprite(
+            billboardAnchor.target,
+            billboard,
+            view,
+            reflected.points[2].x < reflected.points[3].x,
+            reflected.points[0].y + reflected.points[1].y >
+              reflected.points[2].y + reflected.points[3].y
           ) ?? reflected.points)
         : reflected.points;
     const projectedPoints = transform
       ? aspectPoints.map(({ x, y }) => ({ x: x * scale + shiftX, y: y * scale + shiftY }))
       : aspectPoints;
-    if (!doPolygonsIntersect2D(apertureScreen, projectedPoints)) continue;
+    const clipped = candidate.clipped
+      ? clipMirrorQuad(
+          sourceCorners.map(({ point }) => point),
+          plane,
+          reflected.points3D
+        )
+      : undefined;
+    const clip = clipped?.map((point) => {
+      const screen = projectCanvasParallaxPoint(point, view.center, view.zoom);
+      return screen && { x: screen.x * scale + shiftX, y: screen.y * scale + shiftY };
+    });
+    if (clip?.some((point) => !point)) continue;
+    const visible = clip?.filter((point) => point !== null);
+    if (!doPolygonsIntersect2D(apertureScreen, visible ?? projectedPoints)) continue;
     const corners = projectedPoints.map((screen, index) => ({
       screen,
       point: reflected.points3D[index],
@@ -201,6 +246,7 @@ export function buildMirrorCommands(
     commands.push({
       source: candidate.source,
       corners,
+      clip: visible,
       depth,
       layer: candidate.source.layer ?? 0,
       actorVisual,
@@ -210,7 +256,7 @@ export function buildMirrorCommands(
   return { aperture, commands };
 }
 
-function projectApertureMidpoint(
+export function projectApertureMidpoint(
   aperture: readonly MirrorFrameCorner[],
   plane: { point: { x: number; y: number; z: number }; normal: { x: number; y: number; z: number } }
 ) {
@@ -236,4 +282,31 @@ function projectApertureMidpoint(
     y: midpoint.y - distance * ny,
     z: midpoint.z - distance * nz,
   };
+}
+
+export function getMirrorApproachAxis(
+  component: MirrorComponent,
+  viewportCorners: readonly MirrorFrameCorner[],
+  plane: MirrorPlane
+) {
+  if (component.approachAxis === 'edgeConvergence') {
+    return getEdgeConvergenceAxis(
+      viewportCorners.map(({ point }) => point),
+      plane
+    );
+  }
+  const [v0, v1, , v3] = viewportCorners.map(({ point }) => point);
+  const approachEnd =
+    component.approachAxis === 'viewportU'
+      ? v1
+      : component.approachAxis === 'viewportV'
+        ? v3
+        : undefined;
+  return (
+    approachEnd && {
+      x: approachEnd.x - v0.x,
+      y: 0,
+      z: approachEnd.z - v0.z,
+    }
+  );
 }

@@ -120,7 +120,8 @@ export class MirrorSourceRenderer {
     scratch.globalCompositeOperation = 'source-over';
     scratch.filter = 'none';
     scratch.beginPath();
-    command.corners.forEach(({ screen }, index) => {
+    const outline = command.clip ?? command.corners.map(({ screen }) => screen);
+    outline.forEach((screen, index) => {
       if (index === 0) scratch.moveTo(screen.x, screen.y);
       else scratch.lineTo(screen.x, screen.y);
     });

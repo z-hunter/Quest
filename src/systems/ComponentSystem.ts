@@ -197,7 +197,7 @@ export interface MirrorComponent {
   /** Half-width in degrees of the side-artwork window around a profile view. */
   actorProfileAngle?: number;
   /** Optional viewport-aligned reflection for authored oblique approaches. */
-  approachAxis?: 'viewportU' | 'viewportV';
+  approachAxis?: 'viewportU' | 'viewportV' | 'edgeConvergence';
   opticalPlane?:
     | { kind: 'viewportEdge'; edge: 0 | 1 | 2 | 3 }
     | { kind: 'linkedQuad'; targetName: string };

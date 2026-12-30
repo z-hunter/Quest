@@ -146,6 +146,76 @@ const cross = (a: Vector3, b: Vector3): Vector3 => ({
   z: a.x * b.y - a.y * b.x,
 });
 const length = (v: Vector3) => Math.hypot(v.x, v.y, v.z);
+
+/** A floor or ceiling mirror can see walls without touching its viewport.
+ * Prefer a shared seam, then the widest separation for a stable intersection. */
+export function getWallConvergenceAxis(
+  quads: readonly Vector3[][],
+  plane: MirrorPlane
+): Vector3 | undefined {
+  const rays: Vector3[] = [];
+  let seam: Vector3 | undefined;
+  for (const quad of quads) {
+    for (let i = 0; i < quad.length; i++) {
+      const a = quad[i];
+      const b = quad[(i + 1) % quad.length];
+      const span = length(subtract(b, a));
+      const da = getSignedDistanceToPlane(a, plane);
+      const db = getSignedDistanceToPlane(b, plane);
+      if (
+        da === null ||
+        db === null ||
+        Math.abs(da - db) < span * 0.85 ||
+        Math.min(Math.abs(da), Math.abs(db)) > span * 0.1
+      )
+        continue;
+      const ray = cross(a, b);
+      const magnitude = length(ray);
+      if (!magnitude) continue;
+      const unit = scaleVector(ray, 1 / magnitude);
+      if (rays.some((previous) => Math.abs(dot(previous, unit)) > 0.999999)) seam ??= unit;
+      rays.push(unit);
+    }
+  }
+  let best: Vector3 | undefined;
+  let separation = 0;
+  for (const first of seam ? [seam] : rays) {
+    for (const second of rays) {
+      const axis = cross(first, second);
+      const size = length(axis);
+      if (size > separation && Math.abs(dot(axis, plane.normal)) > size * 0.85) {
+        best = axis;
+        separation = size;
+      }
+    }
+  }
+  return best;
+}
+
+/** Intersection of the two planes through the camera and the side edges.
+ *  A direction also represents a vanishing point at infinity. */
+export function getEdgeConvergenceAxis(
+  points: readonly Vector3[],
+  plane: MirrorPlane
+): Vector3 | undefined {
+  const distances = points.map((point) => getSignedDistanceToPlane(point, plane));
+  const tolerance = Math.max(...distances.map((d) => Math.abs(d ?? 0))) * 1e-6;
+  for (let i = 0; i < 4; i++) {
+    const next = (i + 1) % 4;
+    if (
+      Math.abs(distances[i] ?? Infinity) > tolerance ||
+      Math.abs(distances[next] ?? Infinity) > tolerance
+    )
+      continue;
+    const first = cross(points[i], points[(i + 3) % 4]);
+    const second = cross(points[next], points[(i + 2) % 4]);
+    const axis = cross(first, second);
+    if (length(axis) <= length(first) * length(second) * 1e-8) return undefined;
+    const alignment = Math.abs(dot(axis, plane.normal)) / (length(axis) * length(plane.normal));
+    return alignment > 0.05 ? axis : undefined;
+  }
+  return undefined;
+}
 const scaleVector = (v: Vector3, scale: number): Vector3 => ({
   x: v.x * scale,
   y: v.y * scale,

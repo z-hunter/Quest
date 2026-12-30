@@ -28,6 +28,153 @@ function createMirror() {
 }
 
 describe('buildMirrorCommands ordering and invalid geometry', () => {
+  it('resolves two views of the same Actor without changing its direction', () => {
+    const { game, scene, host, component } = createMirror();
+    const other = new Entity(game, 0, 100, 400, 400, 'second');
+    other.parallax = host.parallax;
+    const second: MirrorComponent = { ...component, actorView: 'cameraObserver' };
+    other.components = [second];
+    scene.addEntity(other);
+    const actor = createSceneFixture().addPlayer('actor');
+    Object.assign(actor, { x: 0, y: 0, direction: 'down', parallax: 1 });
+    scene.addEntity(actor);
+    const directions: string[] = [];
+    for (const [mirror, settings] of [
+      [host, component],
+      [other, second],
+    ] as const) {
+      const frame = buildMirrorCommands(scene, mirror, settings, view, (_, direction) => {
+        directions.push(direction);
+        return null;
+      });
+      expect(frame?.commands.map(({ source }) => source)).toEqual([actor]);
+    }
+    expect(directions).toEqual(['up', 'down']);
+    expect(actor.direction).toBe('down');
+  });
+
+  it('clips a crossing Quad at the optical plane while retaining its texture corners', () => {
+    const { game, scene, host, component } = createMirror();
+    const quad = new QuadObject(game, 'crossing');
+    quad.vertices = [
+      { x: -40, y: -30, p: 0.4 },
+      { x: 40, y: -30, p: 0.4 },
+      { x: 80, y: 30, p: 1 },
+      { x: -80, y: 30, p: 1 },
+    ];
+    scene.addEntity(quad);
+    const command = buildMirrorCommands(scene, host, component, view)!.commands[0];
+    expect(command.corners).toHaveLength(4);
+    expect(command.clip).toHaveLength(4);
+    expect(command.clip![0].y).toBeCloseTo(view.center.y - 20);
+    expect(command.clip![1].x).toBeCloseTo(command.corners[2].screen.x);
+    expect(command.clip![1].y).toBeCloseTo(command.corners[2].screen.y);
+    quad.vertices.forEach((v) => {
+      v.p = 0.4;
+    });
+    expect(buildMirrorCommands(scene, host, component, view)!.commands).toHaveLength(0);
+  });
+
+  it('keeps actors visible at mirror contact and scales supported sprites by reflected depth', () => {
+    const { game, scene, host, component } = createMirror();
+    const support = new QuadObject(game, 'platform');
+    support.vertices = [
+      { x: -80, y: -20, p: 0.5 },
+      { x: 80, y: -20, p: 0.5 },
+      { x: 120, y: 20, p: 1 },
+      { x: -120, y: 20, p: 1 },
+    ];
+    support.components = [{ type: 'Depth scaling controller', min: 0.5, max: 1 }];
+    scene.addEntity(support);
+    component.viewport = { kind: 'linked', targetName: support.name };
+    component.approachAxis = 'edgeConvergence';
+    const actor = createSceneFixture().addPlayer('walker');
+    const prop = new Entity(game, 0, 0, 40, 60, 'prop');
+    for (const entity of [actor, prop]) {
+      entity.spatial = { relation: 'on', parentNodeId: support.name };
+      scene.addEntity(entity);
+    }
+    const sample = (y: number, p: number, scale: number) => {
+      Object.assign(actor, { x: 0, y, parallax: p, scale });
+      const commands = buildMirrorCommands(scene, host, component, view)!.commands;
+      const corners = commands.find((command) => command.source === actor)!.corners;
+      return corners[2].screen.y - corners[1].screen.y;
+    };
+    const near = sample(-20, 0.5, 0.5);
+    expect(sample(-19.99, 0.5001, 0.5001)).toBeCloseTo(near, 1);
+    expect(sample(10, 0.8, 0.8)).toBeLessThan(near);
+    Object.assign(prop, { x: 0, y: 10, parallax: 0.8 });
+    const commands = buildMirrorCommands(scene, host, component, view)!.commands;
+    const feet = (entity: Entity) =>
+      commands.find((command) => command.source === entity)!.corners[2].screen.y;
+    expect(feet(prop)).toBeCloseTo(feet(actor));
+  });
+
+  it('continues both projected side lines when the viewport touches the mirror', () => {
+    const { game, scene, host, component } = createMirror();
+    const support = new QuadObject(game, 'platform');
+    support.vertices = [
+      { x: -40, y: -30, p: 0.5 },
+      { x: 60, y: -30, p: 0.5 },
+      { x: 90, y: 30, p: 1 },
+      { x: -100, y: 30, p: 1 },
+    ];
+    scene.addEntity(support);
+    const wall = new QuadObject(game, 'wall');
+    wall.vertices = [
+      { x: -55, y: -120, p: 1 },
+      { x: -40, y: -75, p: 0.5 },
+      support.vertices[0],
+      support.vertices[3],
+    ];
+    scene.addEntity(wall);
+    component.viewport = { kind: 'linked', targetName: support.name };
+    component.approachAxis = 'edgeConvergence';
+    const commands = buildMirrorCommands(scene, host, component, view)!.commands;
+    const reflected = commands.find((command) => command.source === support)!.corners;
+    const reflectedWall = commands.find((command) => command.source === wall)!.corners;
+    expect(reflectedWall[3].screen).toEqual(reflected[3].screen);
+    const top = reflectedWall[0].screen;
+    expect((top.x - view.center.x + 40) * -45 - (top.y - view.center.y + 75) * -15).toBeCloseTo(0);
+    expect(top.x).toBeCloseTo(reflectedWall[3].screen.x);
+    expect(top.y).toBeLessThan(reflectedWall[3].screen.y);
+    for (const [start, end] of [
+      [0, 3],
+      [1, 2],
+    ]) {
+      const a = support.vertices[start];
+      const b = support.vertices[end];
+      const c = reflected[end].screen;
+      const dx = c.x - view.center.x - a.x;
+      const dy = c.y - view.center.y - a.y;
+      expect(dx * (b.y - a.y) - dy * (b.x - a.x)).toBeCloseTo(0);
+      expect(dy).toBeLessThan(0);
+    }
+  });
+
+  it('reflects standing feet at the projected support depth without changing the walking state', () => {
+    const { game, scene, host, component } = createMirror();
+    const support = new QuadObject(game, 'platform');
+    support.vertices = [
+      { x: -80, y: -20, p: 0.5 },
+      { x: 80, y: -20, p: 0.5 },
+      { x: 120, y: 20, p: 1 },
+      { x: -120, y: 20, p: 1 },
+    ];
+    scene.addEntity(support);
+    const actor = createSceneFixture().addPlayer('walker');
+    Object.assign(actor, { x: 0, y: 10, parallax: 0.8 });
+    actor.spatial = { relation: 'on', parentNodeId: support.name };
+    scene.addEntity(actor);
+    const reflected = buildMirrorCommands(scene, host, component, view)!.commands.find(
+      (command) => command.source === actor
+    )!;
+    const feet = reflected.corners[2].screen;
+    expect(feet.y - view.center.y).toBeCloseTo(10 / (4 * 0.875 - 1));
+    expect(actor.parallax).toBe(0.8);
+    expect(actor.y).toBe(10);
+  });
+
   it('sorts first by layer, then by reflected depth from far to near', () => {
     const { game, scene, host, component } = createMirror();
     const near = new Entity(game, 0, 0, 40, 60, 'near');

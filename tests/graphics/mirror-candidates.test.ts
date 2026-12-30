@@ -10,7 +10,10 @@ import type { MirrorComponent } from '../../src/systems/ComponentSystem';
 import type { MirrorPlane } from '../../src/utils/MirrorMath';
 import { captureMirrorFrameCorners } from '../../src/graphics/MirrorFrame';
 
-vi.mock('../../src/graphics/MirrorFrame', () => ({ captureMirrorFrameCorners: vi.fn() }));
+vi.mock('../../src/graphics/MirrorFrame', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../src/graphics/MirrorFrame')>()),
+  captureMirrorFrameCorners: vi.fn(),
+}));
 
 const view: MirrorFrameView = { center: { x: 320, y: 180 }, camera: { x: 0, y: 0 }, zoom: 1 };
 const plane: MirrorPlane = { point: { x: 0, y: 0, z: 10 }, normal: { x: 0, y: 0, z: -1 } };

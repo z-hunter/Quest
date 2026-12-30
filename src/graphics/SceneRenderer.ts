@@ -16,7 +16,7 @@ import type { VisualValues } from '../systems/VisualModTypes';
 import { getStaticImageCacheToken } from './staticImageCache';
 import { MirrorRenderer } from './MirrorRenderer';
 import { captureMirrorFrameCorners } from './MirrorFrame';
-import { resolveMirrorViewport } from './MirrorViewport';
+import { resolveMirrorOpticalPlane, resolveMirrorViewport } from './MirrorViewport';
 import type { MirrorComponent } from '../systems/ComponentSystem';
 
 export interface Box3DLayerDiagnostics {
@@ -452,17 +452,40 @@ export class SceneRenderer {
         ctx.fill();
         ctx.fillText(`V${index}`, screen.x + 5, screen.y - 5);
       });
-      if (carrier && component.vertexMap?.length === 4) {
-        ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = 'rgba(255,138,36,0.75)';
-        viewport.forEach(({ screen }, index) => {
-          const mapped = carrier[component.vertexMap[index]]?.screen;
-          if (!mapped) return;
-          ctx.beginPath();
-          ctx.moveTo(screen.x, screen.y);
-          ctx.lineTo(mapped.x, mapped.y);
-          ctx.stroke();
-        });
+    }
+    ctx.setLineDash([]);
+    const plane =
+      carrier && resolveMirrorOpticalPlane(component, host, carrier, scene, view)?.plane;
+    if (carrier && plane) {
+      const center = carrier.reduce(
+        (sum, { screen }) => ({
+          x: sum.x + screen.x / carrier.length,
+          y: sum.y + screen.y / carrier.length,
+        }),
+        { x: 0, y: 0 }
+      );
+      // Substituting (X/P, Y/P, F/P) into the plane equation gives
+      // n.x * X + n.y * Y - dot(n, plane.point) * P + n.z * F = 0.
+      // Its XY normal is the orthographic direction, independent of camera pan.
+      const { x, y } = center;
+      const { x: nx, y: ny } = plane.normal;
+      const length = Math.hypot(nx, ny);
+      ctx.strokeStyle = ctx.fillStyle = '#50eaff';
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      if (length > 1e-6) {
+        const u = nx / length;
+        const v = ny / length;
+        const tipX = x + 48 * u;
+        const tipY = y + 48 * v;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(tipX, tipY);
+        ctx.moveTo(tipX - 9 * u + 5 * v, tipY - 9 * v - 5 * u);
+        ctx.lineTo(tipX, tipY);
+        ctx.lineTo(tipX - 9 * u - 5 * v, tipY - 9 * v + 5 * u);
+        ctx.stroke();
       }
     }
     const diagnostics = this.mirrorRenderer.getDiagnostics(host);
@@ -471,7 +494,6 @@ export class SceneRenderer {
         ? `Mirror ${diagnostics.drawnCount}/${diagnostics.candidateCount} drawn · ${diagnostics.targetPixels} px · ${diagnostics.cacheSkips} skips`
         : 'Mirror viewport valid · waiting for render diagnostics'
       : 'Mirror viewport invalid · host visual fallback';
-    ctx.setLineDash([]);
     ctx.fillStyle = '#ff8a24';
     ctx.fillText(summary, 8, 18);
     ctx.restore();
