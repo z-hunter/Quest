@@ -312,7 +312,21 @@
           "renderScale": 1,
           "reflectionScale": 1,
           "updateMode": "onChange",
-          "preserveSpriteAspect": true
+          "preserveSpriteAspect": false,
+          "wetSurface": {
+            "enabled": false,
+            "reflectionOpacity": 0.45,
+            "blurX": 0,
+            "blurY": 6,
+            "distortionX": 1,
+            "distortionY": 3,
+            "distortionScaleU": 1.49,
+            "distortionScaleV": 1.28,
+            "wetnessScaleU": 0.01,
+            "wetnessScaleV": 1,
+            "distortionMap": "builtin",
+            "wetnessMap": "none"
+          }
         }
       ],
       "layer": 0,
@@ -325,22 +339,22 @@
       "depthScalingVersion": 1,
       "vertices": [
         {
-          "x": 12,
-          "y": 3,
+          "x": 8,
+          "y": 4,
           "p": 0.9166666666666667
         },
         {
-          "x": 13,
-          "y": -12,
+          "x": 8,
+          "y": -11,
           "p": 0.5833333333333335
         },
         {
-          "x": 105,
-          "y": -11,
+          "x": 102,
+          "y": -10,
           "p": 0.5833333333333334
         },
         {
-          "x": 142,
+          "x": 137,
           "y": 6,
           "p": 0.9166666666666667
         }
@@ -369,7 +383,7 @@
       "gridLinesY": 5,
       "lineWidth": 1,
       "gridColor": "#ffffff",
-      "filled": true,
+      "filled": false,
       "checkerboard": false,
       "secondColor": "#000000",
       "blur": 0,
@@ -418,17 +432,17 @@
         "parentNodeId": "floor",
         "relation": "on"
       },
-      "parallax": 0.755841638243598,
-      "x": 53.256340758993545,
-      "y": -7.7955105960769195,
-      "width": 41.31699304346074,
-      "height": 98.82578065800745,
+      "parallax": 0.7374284971437454,
+      "x": 47.41202333424422,
+      "y": -6.986522928803701,
+      "width": 39.94778529709552,
+      "height": 95.5507837511609,
       "baseWidth": 148,
       "baseHeight": 354,
       "spriteName": "miles2_ds-idle-down.json",
       "color": "#00ffff",
       "filled": true,
-      "scale": 0.2791688719152753,
+      "scale": 0.2699174682236184,
       "refScale": 0.64,
       "modelScale": 0.64,
       "depthSortMode": "parallax",
@@ -485,8 +499,8 @@
         "relation": "on"
       },
       "parallax": 0.6214179548025769,
-      "x": 114.30135890380976,
-      "y": -10.461113407540381,
+      "x": 114.13490864863164,
+      "y": -9.389390592396474,
       "width": 29.305785820361834,
       "height": 30.526860229543566,
       "baseWidth": 432.00000000000034,
@@ -507,7 +521,7 @@
       "saturation": 1,
       "contrast": 1,
       "hueShift": 0,
-      "flipX": false,
+      "flipX": true,
       "flipY": false,
       "colliderWidth": 0,
       "colliderHeight": 0,

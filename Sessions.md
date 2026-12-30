@@ -5343,3 +5343,49 @@ Wrap up the recent Script Events and cor3 investigation work, recording the diag
 - No additional real scenes beyond the live cor3 scenario were manually checked in this wrap-up.
 - Editor marker candidate selection does not perform runtime actor walkability/collision filtering; if blocked-spawn visualization becomes a requirement, extend the shared helper with the same validity predicate rather than adding a second projection path.
 - The final `codex-doctor -ForceMemoryReview` test sweep was not green because the existing TASK-17 pointer-opacity contract tests in `tests/scene/scene-interaction.test.ts` still expect zero-opacity/empty Quads to receive pointer input (2 failures, 1156/1158 passed). Typecheck and all TASK-1-focused tests remain green; this was not changed during wrap-up.
+
+## Session Entry - 2026-12-30 20:31 Europe/Bucharest
+
+### Цели
+
+- Завершить TASK-18.5: интеграционные проверки и заключительную оценку Mirror.
+- Обновить GDD так, чтобы он отражал реализованный компонент Mirror и ссылался на подробный технический контракт.
+
+### Реализовано
+
+- TASK-18.5 закрыт после интеграционных проверок браузера, измерений и проверки поведения планировщика обновлений зеркала. Исправлена инвалидация состояния при смене режима с `fps30` на `fps15`, чтобы первое обновление не пропускалось.
+- Для GDD обновлён раздел о Mirror: статус изменён с будущей возможности на реализованную, описание приведено к русскому и дополнено настройками viewport, оптической плоскости, Actor/Static/Quad, Box3D, режимами обновления и ограничениями.
+- В GDD добавлена ссылка на [техническое описание Mirror](tech-spec.md#mirror-component), которое остаётся источником подробных runtime-параметров и ограничений.
+
+### Архитектурные решения и ограничения
+
+- Видимая апертура хоста, исходный viewport и оптическая плоскость остаются независимыми понятиями.
+- Реализация поддерживает Box3D-хосты и отражение видимых Box3D-граней как Quad при перспективе больше нуля. Полный BSP-порядок источников внутри reflection pass не воспроизводится; рекурсивные зеркала не поддерживаются.
+- GDD хранит краткое описание замысла и авторской настройки; детали остаются в `tech-spec.md`, чтобы не дублировать технический контракт.
+
+### Изменения mechanics/runtime/parser/scene
+
+- Изменение кода рендерера и теста scheduler для исправления первого обновления при переключении Mirror update mode вошло в TASK-18.5 до этого документационного шага.
+- В ходе wrap-up менялся только `GDD.md` из runtime-областей; parser, mechanics, scene serialization и autotests в этом документационном шаге не менялись.
+
+### Проверки
+
+- TASK-18.5: `npm test` — 145 файлов, 1451 тест прошёл; `npm run typecheck` и `npm run lint` прошли.
+- В браузере проверены authored wall/floor сцены `wtest` и `wtest3`, обновления и восстановление идентичного кадра после повторного включения, а также визуальные эффекты/CRT.
+- Проведён ограниченный синтетический benchmark для одного и четырёх хостов; его условия и ограничения записаны в `docs/performance/baseline.md` и `docs/performance/refactoring-report.md`. Измерения синхронного render-вызова не являются FPS/GPU/RAM-замерами.
+- Для документационного изменения выполнен `git diff --check -- GDD.md`; Markdown-проверки и тесты не запускались.
+- NotebookLM на wrap-up вернул устаревший ответ, утверждавший, что Mirror отсутствует. Для текущего состояния приоритет имеют исходники и репозиторная документация; это ограничение сохранено в durable memory.
+
+### Коммиты
+
+- В рамках этой записи новые коммиты не создавались.
+
+### Осталось сделать
+
+- Пользователь может вручную подтвердить итоговую формулировку GDD и практическую настройку Mirror в сценах.
+- Изменённые в рабочей копии файлы не коммитились.
+
+### Риски и заметки по рабочей копии
+
+- На момент wrap-up в рабочей копии также присутствуют незакоммиченные изменения `src/entities/SceneObject.ts`, `src/graphics/MirrorRenderer.ts`, `src/systems/ComponentSystem.ts`, теста Mirror serialization, новые WetSurface-файлы и TASK-22 backlog-файлы. Они не были изменены этим wrap-up и здесь не приписываются Mirror-документации.
+- Не затрагивать и не очищать эти изменения без отдельного запроса пользователя.

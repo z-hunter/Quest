@@ -18,6 +18,10 @@ import { BackfaceSystem, type BackfaceComponent } from './BackfaceSystem';
 import { traceNavigation } from './navigation/navigationDebug';
 import { playPortalSound } from './PortalSound';
 import type { VisualModComponent } from './VisualModTypes';
+import { normalizeMirrorWetSurface } from './MirrorWetSurface';
+import type { MirrorWetSurface } from './MirrorWetSurface';
+export { DEFAULT_MIRROR_WET_SURFACE, normalizeMirrorWetSurface } from './MirrorWetSurface';
+export type { MirrorWetSurface, MirrorWetSurfaceMapRef } from './MirrorWetSurface';
 
 export interface SubsceneComponent {
   type: 'Subscene';
@@ -217,6 +221,7 @@ export interface MirrorComponent {
   reflectQuads: boolean;
   renderScale: number;
   updateMode: 'everyFrame' | 'onChange' | 'fps30' | 'fps15';
+  wetSurface?: MirrorWetSurface;
 }
 
 export type AnyComponent = (
@@ -246,6 +251,11 @@ import type { IGame } from '../core/IGame';
 
 export class ComponentSystem {
   private static pendingPortalActors = new WeakSet<Actor>();
+
+  static normalizeMirrorWetSurface(value: unknown) {
+    return normalizeMirrorWetSurface(value);
+  }
+
   static isNavigationOnlyExit(object: SceneObject | null | undefined): boolean {
     return !!object?.components?.some(
       (component: any) => component?.type === 'Exit' && component.navigationOnly === true

@@ -1,4 +1,4 @@
-import React, { act, useState } from 'react';
+import React, { act, useRef, useState } from 'react';
 import { Window } from 'happy-dom';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 import { QuadObject } from '../../src/entities/QuadObject';
@@ -10,6 +10,7 @@ Object.assign(globalThis, {
   window: domWindow,
   document: domWindow.document,
   HTMLElement: domWindow.HTMLElement,
+  HTMLInputElement: domWindow.HTMLInputElement,
   Event: domWindow.Event,
   Node: domWindow.Node,
   Text: domWindow.Text,
@@ -23,6 +24,8 @@ const { PropertiesContext } =
   await import('../../src/components/editor/properties/PropertiesContext');
 const { SectionComponents } =
   await import('../../src/components/editor/properties/SectionComponents');
+const { useNumericScrubbing } =
+  await import('../../src/components/editor/properties/propertiesUtils');
 
 afterAll(() => domWindow.happyDOM.close());
 
@@ -64,6 +67,199 @@ describe('Mirror editor controls', () => {
     expect(optionsFor('Actor')).not.toContain('Mirror');
     expect(optionsFor('Static', [{ type: 'Mirror' }])).not.toContain('Mirror');
     expect(optionsFor('Quad')).toContain('Mirror');
+  });
+
+  it('enables, edits, and resets the wet surface settings', async () => {
+    const fixture = createSceneFixture();
+    const host = fixture.addEntity('mirror', {
+      components: [{ type: 'Mirror', wetSurface: { enabled: false } }],
+    });
+    host.scene = fixture.scene;
+    const component = host.components[0] as any;
+    let mapPicker: ((file: string) => void) | null = null;
+    (fixture.game as any).openFileBrowser = vi.fn(
+      (_mode: string, _directory: string, callback: (file: string) => void) => {
+        mapPicker = callback;
+      }
+    );
+    let mapStatus: any = { distortion: 'builtin', wetness: 'loading', warning: null };
+    (fixture.scene as any).renderer = { getMirrorMapStatus: () => mapStatus };
+    function Wrapper() {
+      const [, setVersion] = useState(0);
+      const panelRef = useRef<HTMLDivElement>(null);
+      useNumericScrubbing(panelRef);
+      return React.createElement(
+        'div',
+        { ref: panelRef },
+        React.createElement(
+          PropertiesContext.Provider,
+          {
+            value: {
+              game: fixture.game,
+              obj: host,
+              selectedObjectType: 'Static',
+              setSectionRef: () => () => {},
+              incrementObjectVersion: () => setVersion((n) => n + 1),
+            } as any,
+          },
+          React.createElement(SectionComponents)
+        )
+      );
+    }
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+    act(() => root.render(React.createElement(Wrapper)));
+    const wetToggle = container.querySelector<HTMLInputElement>('input[aria-label="Wet Surface"]')!;
+    expect(wetToggle.checked).toBe(false);
+    expect(
+      Array.from(container.querySelectorAll('button')).some(
+        (button) => button.textContent?.trim() === 'Reset'
+      )
+    ).toBe(false);
+    act(() => wetToggle.click());
+    expect(component.wetSurface.enabled).toBe(true);
+    const reset = Array.from(container.querySelectorAll<HTMLButtonElement>('button')).find(
+      (button) => button.textContent?.trim() === 'Reset'
+    )!;
+    expect(reset).not.toBeNull();
+    const wetControlOrder = Array.from(
+      container.querySelectorAll<HTMLInputElement>('input[aria-label]')
+    )
+      .map((input) => input.getAttribute('aria-label'))
+      .filter(
+        (name) =>
+          name === 'Wet Surface' ||
+          [
+            'Reflection opacity',
+            'Blur X',
+            'Blur Y',
+            'Distortion X',
+            'Distortion Y',
+            'Distortion scale U',
+            'Distortion scale V',
+            'Wetness scale U',
+            'Wetness scale V',
+          ].includes(name ?? '')
+      );
+    expect(wetControlOrder).toEqual([
+      'Wet Surface',
+      'Reflection opacity',
+      'Blur X',
+      'Blur Y',
+      'Distortion X',
+      'Distortion Y',
+      'Distortion scale U',
+      'Distortion scale V',
+      'Wetness scale U',
+      'Wetness scale V',
+    ]);
+    const wetFields = new Set([
+      'Wet Surface',
+      'Reflection opacity',
+      'Blur X',
+      'Blur Y',
+      'Distortion X',
+      'Distortion Y',
+      'Distortion scale U',
+      'Distortion scale V',
+      'Wetness scale U',
+      'Wetness scale V',
+    ]);
+    const wetLabels = [
+      ...Array.from(container.querySelectorAll<HTMLInputElement>('input[aria-label]'))
+        .filter((input) => wetFields.has(input.getAttribute('aria-label') ?? ''))
+        .map((input) => input.closest('label'))
+        .filter((label): label is HTMLLabelElement => !!label),
+      ...Array.from(container.querySelectorAll('button[aria-label^="Browse "]'))
+        .map((button) => button.closest('.e-row')?.querySelector('label'))
+        .filter((label): label is HTMLLabelElement => !!label),
+    ];
+    expect(wetLabels.length).toBeGreaterThan(0);
+    expect(
+      wetLabels.every((label) => label.dataset.tooltipFixed === 'true' && !!label.title.trim())
+    ).toBe(true);
+    const preset = Array.from(container.querySelectorAll('button')).find((button) =>
+      button.textContent?.includes('Wet Asphalt')
+    );
+    expect(preset).toBeUndefined();
+    expect(component.wetSurface).toMatchObject({
+      enabled: true,
+      reflectionOpacity: 0.45,
+      blurY: 6,
+    });
+    const scale = container.querySelector<HTMLInputElement>('input[aria-label="Wetness scale U"]')!;
+    act(() => {
+      Object.getOwnPropertyDescriptor(domWindow.HTMLInputElement.prototype, 'value')!.set!.call(
+        scale,
+        '2'
+      );
+      scale.dispatchEvent(new domWindow.Event('input', { bubbles: true }));
+      scale.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
+    });
+    expect(component.wetSurface.wetnessScaleU).toBe(2);
+    expect(component.wetSurface.wetnessScaleV).toBe(1);
+    const scrubReflection = (modifier: 'ctrlKey' | 'shiftKey') => {
+      const label = container
+        .querySelector<HTMLInputElement>('input[aria-label="Reflection opacity"]')!
+        .closest('label')!;
+      act(() => {
+        label.dispatchEvent(
+          new domWindow.MouseEvent('mousedown', { bubbles: true, button: 0, clientX: 10 })
+        );
+        document.dispatchEvent(
+          new domWindow.MouseEvent('mousemove', { [modifier]: true, clientX: 16 })
+        );
+        document.dispatchEvent(new domWindow.MouseEvent('mouseup'));
+      });
+    };
+    scrubReflection('ctrlKey');
+    expect(component.wetSurface.reflectionOpacity).toBeCloseTo(0.55);
+    scrubReflection('shiftKey');
+    expect(component.wetSurface.reflectionOpacity).toBeCloseTo(0.551);
+    const mapSelect = container.querySelector<HTMLSelectElement>(
+      'select[aria-label="wetnessMap"]'
+    )!;
+    act(() => {
+      mapSelect.value = 'custom';
+      mapSelect.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
+    });
+    expect((fixture.game as any).openFileBrowser).toHaveBeenCalledTimes(1);
+    act(() =>
+      container.querySelector<HTMLButtonElement>('button[aria-label="Browse wetnessMap"]')!.click()
+    );
+    expect((fixture.game as any).openFileBrowser).toHaveBeenCalledWith(
+      'load',
+      'public',
+      expect.any(Function),
+      '.png,.jpg,.jpeg'
+    );
+    act(() => mapPicker?.('maps/asphalt.png'));
+    expect(component.wetSurface.wetnessMap).toBe('maps/asphalt.png');
+    mapStatus = { distortion: 'builtin', wetness: 'fallback', warning: 'wetness map failed' };
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 550));
+    });
+    expect(container.textContent).toContain(
+      'Unavailable; using built-in map. Saved path: maps/asphalt.png'
+    );
+    act(() => reset.click());
+    expect(component.wetSurface).toMatchObject({
+      enabled: true,
+      wetnessMap: 'builtin',
+      wetnessScaleU: 1,
+      wetnessScaleV: 1,
+      reflectionOpacity: 0.45,
+      blurY: 6,
+    });
+    expect(
+      Array.from(container.querySelectorAll('button')).some(
+        (button) => button.textContent?.trim() === 'Reset'
+      )
+    ).toBe(true);
+    expect(wetToggle.checked).toBe(true);
+    act(() => root.unmount());
+    container.remove();
   });
 
   it('warns when a linked viewport target is deleted', () => {

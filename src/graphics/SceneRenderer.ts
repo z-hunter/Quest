@@ -157,6 +157,10 @@ export class SceneRenderer {
     };
   }
 
+  getMirrorMapStatus(host: Entity): ReturnType<MirrorRenderer['getMapStatus']> {
+    return this.mirrorRenderer.getMapStatus(host);
+  }
+
   setBox3DProfilingEnabled(enabled: boolean): void {
     this.box3dProfile.enabled = enabled;
   }

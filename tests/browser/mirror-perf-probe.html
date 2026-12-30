@@ -7,6 +7,21 @@
   </head>
   <body>
     <canvas id="scene" width="640" height="480"></canvas>
+    <section aria-label="Wet surface visual comparison">
+      <h2>Mirror off / wet surface on</h2>
+      <figure>
+        <figcaption>Standard Mirror</figcaption>
+        <canvas data-mirror-comparison width="420" height="300"></canvas>
+      </figure>
+      <figure>
+        <figcaption>Wet Surface</figcaption>
+        <canvas data-mirror-comparison width="420" height="300"></canvas>
+      </figure>
+      <figure>
+        <figcaption>Wet Surface, camera moved</figcaption>
+        <canvas data-mirror-comparison width="420" height="300"></canvas>
+      </figure>
+    </section>
     <pre id="result">running</pre>
     <script type="module" src="./mirror-perf-probe.ts"></script>
   </body>

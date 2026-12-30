@@ -335,13 +335,15 @@ textarea {
 
 label.e-label:has(+ input[type='number']),
 label.e-label:has(+ div input[type='number']),
-label.e-label:has(+ .custom-select-container input[type='number']) {
+label.e-label:has(+ .custom-select-container input[type='number']),
+label.e-label:has(> input[type='number']:enabled) {
   cursor: ew-resize;
 }
 
 label.e-label:has(+ input[type='number']):hover,
 label.e-label:has(+ div input[type='number']):hover,
-label.e-label:has(+ .custom-select-container input[type='number']):hover {
+label.e-label:has(+ .custom-select-container input[type='number']):hover,
+label.e-label:has(> input[type='number']:enabled):hover {
   color: var(--ui-main-color);
 }
 

@@ -71,6 +71,56 @@ function invertGridAxis(
     return (low + (before === after ? 0 : before / (before - after))) / steps;
   };
 }
+
+export interface QuadTextureUvSample {
+  u: number;
+  v: number;
+}
+
+/** Reuses the rasterizer's inverse homography/grid mapping for non-texture material sampling. */
+export function createQuadTextureUvSampler(
+  points: readonly QuadPoint[],
+  homography: QuadHomography,
+  perspectiveAmount = 1
+): (x: number, y: number, out: QuadTextureUvSample) => boolean {
+  const { a, b, c, d, e, f, g, h } = homography;
+  const partial = perspectiveAmount !== 1 && (g !== 0 || h !== 0);
+  const uTop = 1 + g;
+  const vLeft = 1 + h;
+  const uBottom = (1 + g + h) / vLeft;
+  const vRight = (1 + g + h) / uTop;
+  const minEdgeRate = Math.min(
+    uTop,
+    1 / uTop,
+    uBottom,
+    1 / uBottom,
+    vLeft,
+    1 / vLeft,
+    vRight,
+    1 / vRight
+  );
+  const amount = Math.max(0, Math.min(perspectiveAmount, 1 / (1 - minEdgeRate)));
+  const [p0, p1, p2, p3] = points;
+  const sampleU = partial ? invertGridAxis(p0, p1, p3, p2, uTop, uBottom, amount) : null;
+  const sampleV = partial ? invertGridAxis(p0, p3, p1, p2, vLeft, vRight, amount) : null;
+  const ux = e - f * h,
+    uy = c * h - b,
+    uc = b * f - c * e;
+  const vx = f * g - d,
+    vy = a - c * g,
+    vc = c * d - a * f;
+  const wx = d * h - e * g,
+    wy = b * g - a * h,
+    wc = a * e - b * d;
+  return (x, y, out) => {
+    const w = wx * x + wy * y + wc;
+    if (!Number.isFinite(w) || Math.abs(w) < 1e-9) return false;
+    const inverse = 1 / w;
+    out.u = sampleU ? sampleU(x, y) : Math.max(0, Math.min(1, (ux * x + uy * y + uc) * inverse));
+    out.v = sampleV ? sampleV(x, y) : Math.max(0, Math.min(1, (vx * x + vy * y + vc) * inverse));
+    return true;
+  };
+}
 type TextureLevel = { width: number; height: number; pixels: Uint32Array };
 const sourceCache = new WeakMap<
   RasterOptions['source'],

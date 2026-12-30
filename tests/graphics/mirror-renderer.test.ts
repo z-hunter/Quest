@@ -17,6 +17,7 @@ import {
 import { getSignedDistanceToPlane } from '../../src/utils/MirrorMath';
 import type { MirrorDrawCommand } from '../../src/graphics/MirrorCommands';
 import type { MirrorComponent } from '../../src/systems/ComponentSystem';
+import { DEFAULT_MIRROR_WET_SURFACE } from '../../src/systems/ComponentSystem';
 import type { VisualValues } from '../../src/systems/VisualModTypes';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 
@@ -26,6 +27,9 @@ class TestContext {
   globalAlpha = 1;
   globalCompositeOperation: GlobalCompositeOperation = 'source-over';
   filter = 'none';
+  imageReads = 0;
+  imageWrites = 0;
+  lastPixels: ImageData | null = null;
   transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   readonly calls: Array<{
     name: string;
@@ -100,6 +104,22 @@ class TestContext {
     this.onDrawImage?.();
   }
 
+  createImageData(width: number, height: number) {
+    return { width, height, data: new Uint8ClampedArray(width * height * 4) } as ImageData;
+  }
+
+  getImageData(_x: number, _y: number, width: number, height: number) {
+    this.imageReads++;
+    return this.lastPixels?.width === width && this.lastPixels.height === height
+      ? this.lastPixels
+      : this.createImageData(width, height);
+  }
+
+  putImageData(image: ImageData) {
+    this.imageWrites++;
+    this.lastPixels = image;
+  }
+
   private record(name: string, args: unknown[]) {
     this.calls.push({
       name,
@@ -151,6 +171,193 @@ function createMirrorFixture() {
 }
 
 describe('MirrorRenderer', () => {
+  it('filters a reflection once and reuses the cached composite on a same-frame hit', () => {
+    const { scene, host, component } = createMirrorFixture();
+    component.wetSurface = { ...DEFAULT_MIRROR_WET_SURFACE, enabled: true, blurX: 0, blurY: 0 };
+    host.blendMode = 'multiply';
+    const targets = [createTarget(), createTarget()];
+    const baseCanvas = targets[0].canvas;
+    const reflectionCanvas = targets[1].canvas;
+    const reflectionContext = targets[1].context;
+    const sourceRenderer = {
+      render: vi.fn((context: CanvasRenderingContext2D) => {
+        const pixels = context.createImageData(context.canvas.width, context.canvas.height);
+        for (let index = 0; index < pixels.data.length; index += 4) {
+          pixels.data[index] = 255;
+          pixels.data[index + 3] = 255;
+        }
+        context.putImageData(pixels, 0, 0);
+      }),
+    };
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+    const renderer = new MirrorRenderer({
+      createCanvas: () => targets.shift()!.canvas,
+      sourceRenderer,
+    });
+    const main = new TestContext(640, 480);
+
+    expect(
+      renderer.draw(
+        main as unknown as CanvasRenderingContext2D,
+        scene,
+        host,
+        component,
+        new Map(),
+        { frameId: 7 }
+      )
+    ).toBe(true);
+    expect(
+      renderer.draw(
+        main as unknown as CanvasRenderingContext2D,
+        scene,
+        host,
+        component,
+        new Map(),
+        { frameId: 7 }
+      )
+    ).toBe(true);
+    expect(sourceRenderer.render).toHaveBeenCalledOnce();
+    expect(reflectionContext.imageReads).toBe(1);
+    expect(reflectionContext.imageWrites).toBe(2);
+    expect(reflectionCanvas.width).toBeGreaterThanOrEqual(baseCanvas.width);
+    expect(main.calls.at(-1)?.blend).toBe('multiply');
+    expect(targets).toHaveLength(0);
+  });
+
+  it('reloads an onChange reflection when a custom map becomes ready', async () => {
+    const { scene, host, component } = createMirrorFixture();
+    component.updateMode = 'onChange';
+    component.wetSurface = {
+      ...DEFAULT_MIRROR_WET_SURFACE,
+      enabled: true,
+      distortionMap: 'builtin',
+      wetnessMap: 'public/assets/wetness.png',
+    };
+    const targets = [createTarget(), createTarget()];
+    const sourceRenderer = { render: vi.fn() };
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+    const loadImage = vi.fn().mockResolvedValue({
+      naturalWidth: 1,
+      naturalHeight: 1,
+    } as HTMLImageElement);
+    (host.game.assets as any).loadImage = loadImage;
+    const renderer = new MirrorRenderer({
+      createCanvas: () => targets.shift()?.canvas ?? createTarget().canvas,
+      sourceRenderer,
+    });
+    const main = new TestContext(640, 480);
+
+    expect(renderer.draw(main as unknown as CanvasRenderingContext2D, scene, host, component)).toBe(
+      true
+    );
+    await vi.waitFor(() => expect(renderer.getMapStatus(host).wetness).toBe('ready'));
+    expect(loadImage).toHaveBeenCalledWith('/assets/wetness.png');
+    expect(renderer.draw(main as unknown as CanvasRenderingContext2D, scene, host, component)).toBe(
+      true
+    );
+    expect(sourceRenderer.render).toHaveBeenCalledTimes(2);
+  });
+
+  it('caches rejected custom map loads as built-in fallback instead of retrying each frame', async () => {
+    const { scene, host, component } = createMirrorFixture();
+    component.wetSurface = {
+      ...DEFAULT_MIRROR_WET_SURFACE,
+      enabled: true,
+      distortionMap: 'assets/no-map.png',
+    };
+    const targets = [createTarget(), createTarget()];
+    const loadImage = vi.fn().mockRejectedValue(new Error('missing map'));
+    (host.game.assets as any).loadImage = loadImage;
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+    const renderer = new MirrorRenderer({
+      createCanvas: () => targets.shift()?.canvas ?? createTarget().canvas,
+      sourceRenderer: { render: vi.fn() },
+    });
+    const main = new TestContext(640, 480);
+
+    expect(renderer.draw(main as unknown as CanvasRenderingContext2D, scene, host, component)).toBe(
+      true
+    );
+    await vi.waitFor(() => expect(renderer.getMapStatus(host).distortion).toBe('fallback'));
+    expect(renderer.draw(main as unknown as CanvasRenderingContext2D, scene, host, component)).toBe(
+      true
+    );
+    expect(loadImage).toHaveBeenCalledOnce();
+  });
+
+  it('keeps reflection compositing and overlay when wet pixel readback fails', () => {
+    const { scene, host, component } = createMirrorFixture();
+    component.wetSurface = { ...DEFAULT_MIRROR_WET_SURFACE, enabled: true };
+    const base = createTarget();
+    const reflection = createTarget();
+    const targets = [base, reflection];
+    vi.spyOn(reflection.context, 'getImageData').mockImplementation(() => {
+      throw new Error('tainted reflection');
+    });
+    const order: string[] = [];
+    vi.spyOn(host, 'render').mockImplementation((_ctx, options) =>
+      order.push(options?.pass ?? 'default')
+    );
+    const sourceRenderer = { render: vi.fn(() => order.push('source')) };
+    const renderer = new MirrorRenderer({
+      createCanvas: () => targets.shift()!.canvas,
+      sourceRenderer,
+    });
+    const main = new TestContext(640, 480);
+
+    expect(renderer.draw(main as unknown as CanvasRenderingContext2D, scene, host, component)).toBe(
+      true
+    );
+    expect(order).toEqual(['base', 'source', 'overlay']);
+    expect(sourceRenderer.render).toHaveBeenCalledOnce();
+    expect(renderer.getDiagnostics(host)?.wetSurfaceWarning).toBe('tainted reflection');
+  });
+
+  it('keeps wet guard pixels beyond the viewport for a partially offscreen host', () => {
+    const { scene, host, component } = createMirrorFixture();
+    host.vertices = host.vertices.map((point) => ({ ...point, x: point.x - 240 }));
+    component.wetSurface = { ...DEFAULT_MIRROR_WET_SURFACE, enabled: true };
+    const targets = [createTarget(), createTarget()];
+    const sourceOffsets: number[] = [];
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+    const renderer = new MirrorRenderer({
+      createCanvas: () => targets.shift()!.canvas,
+      sourceRenderer: {
+        render: vi.fn((context: CanvasRenderingContext2D) => {
+          sourceOffsets.push(context.getTransform().e);
+        }),
+      },
+    });
+    const main = new TestContext(640, 480);
+
+    expect(renderer.draw(main as unknown as CanvasRenderingContext2D, scene, host, component)).toBe(
+      true
+    );
+    expect(sourceOffsets[0]).toBeGreaterThan(0);
+  });
+
+  it('keeps the ordinary reflection when no separate wet reflection target is available', () => {
+    const { scene, host, component } = createMirrorFixture();
+    component.wetSurface = { ...DEFAULT_MIRROR_WET_SURFACE, enabled: true };
+    const backing = createTarget();
+    const sourceRenderer = { render: vi.fn() };
+    const renderer = new MirrorRenderer({ createCanvas: () => backing.canvas, sourceRenderer });
+    const main = new TestContext(640, 480);
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+
+    expect(renderer.draw(main as unknown as CanvasRenderingContext2D, scene, host, component)).toBe(
+      true
+    );
+    expect(sourceRenderer.render).toHaveBeenCalledOnce();
+    expect(renderer.getMapStatus(host)).toMatchObject({
+      distortion: 'builtin',
+      wetness: 'builtin',
+    });
+    expect(renderer.getDiagnostics(host)?.wetSurfaceWarning).toBe(
+      'Separate reflection canvas is unavailable'
+    );
+  });
+
   it('passes each Box3D host focal length into its local frame and cache signature', () => {
     const fixture = createSceneFixture();
     fixture.scene.box3dPerspective = 1.5;

@@ -8,6 +8,10 @@ import { Entity, isStaticEntityType } from '../../../entities/Entity';
 import { captureMirrorFrameCorners } from '../../../graphics/MirrorFrame';
 import { getMirrorViewportReferenceWarning } from '../../../graphics/MirrorViewport';
 import { VISUAL_VALUE_KEYS } from '../../../systems/VisualModTypes';
+import {
+  DEFAULT_MIRROR_WET_SURFACE,
+  normalizeMirrorWetSurface,
+} from '../../../systems/MirrorWetSurface';
 import { StateEventSystem } from '../../../systems/StateEventSystem';
 import {
   materializeNpcObjectives,
@@ -222,6 +226,26 @@ export const SectionComponents: React.FC = () => {
   const [npcDrafts, setNpcDrafts] = React.useState<
     Record<string, { memory?: string; objectives?: string; objectiveError?: string }>
   >({});
+  const sceneMirrorMapStatus =
+    o instanceof Entity ? (o.scene as any)?.renderer?.getMirrorMapStatus?.(o) : null;
+  const waitingForCustomMirrorMap = o.components.some((component: any) => {
+    const wet = component?.type === 'Mirror' ? component.wetSurface : null;
+    if (!wet?.enabled) return false;
+    return (
+      (wet.distortionMap !== 'builtin' &&
+        wet.distortionMap !== 'none' &&
+        sceneMirrorMapStatus?.distortion === 'loading') ||
+      (wet.wetnessMap !== 'builtin' &&
+        wet.wetnessMap !== 'none' &&
+        sceneMirrorMapStatus?.wetness === 'loading')
+    );
+  });
+  const [, refreshMapStatus] = React.useState(0);
+  React.useEffect(() => {
+    if (!waitingForCustomMirrorMap) return;
+    const timer = window.setInterval(() => refreshMapStatus((tick) => tick + 1), 500);
+    return () => window.clearInterval(timer);
+  }, [waitingForCustomMirrorMap]);
   const title = game.textAssets.getResolvedObjectField(o, 'title');
   const hasTitle = !!title?.trim();
   const hasActorComponent = (o.components || []).some((comp: any) => comp?.type === 'Actor');
@@ -758,20 +782,28 @@ export const SectionComponents: React.FC = () => {
           comp.type === 'Mirror' && o instanceof Entity && o.scene
             ? getMirrorViewportReferenceWarning(comp, o.scene)
             : null;
+        const mirrorHelp = (title: string) => ({ title, 'data-tooltip-fixed': 'true' as const });
         const mirrorTargetPicker = (target: { targetName: string }) => (
-          <Select
-            filterable
-            options={mirrorTargets}
-            value={target.targetName}
-            placeholder={target.targetName || 'Select target'}
+          <div
+            title="Choose the scene object whose geometry or viewport this Mirror references."
+            data-tooltip-fixed="true"
             style={{ width: '100%' }}
-            onChange={(value) => {
-              if (value === target.targetName) return;
-              game.editor?.saveUndoState();
-              target.targetName = value;
-              incrementObjectVersion();
-            }}
-          />
+          >
+            <Select
+              aria-label="Mirror target object"
+              filterable
+              options={mirrorTargets}
+              value={target.targetName}
+              placeholder={target.targetName || 'Select target'}
+              style={{ width: '100%' }}
+              onChange={(value) => {
+                if (value === target.targetName) return;
+                game.editor?.saveUndoState();
+                target.targetName = value;
+                incrementObjectVersion();
+              }}
+            />
+          </div>
         );
 
         return (
@@ -842,7 +874,10 @@ export const SectionComponents: React.FC = () => {
 
             {comp.type === 'Mirror' && (
               <>
-                <label className="e-label">
+                <label
+                  className="e-label"
+                  {...mirrorHelp('Enable or disable this Mirror component.')}
+                >
                   <input
                     type="checkbox"
                     checked={comp.enabled !== false}
@@ -853,8 +888,16 @@ export const SectionComponents: React.FC = () => {
                   />{' '}
                   Enabled
                 </label>
+
                 <div className="e-row">
-                  <label className="e-label">Optical Plane</label>
+                  <label
+                    className="e-label"
+                    {...mirrorHelp(
+                      'Choose the carrier plane, a viewport edge, or a linked Quad that defines the reflection plane.'
+                    )}
+                  >
+                    Optical Plane
+                  </label>
                   <select
                     className="e-input"
                     aria-label="Mirror optical plane"
@@ -869,7 +912,10 @@ export const SectionComponents: React.FC = () => {
                       const value = e.target.value;
                       if (value === 'carrier') delete comp.opticalPlane;
                       else if (value.startsWith('edge:')) {
-                        comp.opticalPlane = { kind: 'viewportEdge', edge: Number(value.slice(5)) };
+                        comp.opticalPlane = {
+                          kind: 'viewportEdge',
+                          edge: Number(value.slice(5)),
+                        };
                       } else {
                         comp.opticalPlane = { kind: 'linkedQuad', targetName: value.slice(5) };
                       }
@@ -891,7 +937,14 @@ export const SectionComponents: React.FC = () => {
                   </select>
                 </div>
                 <div className="e-row">
-                  <label className="e-label">Approach Axis</label>
+                  <label
+                    className="e-label"
+                    {...mirrorHelp(
+                      'Choose how the reflection responds to the observer approach direction.'
+                    )}
+                  >
+                    Approach Axis
+                  </label>
                   <select
                     className="e-input"
                     aria-label="Mirror approach axis"
@@ -909,7 +962,12 @@ export const SectionComponents: React.FC = () => {
                   </select>
                 </div>
                 <div className="e-row">
-                  <label className="e-label">Actor View</label>
+                  <label
+                    className="e-label"
+                    {...mirrorHelp('Choose the observer used to select reflected Actor artwork.')}
+                  >
+                    Actor View
+                  </label>
                   <select
                     className="e-input"
                     aria-label="Mirror actor view"
@@ -927,7 +985,12 @@ export const SectionComponents: React.FC = () => {
                   </select>
                 </div>
                 <div className="e-row">
-                  <label className="e-label">Actor side</label>
+                  <label
+                    className="e-label"
+                    {...mirrorHelp('Choose which side of an Actor sprite faces the observer.')}
+                  >
+                    Actor side
+                  </label>
                   <select
                     className="e-input"
                     aria-label="Mirror actor side mode"
@@ -945,7 +1008,12 @@ export const SectionComponents: React.FC = () => {
                   </select>
                 </div>
                 <div className="e-row">
-                  <label className="e-label">Profile angle (degrees)</label>
+                  <label
+                    className="e-label"
+                    {...mirrorHelp('Set the profile viewing angle in degrees.')}
+                  >
+                    Profile angle (degrees)
+                  </label>
                   <input
                     className="e-input"
                     type="number"
@@ -965,28 +1033,48 @@ export const SectionComponents: React.FC = () => {
                     }}
                   />
                 </div>
-                <div className="e-row">
-                  <label className="e-label">Registration offset (canvas px)</label>
+
+                <div className="e-row" style={{ display: 'flex', gap: 6 }}>
                   {(['x', 'y'] as const).map((axis) => (
-                    <input
+                    <label
+                      className="e-label"
                       key={axis}
-                      className="e-input"
-                      type="number"
-                      step="any"
-                      aria-label={`Mirror registration offset ${axis.toUpperCase()}`}
-                      value={comp.registrationOffset?.[axis] ?? 0}
-                      onChange={(e) => {
-                        const value = Number(e.target.value);
-                        if (Number.isFinite(value)) {
-                          comp.registrationOffset = { ...comp.registrationOffset, [axis]: value };
-                          incrementObjectVersion();
-                        }
-                      }}
-                    />
+                      style={{ flex: 1 }}
+                      {...mirrorHelp(
+                        `Mirror registration offset on the ${axis.toUpperCase()} axis, in canvas pixels.`
+                      )}
+                    >
+                      Offset {axis.toUpperCase()}
+                      <input
+                        key={axis}
+                        className="e-input"
+                        type="number"
+                        step="any"
+                        aria-label={`Mirror registration offset ${axis.toUpperCase()}`}
+                        value={comp.registrationOffset?.[axis] ?? 0}
+                        onChange={(e) => {
+                          const value = Number(e.target.value);
+                          if (Number.isFinite(value)) {
+                            comp.registrationOffset = {
+                              ...comp.registrationOffset,
+                              [axis]: value,
+                            };
+                            incrementObjectVersion();
+                          }
+                        }}
+                      />
+                    </label>
                   ))}
                 </div>
                 <div className="e-row">
-                  <label className="e-label">Viewport</label>
+                  <label
+                    className="e-label"
+                    {...mirrorHelp(
+                      'Choose a linked carrier viewport or edit a manual four-corner viewport.'
+                    )}
+                  >
+                    Viewport
+                  </label>
                   <select
                     className="e-input"
                     value={comp.viewport?.kind ?? 'linked'}
@@ -1020,37 +1108,66 @@ export const SectionComponents: React.FC = () => {
                 </div>
                 {comp.viewport?.kind === 'linked' ? (
                   <div className="e-row">
-                    <label className="e-label">Target</label>
+                    <label
+                      className="e-label"
+                      {...mirrorHelp('Choose the object whose viewport is linked to this Mirror.')}
+                    >
+                      Target
+                    </label>
                     {mirrorTargetPicker(comp.viewport)}
                   </div>
                 ) : (
                   comp.viewport?.vertices?.map((vertex: any, index: number) => (
                     <React.Fragment key={index}>
-                      <div className="e-row">
-                        <label className="e-label">V{index} X / Y / P</label>
+                      <div
+                        className="e-row"
+                        style={{
+                          display: 'grid',
+                          gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                          gap: 6,
+                        }}
+                      >
                         {(['x', 'y', 'p'] as const).map((axis) => (
-                          <input
+                          <label
                             key={axis}
-                            aria-label={`V${index} ${axis}`}
-                            className="e-input"
-                            type="number"
-                            step="any"
-                            disabled={!!vertex.binding}
-                            value={vertex[axis]}
-                            onChange={(e) => {
-                              const value = Number(e.target.value);
-                              if (Number.isFinite(value)) {
-                                vertex[axis] = value;
-                                incrementObjectVersion();
-                              }
-                            }}
-                          />
+                            className="e-label"
+                            {...mirrorHelp(
+                              `Manual viewport vertex V${index} ${axis.toUpperCase()} coordinate${axis === 'p' ? ' (perspective depth)' : ' in canvas pixels'}.`
+                            )}
+                          >
+                            V{index} {axis.toUpperCase()}
+                            <input
+                              aria-label={`V${index} ${axis}`}
+                              className="e-input"
+                              type="number"
+                              step="any"
+                              disabled={!!vertex.binding}
+                              value={vertex[axis]}
+                              onChange={(e) => {
+                                const value = Number(e.target.value);
+                                if (Number.isFinite(value)) {
+                                  vertex[axis] = value;
+                                  incrementObjectVersion();
+                                }
+                              }}
+                            />
+                          </label>
                         ))}
                       </div>
                       <div className="e-row">
-                        <label className="e-label">V{index} binding</label>
+                        <label
+                          className="e-label"
+                          {...mirrorHelp(
+                            `Bind viewport vertex V${index} to a carrier corner or grid point.`
+                          )}
+                        >
+                          V{index} binding
+                        </label>
                         <select
                           className="e-input"
+                          {...mirrorHelp(
+                            `Choose whether viewport vertex V${index} follows a carrier corner or grid point.`
+                          )}
                           value={vertex.binding?.type ?? ''}
                           onChange={(e) => {
                             vertex.binding = e.target.value
@@ -1072,52 +1189,84 @@ export const SectionComponents: React.FC = () => {
                         {vertex.binding && mirrorTargetPicker(vertex.binding)}
                       </div>
                       {vertex.binding && (
-                        <div className="e-row">
-                          <label className="e-label">
-                            V{index} {vertex.binding.type === 'vertex' ? 'corner' : 'grid U / V'}
-                          </label>
+                        <div
+                          className="e-row"
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                            gap: 6,
+                          }}
+                        >
                           {(vertex.binding.type === 'vertex' ? ['index'] : ['gridU', 'gridV']).map(
                             (field) => (
-                              <input
+                              <label
                                 key={field}
-                                aria-label={`V${index} ${field}`}
-                                type="number"
-                                className="e-input"
-                                step={field === 'index' ? 1 : 0.01}
-                                min={0}
-                                max={field === 'index' ? 3 : 1}
-                                value={vertex.binding[field] ?? 0}
-                                onChange={(e) => {
-                                  const n = Number(e.target.value);
-                                  if (Number.isFinite(n)) {
-                                    vertex.binding[field] = n;
-                                    incrementObjectVersion();
-                                  }
-                                }}
-                              />
+                                className="e-label"
+                                {...mirrorHelp(
+                                  `V${index} ${field === 'index' ? 'carrier corner index' : `carrier grid ${field.endsWith('U') ? 'U' : 'V'} coordinate`}.`
+                                )}
+                              >
+                                V{index}{' '}
+                                {field === 'index'
+                                  ? 'Corner'
+                                  : `Grid ${field.endsWith('U') ? 'U' : 'V'}`}
+                                <input
+                                  aria-label={`V${index} ${field}`}
+                                  type="number"
+                                  className="e-input"
+                                  step={field === 'index' ? 1 : 0.01}
+                                  min={0}
+                                  max={field === 'index' ? 3 : 1}
+                                  value={vertex.binding[field] ?? 0}
+                                  onChange={(e) => {
+                                    const n = Number(e.target.value);
+                                    if (Number.isFinite(n)) {
+                                      vertex.binding[field] =
+                                        field === 'index'
+                                          ? Math.min(3, Math.max(0, Math.round(n)))
+                                          : n;
+                                      incrementObjectVersion();
+                                    }
+                                  }}
+                                />
+                              </label>
                             )
                           )}
                         </div>
                       )}
                       {vertex.binding && (
-                        <div className="e-row">
-                          <label className="e-label">V{index} offset X / Y / Z</label>
+                        <div
+                          className="e-row"
+                          style={{
+                            display: 'grid',
+                            gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                            gap: 6,
+                          }}
+                        >
                           {(['x', 'y', 'z'] as const).map((axis) => (
-                            <input
+                            <label
                               key={axis}
-                              aria-label={`V${index} offset ${axis}`}
-                              className="e-input"
-                              type="number"
-                              step="any"
-                              value={vertex.offset?.[axis] ?? 0}
-                              onChange={(e) => {
-                                const n = Number(e.target.value);
-                                if (Number.isFinite(n)) {
-                                  vertex.offset = { ...vertex.offset, [axis]: n };
-                                  incrementObjectVersion();
-                                }
-                              }}
-                            />
+                              className="e-label"
+                              {...mirrorHelp(
+                                `V${index} binding offset ${axis.toUpperCase()} coordinate.`
+                              )}
+                            >
+                              Offset {axis.toUpperCase()}
+                              <input
+                                aria-label={`V${index} offset ${axis}`}
+                                className="e-input"
+                                type="number"
+                                step="any"
+                                value={vertex.offset?.[axis] ?? 0}
+                                onChange={(e) => {
+                                  const n = Number(e.target.value);
+                                  if (Number.isFinite(n)) {
+                                    vertex.offset = { ...vertex.offset, [axis]: n };
+                                    incrementObjectVersion();
+                                  }
+                                }}
+                              />
+                            </label>
                           ))}
                         </div>
                       )}
@@ -1128,7 +1277,12 @@ export const SectionComponents: React.FC = () => {
                 {comp.viewport?.kind === 'manual' &&
                   comp.viewport.vertices?.some((v: any) => v.binding) && (
                     <div className="e-row">
-                      <label className="e-label">Bound height offset</label>
+                      <label
+                        className="e-label"
+                        {...mirrorHelp('Adjust the height of bound manual viewport vertices.')}
+                      >
+                        Bound height offset
+                      </label>
                       <input
                         className="e-input"
                         type="number"
@@ -1145,7 +1299,13 @@ export const SectionComponents: React.FC = () => {
                     </div>
                   )}
                 {(['reflectActors', 'reflectStatics', 'reflectQuads'] as const).map((field) => (
-                  <label key={field} className="e-label">
+                  <label
+                    key={field}
+                    className="e-label"
+                    {...mirrorHelp(
+                      `Include ${field.replace('reflect', '').toLowerCase()} in the reflection.`
+                    )}
+                  >
                     <input
                       type="checkbox"
                       checked={comp[field] !== false}
@@ -1157,7 +1317,10 @@ export const SectionComponents: React.FC = () => {
                     {field}
                   </label>
                 ))}
-                <label className="e-label">
+                <label
+                  className="e-label"
+                  {...mirrorHelp('Keep reflected sprite proportions consistent with the source.')}
+                >
                   <input
                     type="checkbox"
                     aria-label="Preserve sprite proportions"
@@ -1169,43 +1332,58 @@ export const SectionComponents: React.FC = () => {
                   />{' '}
                   Preserve sprite proportions
                 </label>
-                <div className="e-row">
-                  <label className="e-label">Reflection zoom</label>
-                  <input
-                    className="e-input"
-                    type="number"
-                    min={0.5}
-                    max={2}
-                    step={0.05}
-                    aria-label="Mirror reflection zoom"
-                    value={comp.reflectionScale ?? 1}
-                    onChange={(e) => {
-                      const value = e.target.valueAsNumber;
-                      if (!Number.isFinite(value)) return;
-                      comp.reflectionScale = Math.min(2, Math.max(0.5, value));
-                      incrementObjectVersion();
-                    }}
-                  />
-                </div>
-                <div className="e-row">
-                  <label className="e-label">Render scale</label>
-                  <select
-                    className="e-input"
-                    value={comp.renderScale ?? 1}
-                    onChange={(e) => {
-                      comp.renderScale = Number(e.target.value);
-                      incrementObjectVersion();
-                    }}
+                <div className="e-row" style={{ display: 'flex', gap: 6 }}>
+                  <label
+                    className="e-label"
+                    style={{ flex: 1 }}
+                    {...mirrorHelp('Set the reflected view zoom from 0.5× to 2×.')}
                   >
-                    {[0.25, 0.5, 1, 2].map((value) => (
-                      <option key={value} value={value}>
-                        {value}
-                      </option>
-                    ))}
-                  </select>
+                    Reflection Zoom
+                    <input
+                      className="e-input"
+                      type="number"
+                      min={0.5}
+                      max={2}
+                      step={0.05}
+                      aria-label="Mirror reflection zoom"
+                      value={comp.reflectionScale ?? 1}
+                      onChange={(e) => {
+                        const value = e.target.valueAsNumber;
+                        if (!Number.isFinite(value)) return;
+                        comp.reflectionScale = Math.min(2, Math.max(0.5, value));
+                        incrementObjectVersion();
+                      }}
+                    />
+                  </label>
+                  <label
+                    className="e-label"
+                    style={{ flex: 1 }}
+                    {...mirrorHelp('Choose the offscreen render resolution scale.')}
+                  >
+                    Render Scale
+                    <select
+                      className="e-input"
+                      value={comp.renderScale ?? 1}
+                      onChange={(e) => {
+                        comp.renderScale = Number(e.target.value);
+                        incrementObjectVersion();
+                      }}
+                    >
+                      {[0.25, 0.5, 1, 2].map((value) => (
+                        <option key={value} value={value}>
+                          {value}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </div>
                 <div className="e-row">
-                  <label className="e-label">Update mode</label>
+                  <label
+                    className="e-label"
+                    {...mirrorHelp('Choose when the Mirror render is refreshed.')}
+                  >
+                    Update mode
+                  </label>
                   <select
                     className="e-input"
                     value={comp.updateMode ?? 'everyFrame'}
@@ -1220,6 +1398,221 @@ export const SectionComponents: React.FC = () => {
                     <option value="fps15">15 FPS</option>
                   </select>
                 </div>
+                <div className="e-row" style={{ display: 'flex', gap: 6 }}>
+                  <label
+                    className="e-label"
+                    title="Enable or disable the wet surface reflection treatment."
+                    data-tooltip-fixed="true"
+                  >
+                    <input
+                      type="checkbox"
+                      aria-label="Wet Surface"
+                      checked={!!comp.wetSurface?.enabled}
+                      onChange={(e) => {
+                        game.editor?.saveUndoState?.();
+                        comp.wetSurface = {
+                          ...normalizeMirrorWetSurface(comp.wetSurface),
+                          enabled: e.target.checked,
+                        };
+                        incrementObjectVersion();
+                      }}
+                    />{' '}
+                    Wet Surface
+                  </label>
+                  {comp.wetSurface?.enabled && (
+                    <button
+                      className="e-btn"
+                      title="Reset wet surface settings to the Wet Asphalt preset."
+                      data-tooltip-fixed="true"
+                      onClick={() => {
+                        game.editor?.saveUndoState?.();
+                        comp.wetSurface = { ...DEFAULT_MIRROR_WET_SURFACE, enabled: true };
+                        incrementObjectVersion();
+                      }}
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+                {comp.wetSurface?.enabled &&
+                  (() => {
+                    const wet = normalizeMirrorWetSurface(comp.wetSurface);
+                    const setWet = (key: string, value: unknown) => {
+                      game.editor?.saveUndoState?.();
+                      comp.wetSurface = normalizeMirrorWetSurface({ ...wet, [key]: value });
+                      incrementObjectVersion();
+                    };
+                    const numericRows = [
+                      [
+                        [
+                          'reflectionOpacity',
+                          'Reflection opacity',
+                          'Opacity multiplier from 0 to 1.',
+                        ],
+                      ],
+                      [
+                        ['blurX', 'Blur X', 'Horizontal blur radius in logical canvas pixels.'],
+                        ['blurY', 'Blur Y', 'Vertical blur radius in logical canvas pixels.'],
+                      ],
+                      [
+                        [
+                          'distortionX',
+                          'Distortion X',
+                          'Horizontal distortion strength in logical canvas pixels.',
+                        ],
+                        [
+                          'distortionY',
+                          'Distortion Y',
+                          'Vertical distortion strength in logical canvas pixels.',
+                        ],
+                      ],
+                      [
+                        [
+                          'distortionScaleU',
+                          'Distortion scale U',
+                          'Multiplier for the distortion map U texture coordinate; larger values repeat the map more often horizontally.',
+                        ],
+                        [
+                          'distortionScaleV',
+                          'Distortion scale V',
+                          'Multiplier for the distortion map V texture coordinate; larger values repeat the map more often vertically.',
+                        ],
+                      ],
+                      [
+                        [
+                          'wetnessScaleU',
+                          'Wetness scale U',
+                          'Multiplier for the wetness map U texture coordinate; larger values repeat the map more often horizontally.',
+                        ],
+                        [
+                          'wetnessScaleV',
+                          'Wetness scale V',
+                          'Multiplier for the wetness map V texture coordinate; larger values repeat the map more often vertically.',
+                        ],
+                      ],
+                    ] as const;
+                    return (
+                      <>
+                        {numericRows.map((row) => (
+                          <div
+                            className="e-row"
+                            key={row[0][0]}
+                            style={{ display: 'flex', gap: 6, alignItems: 'stretch' }}
+                          >
+                            {row.map(([key, label, help]) => (
+                              <label
+                                className="e-label"
+                                key={key}
+                                style={{
+                                  flex: 1,
+                                  minWidth: 0,
+                                  display: 'flex',
+                                  flexDirection: 'column',
+                                  justifyContent: 'space-between',
+                                }}
+                                {...mirrorHelp(help)}
+                              >
+                                {label}
+                                <input
+                                  className="e-input"
+                                  aria-label={label}
+                                  type="number"
+                                  min={
+                                    key === 'reflectionOpacity'
+                                      ? 0
+                                      : key.toLowerCase().includes('scale')
+                                        ? 0.01
+                                        : 0
+                                  }
+                                  max={key === 'reflectionOpacity' ? 1 : 64}
+                                  step={
+                                    key === 'reflectionOpacity' ||
+                                    key.toLowerCase().includes('scale')
+                                      ? 0.01
+                                      : 1
+                                  }
+                                  value={wet[key]}
+                                  onChange={(e) => setWet(key, Number(e.target.value))}
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        ))}
+                        {(['distortionMap', 'wetnessMap'] as const).map((key) => {
+                          const status =
+                            sceneMirrorMapStatus?.[
+                              key === 'distortionMap' ? 'distortion' : 'wetness'
+                            ];
+                          return (
+                            <div className="e-row" key={key}>
+                              <label
+                                className="e-label"
+                                htmlFor={`mirror-${key}`}
+                                {...mirrorHelp(
+                                  `${key === 'distortionMap' ? 'Distortion' : 'Wetness'} map used by the wet surface effect.`
+                                )}
+                              >
+                                {key === 'distortionMap' ? 'Distortion map' : 'Wetness map'}
+                              </label>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <select
+                                  id={`mirror-${key}`}
+                                  className="e-input"
+                                  style={{ flex: '1 1 0', minWidth: 0 }}
+                                  aria-label={key}
+                                  value={
+                                    wet[key] === 'builtin' || wet[key] === 'none'
+                                      ? wet[key]
+                                      : 'custom'
+                                  }
+                                  onChange={(e) => {
+                                    if (e.target.value === 'builtin' || e.target.value === 'none')
+                                      setWet(key, e.target.value);
+                                    else
+                                      game.openFileBrowser(
+                                        'load',
+                                        'public',
+                                        (file) => setWet(key, file),
+                                        '.png,.jpg,.jpeg'
+                                      );
+                                  }}
+                                >
+                                  <option value="builtin">Built-in</option>
+                                  <option value="none">None</option>
+                                  <option value="custom">
+                                    {wet[key] === 'builtin' || wet[key] === 'none'
+                                      ? 'Project map'
+                                      : wet[key]}
+                                  </option>
+                                </select>
+                                <button
+                                  className="e-btn"
+                                  aria-label={`Browse ${key}`}
+                                  title={`Browse for a ${key === 'distortionMap' ? 'distortion' : 'wetness'} image.`}
+                                  data-tooltip-fixed="true"
+                                  onClick={() =>
+                                    game.openFileBrowser(
+                                      'load',
+                                      'public',
+                                      (file) => setWet(key, file),
+                                      '.png,.jpg,.jpeg'
+                                    )
+                                  }
+                                >
+                                  …
+                                </button>
+                              </div>
+                              {status === 'fallback' && (
+                                <span className="e-warning" role="status">
+                                  Unavailable; using built-in map. Saved path: {wet[key]}
+                                </span>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </>
+                    );
+                  })()}
               </>
             )}
 

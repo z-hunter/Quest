@@ -1,5 +1,6 @@
 import type { AnyComponent } from '../systems/ComponentSystem';
 import { normalizeGroupIdList } from '../utils/GroupIds';
+import { normalizeMirrorWetSurface } from '../systems/MirrorWetSurface';
 
 export class SceneObject {
   name: string;
@@ -180,6 +181,11 @@ export class SceneObject {
         }
       }
     });
+    for (const component of this.components) {
+      if (component?.type === 'Mirror' && component.wetSurface !== undefined) {
+        component.wetSurface = normalizeMirrorWetSurface(component.wetSurface);
+      }
+    }
   }
 
   setTextRedirect(field: string, targetField: string): void {

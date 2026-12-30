@@ -79,9 +79,22 @@ export function resolveMirrorOpticalPlane(
   scene: Scene,
   view: MirrorFrameView
 ): { plane: MirrorPlane } | null {
+  const viewport = resolveMirrorViewport(component, scene, view);
+  if (!viewport) return null;
+  const viewer = viewport.reduce(
+    (center, corner) => ({
+      x: center.x + corner.point.x / viewport.length,
+      y: center.y + corner.point.y / viewport.length,
+      z: center.z + corner.point.z / viewport.length,
+    }),
+    { x: 0, y: 0, z: 0 }
+  );
   const optical = component.opticalPlane;
   if (!optical) {
-    const plane = createMirrorPlane(aperture.map(({ point }) => point));
+    const plane = createMirrorPlane(
+      aperture.map(({ point }) => point),
+      viewer
+    );
     return plane ? { plane } : null;
   }
   if (optical.kind === 'linkedQuad') {
@@ -90,12 +103,15 @@ export function resolveMirrorOpticalPlane(
     if (!(target instanceof QuadObject) || target === host || !hasValidQuadBindings(target, scene))
       return null;
     const corners = captureMirrorFrameCorners(target, view);
-    const plane = corners && createMirrorPlane(corners.map(({ point }) => point));
+    const plane =
+      corners &&
+      createMirrorPlane(
+        corners.map(({ point }) => point),
+        viewer
+      );
     return plane ? { plane } : null;
   }
   if (optical.kind !== 'viewportEdge' || ![0, 1, 2, 3].includes(optical.edge)) return null;
-  const viewport = resolveMirrorViewport(component, scene, view);
-  if (!viewport) return null;
   const a = viewport[optical.edge]?.point;
   const b = viewport[(optical.edge + 1) % 4]?.point;
   if (!a || !b) return null;
@@ -103,12 +119,15 @@ export function resolveMirrorOpticalPlane(
   let rise = { x: 0, y: 1, z: 0 };
   if (Math.hypot(edge.x, edge.z) <= Math.hypot(edge.x, edge.y, edge.z) * 1e-6)
     rise = { x: 1, y: 0, z: 0 };
-  const plane = createMirrorPlane([
-    a,
-    b,
-    { x: b.x + rise.x, y: b.y + rise.y, z: b.z + rise.z },
-    { x: a.x + rise.x, y: a.y + rise.y, z: a.z + rise.z },
-  ]);
+  const plane = createMirrorPlane(
+    [
+      a,
+      b,
+      { x: b.x + rise.x, y: b.y + rise.y, z: b.z + rise.z },
+      { x: a.x + rise.x, y: a.y + rise.y, z: a.z + rise.z },
+    ],
+    viewer
+  );
   return plane ? { plane } : null;
 }
 
