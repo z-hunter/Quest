@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest';
+import {
+  BOX3D_FACE_UV_VERTICES,
+  BOX3D_FACE_VERTICES,
+  Box3DObject,
+  getBox3DProjectionFocal,
+  projectBox3DPoint,
+} from '../../src/entities/Box3DObject';
 import { QuadObject } from '../../src/entities/QuadObject';
-import { alignMirrorFeet, captureMirrorFrameCorners } from '../../src/graphics/MirrorFrame';
+import {
+  alignMirrorFeet,
+  captureBox3DMirrorFrameCorners,
+  captureMirrorFrameCorners,
+  getMirrorFrameFocalLength,
+} from '../../src/graphics/MirrorFrame';
 import { projectCanvasParallaxPoint } from '../../src/utils/Parallax';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 
@@ -101,5 +113,75 @@ describe('mirror frame geometry', () => {
     quad.vertices[0].p = 0;
     expect(captureMirrorFrameCorners(quad, view)).toBeNull();
     expect(captureMirrorFrameCorners(quad, { ...view, zoom: 0 })).toBeNull();
+  });
+
+  it('captures Box3D face geometry in UV order and reconstructs shared pseudo depth', () => {
+    const { game, scene } = createSceneFixture();
+    scene.camera.x = 12;
+    scene.camera.y = -7;
+    scene.camera.zoom = 1.4;
+    scene.box3dPerspective = 0.75;
+    const box = new Box3DObject(game, 'box');
+    Object.assign(box, {
+      x: 25,
+      y: 30,
+      z: 15,
+      rotationX: 17,
+      rotationY: -11,
+      rotationZ: 8,
+      bottomWidth: 90,
+      topWidth: 75,
+      bottomDepth: 80,
+      topDepth: 70,
+      height: 110,
+    });
+    scene.addEntity(box);
+    const face = new QuadObject(game, 'box-face');
+    face.box3dFaceIndex = 3;
+    face.spatial = { parentNodeId: box.name, relation: 'in' };
+    scene.addEntity(face);
+    box.syncFaces(scene);
+    const focalLength = getMirrorFrameFocalLength(face, scene)!;
+    const view = {
+      center: { x: 320, y: 180 },
+      camera: { x: 12, y: -7 },
+      zoom: 1.4,
+      focalLength,
+    };
+    const corners = captureBox3DMirrorFrameCorners(face, scene, view)!;
+    expect(corners).toHaveLength(4);
+    expect(corners.map(({ screen }) => screen)).toEqual(
+      face.vertices.map((vertex) => ({
+        x: view.center.x + view.zoom * (vertex.x - view.camera.x),
+        y: view.center.y + view.zoom * (vertex.y - view.camera.y),
+      }))
+    );
+    for (const corner of corners) {
+      const projected = projectCanvasParallaxPoint(
+        corner.point,
+        view.center,
+        view.zoom,
+        view.focalLength
+      )!;
+      expect(projected.x).toBeCloseTo(corner.screen.x);
+      expect(projected.y).toBeCloseTo(corner.screen.y);
+    }
+    expect(captureMirrorFrameCorners(face, view, scene)).toEqual(corners);
+    expect(captureBox3DMirrorFrameCorners(face, scene, { ...view, zoom: 1 })).toBeNull();
+
+    const faceIndices = BOX3D_FACE_VERTICES[3];
+    const uvIndices = BOX3D_FACE_UV_VERTICES[3];
+    const focal = getBox3DProjectionFocal(scene.camera, scene.opticalZoom);
+    const world = box.getWorldVertices();
+    expect(corners.map(({ p }) => p)).toEqual(
+      uvIndices.map(
+        (index) => projectBox3DPoint(world[index], scene.camera, scene.box3dPerspective, focal).p
+      )
+    );
+    expect(faceIndices).toEqual([1, 5, 6, 2]);
+    expect(uvIndices).toEqual([1, 2, 6, 5]);
+    scene.box3dPerspective = 0;
+    expect(getMirrorFrameFocalLength(face, scene)).toBeNull();
+    expect(captureBox3DMirrorFrameCorners(face, scene, view)).toBeNull();
   });
 });

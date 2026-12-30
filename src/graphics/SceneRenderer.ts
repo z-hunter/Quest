@@ -15,7 +15,7 @@ import { resolveVisualMods } from '../systems/VisualModSystem';
 import type { VisualValues } from '../systems/VisualModTypes';
 import { getStaticImageCacheToken } from './staticImageCache';
 import { MirrorRenderer } from './MirrorRenderer';
-import { captureMirrorFrameCorners } from './MirrorFrame';
+import { captureMirrorFrameCorners, getMirrorFrameFocalLength } from './MirrorFrame';
 import { resolveMirrorOpticalPlane, resolveMirrorViewport } from './MirrorViewport';
 import type { MirrorComponent } from '../systems/ComponentSystem';
 
@@ -430,6 +430,7 @@ export class SceneRenderer {
       center: { x: ctx.canvas.width / 2, y: ctx.canvas.height / 2 },
       camera: { x: scene.camera.x, y: scene.camera.y },
       zoom: scene.camera.zoom,
+      focalLength: getMirrorFrameFocalLength(host, scene) ?? undefined,
     };
     const viewport = resolveMirrorViewport(component, scene, view);
     const carrier = captureMirrorFrameCorners(host, view);
@@ -490,9 +491,11 @@ export class SceneRenderer {
     }
     const diagnostics = this.mirrorRenderer.getDiagnostics(host);
     const summary = viewport
-      ? diagnostics
-        ? `Mirror ${diagnostics.drawnCount}/${diagnostics.candidateCount} drawn · ${diagnostics.targetPixels} px · ${diagnostics.cacheSkips} skips`
-        : 'Mirror viewport valid · waiting for render diagnostics'
+      ? diagnostics?.failureReason
+        ? `Mirror render failed: ${diagnostics.failureReason}`
+        : diagnostics
+          ? `Mirror ${diagnostics.drawnCount}/${diagnostics.candidateCount} drawn · ${diagnostics.targetPixels} px · ${diagnostics.cacheSkips} skips`
+          : 'Mirror viewport valid · waiting for render diagnostics'
       : 'Mirror viewport invalid · host visual fallback';
     ctx.fillStyle = '#ff8a24';
     ctx.fillText(summary, 8, 18);
@@ -744,6 +747,15 @@ export class SceneRenderer {
         .filter((fragment) => fragment.entity)
         .map((fragment) => [fragment.entity!.name, fragment])
     );
+    const mirrorFaces = new Set(
+      staticFragments
+        .filter((fragment) =>
+          fragment.quad.components?.some(
+            (component) => component.type === 'Mirror' && component.enabled !== false
+          )
+        )
+        .map((fragment) => fragment.quad)
+    );
     const bspFragmentsCount = staticFragments.length + attachedFragments.length;
     const visibleFacesCount = staticFaces.length + attachedFaces.length;
 
@@ -831,7 +843,8 @@ export class SceneRenderer {
           attachedFaces.some(
             (face) => face.entity?.name === name && (face.entity as any).state === 'walk'
           )
-        )
+        ) &&
+        mirrorFaces.size === 0
       ) {
         this.renderStaticFaceBitmapFragments(
           ctx,
@@ -887,6 +900,35 @@ export class SceneRenderer {
       };
 
       for (const fragment of fragments) {
+        if (
+          mirrorFaces.has(fragment.quad) &&
+          fragment.quad.components?.some(
+            (component) => component.type === 'Mirror' && component.enabled !== false
+          )
+        ) {
+          if (!flushStaticFragments()) {
+            releaseAcquiredCanvases();
+            this.box3dLayerDiagnostics.set(layer, {
+              layer,
+              cached: false,
+              fallbackReason:
+                staticBitmapCount >= MAX_RETAINED_BITMAP_COMMANDS_PER_LAYER
+                  ? 'retained bitmap command limit exceeded'
+                  : 'unavailable canvas',
+              visibleFacesCount,
+              bspFragmentsCount,
+              staticBitmapCommandsCount: 0,
+              surfaceEntityCommandsCount: fragments.filter((item) => item.entity).length,
+              commandSequence: fragments.map((item) => item.entity?.name || item.quad.name),
+              commandSequenceSummary: fragments
+                .map((item) => item.entity?.name || item.quad.name)
+                .join(' → '),
+            });
+            return false;
+          }
+          commands.push({ fragment });
+          continue;
+        }
         if (!fragment.entity) {
           pendingStaticFragments.push(fragment);
           continue;
@@ -965,10 +1007,18 @@ export class SceneRenderer {
 
     for (const command of cached!.commands) {
       if (command.canvas) ctx.drawImage(command.canvas, 0, 0);
-      else if (command.fragment?.entity) {
+      else if (
+        command.fragment &&
+        (command.fragment.entity ||
+          command.fragment.quad.components?.some(
+            (component) => component.type === 'Mirror' && component.enabled !== false
+          ))
+      ) {
         const fragment = command.fragment.fragmented
           ? command.fragment
-          : dynamicFragments.get(command.fragment.entity.name) || command.fragment;
+          : command.fragment.entity
+            ? dynamicFragments.get(command.fragment.entity.name) || command.fragment
+            : command.fragment;
         this.renderBox3DFragment(ctx, fragment, scene, halfW, halfH, command.fragment.fragmented);
       }
     }
@@ -996,6 +1046,9 @@ export class SceneRenderer {
           fragment.entity?.name || '',
           ...(mods ? Object.values(mods) : []),
           quad.name,
+          quad.components?.some(
+            (component) => component.type === 'Mirror' && component.enabled !== false
+          ),
           quad.spriteName,
           quad.image?.complete,
           quad.image?.naturalWidth,
@@ -1038,6 +1091,23 @@ export class SceneRenderer {
     clipEntity = true
   ): void {
     const entity = fragment.entity || fragment.quad;
+    const mirrorHost = fragment.entity || fragment.quad;
+    const mirror = mirrorHost.components?.find(
+      (component) => component.type === 'Mirror' && component.enabled !== false
+    );
+    if (mirror?.type === 'Mirror') {
+      const clipPolygon = fragment.projected.map((point) => ({
+        x: halfW + (point.x - scene.camera.x) * scene.camera.zoom,
+        y: halfH + (point.y - scene.camera.y) * scene.camera.zoom,
+      }));
+      if (
+        this.mirrorRenderer.draw(ctx, scene, mirrorHost, mirror, this.visualMods, {
+          frameId: this.box3dRenderFrame,
+          ...(!fragment.entity ? { clipPolygon } : {}),
+        })
+      )
+        return;
+    }
     const profileStarted = this.box3dProfile.enabled ? performance.now() : 0;
     if (this.box3dProfile.enabled) {
       this.box3dProfile.fragmentRenderCalls++;

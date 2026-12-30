@@ -1,6 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 import { QuadObject } from '../../src/entities/QuadObject';
+import { Box3DObject } from '../../src/entities/Box3DObject';
 import { MirrorRenderer } from '../../src/graphics/MirrorRenderer';
+import { getMirrorApproachAxis } from '../../src/graphics/MirrorCommands';
+import {
+  captureMirrorFrameCorners,
+  getMirrorFrameFocalLength,
+  type MirrorFrameView,
+} from '../../src/graphics/MirrorFrame';
+import * as mirrorFrame from '../../src/graphics/MirrorFrame';
+import {
+  resolveMirrorOpticalPlane,
+  resolveMirrorViewport,
+} from '../../src/graphics/MirrorViewport';
+import { getSignedDistanceToPlane } from '../../src/utils/MirrorMath';
 import type { MirrorDrawCommand } from '../../src/graphics/MirrorCommands';
 import type { MirrorComponent } from '../../src/systems/ComponentSystem';
 import type { VisualValues } from '../../src/systems/VisualModTypes';
@@ -137,6 +150,132 @@ function createMirrorFixture() {
 }
 
 describe('MirrorRenderer', () => {
+  it('passes each Box3D host focal length into its local frame and cache signature', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.box3dPerspective = 1.5;
+    fixture.scene.camera.zoom = 1.25;
+    const box = new Box3DObject(fixture.game, 'box');
+    const host = new QuadObject(fixture.game, 'box_face');
+    host.box3dFaceIndex = 0;
+    host.spatial = { parentNodeId: box.name, relation: 'in' };
+    fixture.scene.addEntity(box as any);
+    fixture.scene.addEntity(host);
+    box.syncFaces(fixture.scene);
+    const component: MirrorComponent = {
+      type: 'Mirror',
+      viewport: { kind: 'linked', targetName: host.name },
+      vertexMap: [0, 1, 2, 3],
+      heightOffset: 0,
+      reflectActors: true,
+      reflectStatics: true,
+      reflectQuads: true,
+      renderScale: 1,
+      updateMode: 'onChange',
+    };
+    host.components = [component];
+    vi.spyOn(host, 'render').mockImplementation(() => undefined);
+    const backing = createTarget();
+    const sourceRenderer = { render: vi.fn() };
+    const renderer = new MirrorRenderer({ createCanvas: () => backing.canvas, sourceRenderer });
+    const main = new TestContext(640, 480);
+    const capture = vi.spyOn(mirrorFrame, 'captureMirrorFrameCorners');
+
+    try {
+      expect(
+        renderer.draw(main as unknown as CanvasRenderingContext2D, fixture.scene, host, component)
+      ).toBe(true);
+      const boxFocal = getMirrorFrameFocalLength(host, fixture.scene)!;
+      expect(capture.mock.calls.some(([, view]) => view.focalLength === boxFocal)).toBe(true);
+      expect(sourceRenderer.render).toHaveBeenCalledOnce();
+
+      fixture.scene.opticalZoom = true;
+      box.syncFaces(fixture.scene);
+      expect(
+        renderer.draw(main as unknown as CanvasRenderingContext2D, fixture.scene, host, component)
+      ).toBe(true);
+      expect(capture.mock.calls.some(([, view]) => view.focalLength === boxFocal)).toBe(true);
+      expect(
+        capture.mock.calls.some(
+          ([, view]) => view.focalLength === getMirrorFrameFocalLength(host, fixture.scene)
+        )
+      ).toBe(true);
+      expect(sourceRenderer.render).toHaveBeenCalledTimes(2);
+    } finally {
+      capture.mockRestore();
+    }
+  });
+
+  it('preserves the Box3D viewport approach angle under a shared group rotation', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.box3dPerspective = 1.5;
+    fixture.scene.camera.zoom = 1.25;
+    const boxes = [
+      new Box3DObject(fixture.game, 'mirror_box'),
+      new Box3DObject(fixture.game, 'view_box'),
+    ];
+    boxes[0].x = -28;
+    boxes[0].rotationX = 12;
+    boxes[0].rotationY = 18;
+    boxes[0].rotationZ = -7;
+    boxes[1].x = 30;
+    boxes[1].z = 14;
+    boxes[1].rotationX = -9;
+    boxes[1].rotationY = -16;
+    boxes[1].rotationZ = 11;
+    const faces = boxes.map((box, boxIndex) => {
+      fixture.scene.addEntity(box as any);
+      const face = new QuadObject(fixture.game, `box_${boxIndex}_face_0`);
+      face.box3dFaceIndex = 0;
+      face.spatial = { parentNodeId: box.name, relation: 'in' };
+      fixture.scene.addEntity(face);
+      box.syncFaces(fixture.scene);
+      return face;
+    });
+    const [host, viewportTarget] = faces;
+    const component: MirrorComponent = {
+      type: 'Mirror',
+      viewport: { kind: 'linked', targetName: viewportTarget.name },
+      approachAxis: 'viewportU',
+      vertexMap: [0, 1, 2, 3],
+      heightOffset: 0,
+      reflectActors: true,
+      reflectStatics: true,
+      reflectQuads: true,
+      renderScale: 1,
+      updateMode: 'everyFrame',
+    };
+    host.components = [component];
+    const view: MirrorFrameView = {
+      center: { x: 320, y: 180 },
+      camera: { x: fixture.scene.camera.x, y: fixture.scene.camera.y },
+      zoom: fixture.scene.camera.zoom,
+      focalLength: getMirrorFrameFocalLength(host, fixture.scene)!,
+    };
+    const measure = () => {
+      const aperture = captureMirrorFrameCorners(host, view, fixture.scene)!;
+      const optical = resolveMirrorOpticalPlane(component, host, aperture, fixture.scene, view)!;
+      const viewport = resolveMirrorViewport(component, fixture.scene, view)!;
+      const axis = getMirrorApproachAxis(component, viewport, optical.plane, true)!;
+      const axisLength = Math.hypot(axis.x, axis.y, axis.z);
+      const normal = optical.plane.normal;
+      const normalLength = Math.hypot(normal.x, normal.y, normal.z);
+      const signedAngle =
+        (axis.x * normal.x + axis.y * normal.y + axis.z * normal.z) / (axisLength * normalLength);
+      expect(getSignedDistanceToPlane({ x: 0, y: 0, z: 0 }, optical.plane)!).toBeGreaterThan(0);
+      return Math.abs(signedAngle);
+    };
+    const before = measure();
+    for (const [direction, degrees] of [
+      [{ x: 1, y: 0, z: 0 }, 17],
+      [{ x: 0, y: 1, z: 0 }, -23],
+      [{ x: 0, y: 0, z: 1 }, 11],
+    ] as const) {
+      for (const box of boxes) box.rotateAroundWorldAxis({ x: 0, y: 0, z: 0 }, direction, degrees);
+      for (const box of boxes) box.syncFaces(fixture.scene);
+      expect(measure()).toBeCloseTo(before, 8);
+    }
+  });
+
   it('draws neutral base, source, overlay, then one bounded composite without mutation', () => {
     const { scene, host, component } = createMirrorFixture();
     host.blendMode = 'screen';
@@ -232,6 +371,7 @@ describe('MirrorRenderer', () => {
     expect(
       unavailable.draw(main as unknown as CanvasRenderingContext2D, scene, host, component)
     ).toBe(false);
+    expect(unavailable.getDiagnostics(host)?.failureReason).toBe('target-unavailable');
     expect(main.calls).toEqual([]);
     expect(sourceRenderer.render).not.toHaveBeenCalled();
 
@@ -262,6 +402,7 @@ describe('MirrorRenderer', () => {
     expect(
       noCanvas.draw(main as unknown as CanvasRenderingContext2D, scene, host, invalidComponent)
     ).toBe(false);
+    expect(noCanvas.getDiagnostics(host)?.failureReason).toBe('invalid-frame');
     expect(main.calls).toEqual([]);
     expect(shouldNotAllocate).not.toHaveBeenCalled();
     host.components = originalComponents;
@@ -295,6 +436,7 @@ describe('MirrorRenderer', () => {
       updates: 1,
       cacheSkips: 1,
       targetPixels: 150 * 113,
+      failureReason: null,
     });
 
     host.x += 1;

@@ -1,11 +1,11 @@
 ---
 id: TASK-18.2
 title: 'Mirror B: geometry, viewport and reflection pass'
-status: In Progress
+status: Done
 assignee:
   - '@codex'
 created_date: '2026-12-19T02:13:25Z'
-updated_date: '2026-12-30T01:44:25Z'
+updated_date: '2026-12-30T02:58:08Z'
 labels: []
 dependencies:
   - TASK-18.1
@@ -63,6 +63,13 @@ modified_files:
   - tests/graphics/mirror-commands-extra.test.ts
   - public/scenes/wtest.json
   - src/graphics/MirrorFrame.ts
+  - src/graphics/MirrorViewport.ts
+  - src/graphics/SceneRenderer.ts
+  - tests/browser/mirror-probe.ts
+  - tests/graphics/mirror-renderer.test.ts
+  - tests/graphics/scene-renderer.test.ts
+  - tests/scene/scene-mirror-serialization.test.ts
+  - tests/editor/mirror-transfer.test.ts
 parent_task_id: TASK-18
 ordinal: 12000
 ---
@@ -77,8 +84,8 @@ Stage B: create the first geometrically consistent reflection, using a finite au
 <!-- AC:BEGIN -->
 - [x] #1 Automated math tests cover plane and reflection, aperture clipping, source overlap, winding, vertex mapping, invalid depths, nonplanarity and degenerate cases.
 - [x] #2 Manual and linked viewports select partially overlapping eligible sources including off-screen objects; excluded, hidden, behind-plane, helper and recursive sources are handled as specified.
-- [ ] #3 Static, textured or filled Quad and an Actor billboard appear on wall, floor and oblique mirrors with correct clipping, ordering and camera pan/zoom, without simulation mutation.
-- [ ] #4 Invalid or unsupported geometry produces a safe host fallback and diagnostic; no full scene render recursion or unbounded allocation occurs.
+- [x] #3 Static, textured or filled Quad and an Actor billboard appear on wall, floor and oblique mirrors with correct clipping, ordering and camera pan/zoom, without simulation mutation.
+- [x] #4 Invalid or unsupported geometry produces a safe host fallback and diagnostic; no full scene render recursion or unbounded allocation occurs.
 <!-- AC:END -->
 
 ## Implementation Plan
@@ -121,4 +128,14 @@ Authored viewport approach-axis mode supports pseudo-perspective scenes without 
 Curated Mirror Groma ownership and relationships under Scene model and rendering.
 
 Verified math, filtering, viewport resolution and overlap in the 154-test focused run. Chromium mirror-probe passed Static/Actor wall reflection, pan/zoom, occlusion and floor/oblique Quad aperture probes. Remaining: full source matrix on floor/oblique hosts and explicit invalid geometry diagnostics (current fallback returns false without an error reason).
+
+AC4 verified: the 16-file focused Mirror graphics/editor/serialization suite passed 114 tests. MirrorRenderer tests assert stable per-host failureReason codes for unavailable render targets and invalid frames, plus successful-cache diagnostics; SceneRenderer test asserts that a failure code is visible in the selected-host overlay. Existing crop tests cover bounded target sizing, and candidate/render tests cover recursive Mirror exclusion and fallback behavior. AC3 and task status remain unchanged pending browser verification.
+
+AC3 verified by the Chromium mirror probe: isolated-source and direct-subtraction passes; wall Actor 242 pixels, filled Quad 256, textured Quad 256; wall pan samples 496/552/552; floor Static 21, Actor 782, filled Quad 184, textured Quad 185; oblique Static 5, Actor 26, filled Quad 449, textured Quad 487. Floor Actor had 41 center-sampled pixels outside the aperture with maximum center distance 0.0173 px, within the 1 px edge tolerance; oblique had 0 outside. Foreground occlusion produced green=0, red=56816. Source state remained immutable. Final verification: 23 focused files passed 166 tests and npm run typecheck passed.
 <!-- SECTION:NOTES:END -->
+
+## Final Summary
+
+<!-- SECTION:FINAL_SUMMARY:BEGIN -->
+Completed Mirror geometry, viewport selection, reflection rendering, cache diagnostics, and browser validation. Wall, floor, and oblique fixtures verified reflected Static, Actor, filled Quad, and textured Quad pixels; pan behavior, aperture containment, foreground occlusion, direct-subtraction isolation, and source-state immutability were checked. Invalid input reports stable per-host failure reasons and falls back safely. Verification passed across 23 focused test files (166 tests) and typecheck.
+<!-- SECTION:FINAL_SUMMARY:END -->

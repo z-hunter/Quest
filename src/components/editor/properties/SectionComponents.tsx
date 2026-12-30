@@ -6,6 +6,7 @@ import { SceneObject } from '../../../entities/SceneObject';
 import { Actor } from '../../../entities/Actor';
 import { Entity, isStaticEntityType } from '../../../entities/Entity';
 import { captureMirrorFrameCorners } from '../../../graphics/MirrorFrame';
+import { getMirrorViewportReferenceWarning } from '../../../graphics/MirrorViewport';
 import { VISUAL_VALUE_KEYS } from '../../../systems/VisualModTypes';
 import { StateEventSystem } from '../../../systems/StateEventSystem';
 import {
@@ -753,6 +754,10 @@ export const SectionComponents: React.FC = () => {
                 )
                 .map((entity: Entity) => ({ value: entity.name, label: entity.name }))
             : [];
+        const mirrorReferenceWarning =
+          comp.type === 'Mirror' && o instanceof Entity && o.scene
+            ? getMirrorViewportReferenceWarning(comp, o.scene)
+            : null;
         const mirrorTargetPicker = (target: { targetName: string }) => (
           <Select
             filterable
@@ -1119,15 +1124,7 @@ export const SectionComponents: React.FC = () => {
                     </React.Fragment>
                   ))
                 )}
-                {o instanceof Entity &&
-                  o.scene &&
-                  ((comp.viewport?.kind === 'linked' &&
-                    !o.scene.findEntity(comp.viewport.targetName ?? '', true)) ||
-                    (comp.viewport?.kind === 'manual' &&
-                      comp.viewport.vertices?.some(
-                        (v: any) =>
-                          v.binding && !o.scene?.findEntity(v.binding.targetName ?? '', true)
-                      ))) && <div className="e-label">Mirror viewport target was not found.</div>}
+                {mirrorReferenceWarning && <div className="e-label">{mirrorReferenceWarning}</div>}
                 {comp.viewport?.kind === 'manual' &&
                   comp.viewport.vertices?.some((v: any) => v.binding) && (
                     <div className="e-row">

@@ -43,7 +43,7 @@ export const BOX3D_FACE_VERTICES = [
   [3, 7, 4, 0],
 ] as const;
 
-const BOX3D_FACE_UV_VERTICES = [
+export const BOX3D_FACE_UV_VERTICES = [
   [3, 2, 1, 0],
   [4, 5, 6, 7],
   [0, 1, 5, 4],

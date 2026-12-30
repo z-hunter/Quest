@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { Box3DObject } from '../../src/entities/Box3DObject';
 import { Entity } from '../../src/entities/Entity';
 import { QuadObject } from '../../src/entities/QuadObject';
-import { buildMirrorCommands } from '../../src/graphics/MirrorCommands';
+import { buildMirrorCommands, getMirrorApproachAxis } from '../../src/graphics/MirrorCommands';
 import type { MirrorComponent } from '../../src/systems/ComponentSystem';
 import { createSceneFixture } from '../fixtures/sceneFactory';
 
@@ -28,6 +29,64 @@ function createMirror() {
 }
 
 describe('buildMirrorCommands ordering and invalid geometry', () => {
+  it('keeps viewport-axis Y only for Box3D hosts', () => {
+    const component = { type: 'Mirror', approachAxis: 'viewportV' } as MirrorComponent;
+    const corners = [
+      { point: { x: 0, y: 0, z: 1 }, screen: { x: 0, y: 0 }, p: 1 },
+      { point: { x: 10, y: 2, z: 1 }, screen: { x: 10, y: 2 }, p: 1 },
+      { point: { x: 10, y: 12, z: 2 }, screen: { x: 10, y: 12 }, p: 1 },
+      { point: { x: -3, y: 20, z: 8 }, screen: { x: -3, y: 20 }, p: 1 },
+    ];
+    const plane = { point: { x: 0, y: 0, z: 5 }, normal: { x: 0, y: 0, z: 1 } };
+    expect(getMirrorApproachAxis(component, corners, plane)).toEqual({ x: -3, y: 0, z: 7 });
+    expect(getMirrorApproachAxis(component, corners, plane, true)).toEqual({
+      x: -3,
+      y: 20,
+      z: 7,
+    });
+  });
+
+  it('builds a Box3D face host aperture from its current physical geometry', () => {
+    const { game, scene } = createSceneFixture();
+    scene.camera.x = 0;
+    scene.camera.y = 0;
+    scene.camera.zoom = 1;
+    const box = new Box3DObject(game, 'box');
+    Object.assign(box, {
+      x: 0,
+      y: 0,
+      z: 30,
+      rotationX: 12,
+      rotationY: 18,
+      rotationZ: -5,
+    });
+    scene.addEntity(box);
+    const host = new QuadObject(game, 'box-face');
+    host.box3dFaceIndex = 3;
+    host.spatial = { parentNodeId: box.name, relation: 'in' };
+    const component: MirrorComponent = {
+      type: 'Mirror',
+      viewport: { kind: 'linked', targetName: host.name },
+      vertexMap: [0, 1, 2, 3],
+      reflectActors: true,
+      reflectStatics: true,
+      reflectQuads: true,
+      renderScale: 1,
+      updateMode: 'everyFrame',
+    };
+    host.components = [component];
+    scene.addEntity(host);
+    box.syncFaces(scene);
+    const frame = buildMirrorCommands(scene, host, component, view);
+    expect(frame).not.toBeNull();
+    expect(frame?.aperture.map(({ screen }) => screen)).toEqual(
+      host.vertices.map((vertex) => ({
+        x: view.center.x + (vertex.x - view.camera.x),
+        y: view.center.y + (vertex.y - view.camera.y),
+      }))
+    );
+  });
+
   it('resolves two views of the same Actor without changing its direction', () => {
     const { game, scene, host, component } = createMirror();
     const other = new Entity(game, 0, 100, 400, 400, 'second');

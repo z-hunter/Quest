@@ -11,6 +11,7 @@ import {
 import { createSceneFixture } from '../fixtures/sceneFactory';
 import * as staticImages from '../../src/graphics/staticImageCache';
 import { MirrorRenderer } from '../../src/graphics/MirrorRenderer';
+import { MirrorSourceRenderer } from '../../src/graphics/MirrorSourceRenderer';
 
 function createMockContext(canvas = { width: 800, height: 600 }) {
   return {
@@ -50,6 +51,8 @@ function createMockContext(canvas = { width: 800, height: 600 }) {
     fill: vi.fn(),
     fillRect: vi.fn(),
     stroke: vi.fn(),
+    arc: vi.fn(),
+    fillText: vi.fn(),
   } as unknown as CanvasRenderingContext2D;
 }
 
@@ -860,6 +863,149 @@ describe('SceneRenderer Quad depth sorting', () => {
 });
 
 describe('Mirror scene integration', () => {
+  it('renders a Box3D Mirror face once per frame and composites each split fragment', () => {
+    const fixture = createSceneFixture();
+    const boxes: Box3DObject[] = [];
+    const faces: QuadObject[] = [];
+    for (const [name, x, rotationY] of [
+      ['box_a', -25, 25],
+      ['box_b', 25, -25],
+    ] as const) {
+      const box = new Box3DObject(fixture.game, name);
+      box.x = x;
+      box.rotationY = rotationY;
+      boxes.push(box);
+      fixture.scene.addEntity(box as any);
+      for (let index = 0; index < 6; index++) {
+        const face = new QuadObject(fixture.game, `${name}_face_${index}`);
+        face.box3dFaceIndex = index;
+        face.spatial = { parentNodeId: name, relation: 'in' };
+        faces.push(face);
+        fixture.scene.addEntity(face);
+      }
+    }
+    const host = faces[0];
+    host.components = [
+      {
+        type: 'Mirror',
+        viewport: { kind: 'linked', targetName: host.name },
+        vertexMap: [0, 1, 2, 3],
+        heightOffset: 0,
+        reflectActors: true,
+        reflectStatics: true,
+        reflectQuads: true,
+        renderScale: 1,
+        updateMode: 'everyFrame',
+      } as any,
+    ];
+    boxes[0].syncFaces(fixture.scene);
+    const prop = new Entity(fixture.game, 0, 0, 18, 18, 'attached_prop');
+    (prop as any).__box3dSurfaceAnchor = createBox3DSurfaceAnchor(
+      fixture.scene,
+      host,
+      prop,
+      0.5,
+      0.5
+    );
+    fixture.scene.addEntity(prop);
+    const renderer = new SceneRenderer(fixture.game);
+    const sourceRender = vi.spyOn(MirrorSourceRenderer.prototype, 'render');
+    const compositeOriginal = (MirrorRenderer.prototype as any).composite;
+    const composite = vi
+      .spyOn(MirrorRenderer.prototype as any, 'composite')
+      .mockImplementation(function (this: MirrorRenderer, ...args: any[]) {
+        return compositeOriginal.apply(this, args);
+      });
+    const createElement = vi.fn(() => {
+      const canvas = { width: 0, height: 0 } as HTMLCanvasElement;
+      const context = createMockContext(canvas);
+      (canvas as any).getContext = vi.fn(() => context);
+      return canvas;
+    });
+    vi.stubGlobal('document', { createElement });
+    const renderedHostFragments: unknown[] = [];
+    const renderedPropFragments: unknown[] = [];
+    const renderFragmentOriginal = (renderer as any).renderBox3DFragment.bind(renderer);
+    const renderFragment = vi
+      .spyOn(renderer as any, 'renderBox3DFragment')
+      .mockImplementation((ctx, fragment, scene, halfW, halfH, clipEntity) => {
+        if (fragment.quad === host) {
+          if (fragment.entity === prop) renderedPropFragments.push(fragment);
+          else renderedHostFragments.push(fragment);
+        }
+        return renderFragmentOriginal(ctx, fragment, scene, halfW, halfH, clipEntity);
+      });
+    try {
+      renderer.render(createMockContext(), fixture.scene);
+      expect(renderedHostFragments.length).toBeGreaterThan(1);
+      expect(renderedPropFragments.length).toBeGreaterThan(0);
+      expect(sourceRender).toHaveBeenCalledOnce();
+      expect(composite).toHaveBeenCalledTimes(renderedHostFragments.length);
+      expect(composite.mock.calls.every((call) => call[7]?.length > 2)).toBe(true);
+      const firstFragment = renderedHostFragments[0] as {
+        projected: Array<{ x: number; y: number }>;
+      };
+      expect(composite.mock.calls[0][7]).toEqual(
+        firstFragment.projected.map((point) => ({
+          x: 400 + (point.x - fixture.scene.camera.x) * fixture.scene.camera.zoom,
+          y: 300 + (point.y - fixture.scene.camera.y) * fixture.scene.camera.zoom,
+        }))
+      );
+
+      boxes[0].x += 12;
+      renderer.render(createMockContext(), fixture.scene);
+      expect(sourceRender).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+      composite.mockRestore();
+      sourceRender.mockRestore();
+      renderFragment.mockRestore();
+    }
+  });
+
+  it('shows the last Mirror render failure reason in the selected-host overlay', () => {
+    const fixture = createSceneFixture();
+    const target = new QuadObject(fixture.game, 'mirror_viewport');
+    const host = new Entity(fixture.game, 0, 0, 20, 20, 'mirror_host');
+    host.components = [
+      {
+        type: 'Mirror',
+        viewport: { kind: 'linked', targetName: target.name },
+        vertexMap: [0, 1, 2, 3],
+        heightOffset: 0,
+        reflectActors: true,
+        reflectStatics: true,
+        reflectQuads: true,
+        renderScale: 1,
+        updateMode: 'everyFrame',
+      } as any,
+    ];
+    fixture.scene.addEntity(target);
+    fixture.scene.addEntity(host);
+    fixture.game.editor = { enabled: true, selectedObject: host };
+    const draw = vi.spyOn(MirrorRenderer.prototype, 'draw').mockReturnValue(false);
+    const diagnostics = vi.spyOn(MirrorRenderer.prototype, 'getDiagnostics').mockReturnValue({
+      updates: 1,
+      lastCpuMs: 0,
+      candidateCount: 0,
+      drawnCount: 0,
+      targetPixels: 0,
+      cacheSkips: 0,
+      failureReason: 'target-unavailable',
+    });
+    const hostRender = vi.spyOn(host, 'render').mockImplementation(() => {});
+    try {
+      const ctx = createMockContext();
+      new SceneRenderer(fixture.game).render(ctx, fixture.scene);
+      expect(ctx.fillText).toHaveBeenCalledWith('Mirror render failed: target-unavailable', 8, 18);
+      expect(ctx.arc).toHaveBeenCalled();
+    } finally {
+      hostRender.mockRestore();
+      diagnostics.mockRestore();
+      draw.mockRestore();
+    }
+  });
+
   it('composites at the host painter position, falls back on failure, and releases removed hosts', () => {
     const fixture = createSceneFixture();
     const host = new QuadObject(fixture.game, 'mirror');

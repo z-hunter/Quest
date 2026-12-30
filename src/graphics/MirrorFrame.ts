@@ -9,6 +9,13 @@ import {
 import { getMirrorPolygonTolerance } from './MirrorPlaneSide';
 import { QuadObject } from '../entities/QuadObject';
 import {
+  BOX3D_FACE_UV_VERTICES,
+  BOX3D_FACE_VERTICES,
+  getBox3DProjectionFocal,
+  projectBox3DPoint,
+} from '../entities/Box3DObject';
+import {
+  getParallaxFocalLength,
   unprojectCanvasParallaxPoint,
   type Parallax3DPoint,
   type Point2D,
@@ -19,6 +26,7 @@ export interface MirrorFrameView {
   center: Point2D;
   camera: Point2D;
   zoom: number;
+  focalLength?: number;
 }
 
 export interface MirrorFrameCorner {
@@ -27,16 +35,51 @@ export interface MirrorFrameCorner {
   point: Parallax3DPoint;
 }
 
+/** Returns null when Box3D orthographic projection hides the depth needed by Mirror geometry. */
+export function getMirrorFrameFocalLength(host: Entity, scene: Scene): number | null {
+  if (
+    host instanceof QuadObject &&
+    (host.box3dCameraProjected || host.box3dWorldVertices || host.box3dFaceIndex !== undefined)
+  ) {
+    const perspective =
+      Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
+        ? scene.box3dPerspective
+        : 1;
+    // Box3D projection uses p = Fbox / (Fbox + perspective * z). Using
+    // Fframe = Fbox / perspective in the shared parallax frame preserves the
+    // physical Z scale while reproducing the exact Box3D screen projection.
+    return perspective > 0
+      ? getBox3DProjectionFocal(scene.camera, scene.opticalZoom) / perspective
+      : null;
+  }
+  return getParallaxFocalLength();
+}
+
 /** Captures the same four corners that the main pass draws, without changing scene state. */
 export function captureMirrorFrameCorners(
   entity: Entity,
-  view: MirrorFrameView
+  view: MirrorFrameView,
+  scene: Scene | undefined = entity.scene as Scene | undefined
 ): MirrorFrameCorner[] | null {
+  const focalLength = view.focalLength ?? getParallaxFocalLength();
+  if (
+    entity instanceof QuadObject &&
+    (entity.box3dCameraProjected ||
+      entity.box3dWorldVertices ||
+      entity.box3dFaceIndex !== undefined)
+  )
+    return captureBox3DMirrorFrameCorners(entity, scene, view);
   const globalP = entity.parallax ?? 1;
   if (
-    ![view.center.x, view.center.y, view.camera.x, view.camera.y, view.zoom, globalP].every(
-      Number.isFinite
-    ) ||
+    ![
+      view.center.x,
+      view.center.y,
+      view.camera.x,
+      view.camera.y,
+      view.zoom,
+      globalP,
+      focalLength,
+    ].every(Number.isFinite) ||
     view.zoom <= 0 ||
     globalP <= 0 ||
     (entity as Entity & { __box3dSurfaceAnchor?: unknown }).__box3dSurfaceAnchor
@@ -72,9 +115,82 @@ export function captureMirrorFrameCorners(
       x: view.center.x + view.zoom * (vertex.x - view.camera.x * globalP),
       y: view.center.y + view.zoom * (vertex.y - view.camera.y * globalP),
     };
-    const point = unprojectCanvasParallaxPoint({ ...screen, p: vertex.p }, view.center, view.zoom);
+    const point = unprojectCanvasParallaxPoint(
+      { ...screen, p: vertex.p },
+      view.center,
+      view.zoom,
+      focalLength
+    );
     if (!point) return null;
     corners.push({ screen, p: vertex.p, point });
+  }
+  return corners;
+}
+
+/** Captures a Box3D face in the same pseudo-depth frame used by ordinary Mirror geometry. */
+export function captureBox3DMirrorFrameCorners(
+  host: QuadObject,
+  scene: Scene | undefined,
+  view: MirrorFrameView
+): MirrorFrameCorner[] | null {
+  const physical = host.box3dWorldVertices;
+  if (
+    !scene ||
+    !Array.isArray(physical) ||
+    physical.length !== 4 ||
+    !Number.isInteger(host.box3dFaceIndex) ||
+    host.box3dHidden ||
+    host.disabled ||
+    host.visible === false ||
+    scene.camera.x !== view.camera.x ||
+    scene.camera.y !== view.camera.y ||
+    scene.camera.zoom !== view.zoom
+  )
+    return null;
+  const perspective =
+    Number.isFinite(scene.box3dPerspective) && scene.box3dPerspective >= 0
+      ? scene.box3dPerspective
+      : 1;
+  if (perspective <= 0) return null;
+  const focal = getBox3DProjectionFocal(scene.camera, scene.opticalZoom);
+  const frameFocal = view.focalLength ?? focal / perspective;
+  const faceIndices = BOX3D_FACE_VERTICES[host.box3dFaceIndex!];
+  const uvIndices = BOX3D_FACE_UV_VERTICES[host.box3dFaceIndex!];
+  if (!faceIndices || !uvIndices) return null;
+  const projected = uvIndices.map((index) => {
+    const physicalIndex = (faceIndices as readonly number[]).indexOf(index);
+    return physicalIndex < 0
+      ? null
+      : projectBox3DPoint(physical[physicalIndex], scene.camera, perspective, focal);
+  });
+  const visual = host.vertices;
+  if (
+    visual.length !== 4 ||
+    projected.some((point) => !point || ![point.x, point.y, point.p].every(Number.isFinite))
+  )
+    return null;
+
+  const corners: MirrorFrameCorner[] = [];
+  for (let index = 0; index < projected.length; index++) {
+    const corner = projected[index]!;
+    const authored = visual[index];
+    // Near-plane-clamped Box3D faces need BSP fragment geometry, not the uncut face corners.
+    if (
+      Math.hypot(corner.x - authored.x, corner.y - authored.y, corner.p - (authored.p ?? 1)) > 1e-5
+    )
+      return null;
+    const screen = {
+      x: view.center.x + view.zoom * (corner!.x - view.camera.x),
+      y: view.center.y + view.zoom * (corner!.y - view.camera.y),
+    };
+    const point = unprojectCanvasParallaxPoint(
+      { ...screen, p: corner!.p },
+      view.center,
+      view.zoom,
+      frameFocal
+    );
+    if (!point) return null;
+    corners.push({ screen, point, p: corner!.p });
   }
   return corners;
 }
@@ -115,7 +231,12 @@ export function alignMirrorFeet(
 
     // P is proportional to inverse depth, which is linear on a projected triangle.
     const p = w * a.p + u * b.p + v * c.p;
-    let target = unprojectCanvasParallaxPoint({ x, y, p }, view.center, view.zoom);
+    let target = unprojectCanvasParallaxPoint(
+      { x, y, p },
+      view.center,
+      view.zoom,
+      view.focalLength
+    );
     if (!target) return corners;
     const planeNormal = plane.normal;
     const gap = getSignedDistanceToPlane(target, plane);

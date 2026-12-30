@@ -3,6 +3,7 @@ import { Entity } from '../../src/entities/Entity';
 import { SceneRenderer } from '../../src/graphics/SceneRenderer';
 import { QuadObject } from '../../src/entities/QuadObject';
 import { captureMirrorFrameCorners } from '../../src/graphics/MirrorFrame';
+import { buildMirrorCommands } from '../../src/graphics/MirrorCommands';
 import type { MirrorComponent } from '../../src/systems/ComponentSystem';
 import type { Scene } from '../../src/scene/Scene';
 import { createSceneFixture } from '../fixtures/sceneFactory';
@@ -46,6 +47,8 @@ function scanPixels(
   let edgeGreen = 0;
   let yellow = 0;
   let red = 0;
+  let cyan = 0;
+  let magenta = 0;
   let greenBounds = { left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity };
   for (let y = 0; y < 480; y++) {
     for (let x = 0; x < width; x++) {
@@ -67,9 +70,11 @@ function scanPixels(
       }
       if (r > 180 && g > 180 && b < 50) yellow++;
       if (r > 180 && g < 80 && b < 80) red++;
+      if (g > 150 && b > 150 && r < 80) cyan++;
+      if (r > 150 && b > 150 && g < 100) magenta++;
     }
   }
-  return { green, outsideGreen, edgeGreen, yellow, red, greenBounds };
+  return { green, outsideGreen, edgeGreen, yellow, cyan, magenta, red, greenBounds };
 }
 
 function hostBounds(
@@ -93,12 +98,20 @@ function snapshot(
   host: Entity,
   source: Entity,
   actor: Actor,
-  animator: { currentFrameIndex: number; state: string; direction: string }
+  animator: { currentFrameIndex: number; state: string; direction: string },
+  quads: QuadObject[]
 ) {
   return JSON.stringify({
     camera: { x: camera.x, y: camera.y, zoom: camera.zoom },
     host: host.toJSON(),
     source: source.toJSON(),
+    quads: quads.map((quad) => ({
+      json: quad.toJSON(),
+      vertices: quad.vertices,
+      dynamicCanvasSize: quad.dynamicCanvasSource
+        ? [quad.dynamicCanvasSource.width, quad.dynamicCanvasSource.height]
+        : null,
+    })),
     actor: {
       json: actor.toJSON(),
       direction: actor.direction,
@@ -136,11 +149,12 @@ function runProbe(): ProbeResult {
     heightOffset: 0,
     reflectActors: true,
     reflectStatics: true,
-    reflectQuads: false,
+    reflectQuads: true,
     renderScale: 1,
     updateMode: 'everyFrame',
   };
   host.components = [component];
+  const failures: string[] = [];
 
   const source = new Entity(game, 195, 20, 180, 100, 'green-source');
   source.parallax = 1;
@@ -148,7 +162,7 @@ function runProbe(): ProbeResult {
   source.filled = true;
   source.layer = 0;
 
-  const actor = new Actor(game, -25, 20, 30, 60, 'actor-source');
+  const actor = new Actor(game, -25, 120, 30, 60, 'actor-source');
   actor.parallax = 0.9;
   actor.color = '#ffe000';
   actor.filled = true;
@@ -160,6 +174,45 @@ function runProbe(): ProbeResult {
     getCurrentFrame: () => null,
   };
   actor.animator = animator as any;
+  const wallActor = new Actor(game, -25, 20, 30, 60, 'wall-actor-source');
+  wallActor.parallax = 0.9;
+  wallActor.color = '#ffe000';
+  wallActor.filled = true;
+  wallActor.layer = 0;
+  wallActor.animator = {
+    currentFrameIndex: 0,
+    state: 'idle',
+    direction: 'down',
+    getCurrentFrame: () => null,
+  } as any;
+
+  const filledQuad = new QuadObject(game, 'filled-quad-source');
+  filledQuad.vertices = [
+    { x: -25, y: -25, p: 1 },
+    { x: 25, y: -25, p: 1 },
+    { x: 25, y: 25, p: 1 },
+    { x: -25, y: 25, p: 1 },
+  ];
+  filledQuad.color = '#00d8e8';
+  filledQuad.filled = true;
+  filledQuad.layer = 0;
+
+  const textureCanvas = document.createElement('canvas');
+  textureCanvas.width = 8;
+  textureCanvas.height = 8;
+  const textureContext = textureCanvas.getContext('2d');
+  assert(textureContext, 'Quad texture canvas context is unavailable');
+  textureContext.fillStyle = '#e000d8';
+  textureContext.fillRect(0, 0, 8, 8);
+  const texturedQuad = new QuadObject(game, 'textured-quad-source');
+  texturedQuad.vertices = [
+    { x: -25, y: -25, p: 1 },
+    { x: 25, y: -25, p: 1 },
+    { x: 25, y: 25, p: 1 },
+    { x: -25, y: 25, p: 1 },
+  ];
+  texturedQuad.dynamicCanvasSource = textureCanvas;
+  texturedQuad.layer = 0;
 
   // This same-plane non-source masks the ordinary source draw outside the mirror aperture.
   const sourceMask = new Entity(game, 195, 20, 180, 100, 'source-mask');
@@ -168,23 +221,97 @@ function runProbe(): ProbeResult {
   sourceMask.color = '#101820';
   sourceMask.layer = 1;
 
+  const wallActorMask = new Entity(
+    game,
+    wallActor.x,
+    wallActor.y,
+    wallActor.width + 10,
+    wallActor.height + 10,
+    'wall-actor-mask'
+  );
+  wallActorMask.type = 'ProbeOccluder';
+  wallActorMask.parallax = 0.5;
+  wallActorMask.color = '#101820';
+  wallActorMask.layer = 1;
+
   scene.addEntity(source);
   scene.addEntity(actor);
+  scene.addEntity(wallActor);
+  scene.addEntity(filledQuad);
+  scene.addEntity(texturedQuad);
   scene.addEntity(sourceMask);
+  scene.addEntity(wallActorMask);
   scene.addEntity(host);
 
   const renderer = new SceneRenderer(game);
-  const before = snapshot(scene.camera, host, source, actor, animator);
+  const probeQuads = [filledQuad, texturedQuad];
+  const before = snapshot(scene.camera, host, source, actor, animator, probeQuads);
   const basePixels = renderPixels(ctx, renderer, scene);
   const baseBounds = hostBounds(canvas, scene.camera, host);
   const base = scanPixels(basePixels, canvas.width, baseBounds);
+  const wallMeasure = (
+    only: Entity,
+    predicate: (rgba: Uint8ClampedArray, offset: number) => boolean,
+    bounds = baseBounds
+  ) => {
+    const isolatedComponent = {
+      ...component,
+      reflectActors: only instanceof Actor,
+      reflectStatics: only === source || only === wallActor,
+      reflectQuads: only instanceof QuadObject,
+    };
+    for (const item of [source, actor, wallActor, filledQuad, texturedQuad])
+      item.visible = item === only || item === source;
+    host.components = [isolatedComponent];
+    const beforeRender = JSON.stringify({ camera: scene.camera, source: only.toJSON() });
+    const reflected = renderPixels(ctx, renderer, scene);
+    host.components = [];
+    const direct = renderPixels(ctx, renderer, scene);
+    assert(
+      beforeRender === JSON.stringify({ camera: scene.camera, source: only.toJSON() }),
+      `Wall rendering mutated ${only.name}`
+    );
+    let pixels = 0;
+    for (let y = bounds.top; y < bounds.bottom; y++) {
+      for (let x = bounds.left; x < bounds.right; x++) {
+        const offset = (y * canvas.width + x) * 4;
+        if (predicate(reflected, offset) && !predicate(direct, offset)) pixels++;
+      }
+    }
+    return pixels;
+  };
+  const wallSources = {
+    actor: wallMeasure(
+      wallActor,
+      (data, offset) => data[offset] > 180 && data[offset + 1] > 180 && data[offset + 2] < 50
+    ),
+    filledQuad: wallMeasure(
+      filledQuad,
+      (data, offset) => data[offset + 1] > 150 && data[offset + 2] > 150 && data[offset] < 80
+    ),
+    texturedQuad: wallMeasure(
+      texturedQuad,
+      (data, offset) => data[offset] > 150 && data[offset + 2] > 150 && data[offset + 1] < 100
+    ),
+  };
+  [source, actor, wallActor, filledQuad, texturedQuad].forEach((item) => (item.visible = true));
+  host.components = [component];
+  const wallCandidates =
+    buildMirrorCommands(scene, host, component, {
+      center: { x: canvas.width / 2, y: canvas.height / 2 },
+      camera: { x: scene.camera.x, y: scene.camera.y },
+      zoom: scene.camera.zoom,
+    })?.commands.map(({ source: candidate }) => candidate.name) ?? [];
   window.__MIRROR_PROBE__ = {
     status: 'running',
     checks: { baseline: base, baselineHostBounds: baseBounds },
   };
-  const afterBase = snapshot(scene.camera, host, source, actor, animator);
+  const afterBase = snapshot(scene.camera, host, source, actor, animator, probeQuads);
   assert(base.green > 0, 'No green source pixels were reflected');
-  assert(base.yellow > 0, 'Actor billboard was not reflected');
+  if (!wallSources.actor) failures.push('Wall mirror did not reflect the Actor billboard');
+  if (!wallSources.filledQuad) failures.push('Wall mirror did not reflect the filled Quad source');
+  if (!wallSources.texturedQuad)
+    failures.push('Wall mirror did not reflect the textured Quad source');
   assert(base.outsideGreen === 0, 'Green pixels escaped the mirror aperture');
   assert(base.edgeGreen > 0, 'Expected clipped source pixels at the aperture edge');
   assert(before === afterBase, 'Rendering mutated camera, host/source or actor animator state');
@@ -196,12 +323,37 @@ function runProbe(): ProbeResult {
   // Keep the direct-source mask aligned as the source layer and host layer pan differently.
   sourceMask.x = source.x - camera.x * (source.parallax - sourceMask.parallax);
   sourceMask.y = source.y - camera.y * (source.parallax - sourceMask.parallax);
-  const pannedBefore = snapshot(camera, host, source, actor, animator);
+  wallActorMask.x = wallActor.x - camera.x * (wallActor.parallax - wallActorMask.parallax);
+  wallActorMask.y = wallActor.y - camera.y * (wallActor.parallax - wallActorMask.parallax);
+  const pannedBefore = snapshot(camera, host, source, actor, animator, probeQuads);
   const pannedPixels = renderPixels(ctx, renderer, scene);
   const pannedBounds = hostBounds(canvas, camera, host);
   const panned = scanPixels(pannedPixels, canvas.width, pannedBounds);
-  const pannedAfter = snapshot(camera, host, source, actor, animator);
+  const pannedAfter = snapshot(camera, host, source, actor, animator, probeQuads);
+  const pannedWallSources = {
+    actor: wallMeasure(
+      wallActor,
+      (data, offset) => data[offset] > 180 && data[offset + 1] > 180 && data[offset + 2] < 50,
+      pannedBounds
+    ),
+    filledQuad: wallMeasure(
+      filledQuad,
+      (data, offset) => data[offset + 1] > 150 && data[offset + 2] > 150 && data[offset] < 80,
+      pannedBounds
+    ),
+    texturedQuad: wallMeasure(
+      texturedQuad,
+      (data, offset) => data[offset] > 150 && data[offset + 2] > 150 && data[offset + 1] < 100,
+      pannedBounds
+    ),
+  };
+  [source, actor, wallActor, filledQuad, texturedQuad].forEach((item) => (item.visible = true));
+  host.components = [component];
+  for (const [kind, count] of Object.entries(pannedWallSources)) {
+    if (count === 0) failures.push(`Pan/zoom lost wall ${kind} reflection`);
+  }
   assert(panned.green > 0, 'Reflection disappeared after camera pan/zoom');
+  assert(panned.yellow > 0, 'Actor reflection disappeared after camera pan/zoom');
   assert(
     panned.outsideGreen === 0 &&
       panned.greenBounds.left >= pannedBounds.left &&
@@ -213,43 +365,153 @@ function runProbe(): ProbeResult {
   assert(pannedBefore === pannedAfter, 'Pan/zoom render mutated source or animator state');
 
   const probeQuad = (name: string, vertices: QuadObject['vertices']) => {
+    const sourceTop = name === 'floor-mirror' ? 110 : 160;
+    const sourceLeft = name === 'floor-mirror' ? 155 : 90;
+    const originalSourcePosition = { x: source.x, y: source.y };
+    const originalActorPosition = { x: actor.x, y: actor.y };
+    if (name === 'oblique-mirror') {
+      source.x = 200;
+      source.y = -40;
+      actor.x = -160;
+      actor.y = 80;
+    }
+    filledQuad.vertices = [
+      { x: sourceLeft, y: sourceTop, p: 1 },
+      { x: sourceLeft + 50, y: sourceTop, p: 1 },
+      { x: sourceLeft + 50, y: sourceTop + 50, p: 1 },
+      { x: sourceLeft, y: sourceTop + 50, p: 1 },
+    ];
+    texturedQuad.vertices = filledQuad.vertices.map((vertex) => ({ ...vertex }));
     const quad = new QuadObject(game, name);
     quad.vertices = vertices;
     quad.parallax = 1;
     quad.layer = 2;
-    quad.components = [{ ...component, viewport: { kind: 'linked', targetName: source.name } }];
+    quad.components = [{ ...component, viewport: { kind: 'linked', targetName: quad.name } }];
     scene.addEntity(quad);
-    const reflectedPixels = renderPixels(ctx, renderer, scene);
     const aperture = captureMirrorFrameCorners(quad, {
       center: { x: canvas.width / 2, y: canvas.height / 2 },
       camera: { x: scene.camera.x, y: scene.camera.y },
       zoom: scene.camera.zoom,
     })!.map(({ screen }) => screen);
-    quad.components = [];
-    const directPixels = renderPixels(ctx, renderer, scene);
-    scene.removeEntity(quad);
-    let reflection = 0;
-    let outside = 0;
-    for (let y = 0; y < canvas.height; y++) {
-      for (let x = 0; x < canvas.width; x++) {
-        const offset = (y * canvas.width + x) * 4;
-        const green = (pixels: Uint8ClampedArray) =>
-          pixels[offset + 1] > 180 && pixels[offset] < 50 && pixels[offset + 2] < 100;
-        if (!green(reflectedPixels) || green(directPixels)) continue;
-        reflection++;
-        let inside = false;
-        for (let i = 0, j = aperture.length - 1; i < aperture.length; j = i++) {
-          const a = aperture[i],
-            b = aperture[j];
-          if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x)
-            inside = !inside;
+    const sourceObjects = [source, actor, wallActor, filledQuad, texturedQuad];
+    const originalVisibility = sourceObjects.map((item) => item.visible);
+    const measure = (
+      only: Entity,
+      predicate: (rgba: Uint8ClampedArray, offset: number) => boolean
+    ) => {
+      sourceObjects.forEach((item) => (item.visible = item === only));
+      source.visible = true;
+      const currentComponent = {
+        ...(quad.components[0] as MirrorComponent),
+        reflectActors: only instanceof Actor,
+        reflectStatics: only === source || only === wallActor,
+        reflectQuads: only instanceof QuadObject,
+      };
+      quad.components = [currentComponent];
+      const candidates =
+        buildMirrorCommands(scene, quad, currentComponent, {
+          center: { x: canvas.width / 2, y: canvas.height / 2 },
+          camera: { x: scene.camera.x, y: scene.camera.y },
+          zoom: scene.camera.zoom,
+        })?.commands.map(({ source: candidate }) => candidate.name) ?? [];
+      const candidatePosition = { x: only.x, y: only.y };
+      const beforeRender = JSON.stringify({ camera: scene.camera, source: only.toJSON() });
+      const reflected = renderPixels(ctx, renderer, scene);
+      const afterRender = JSON.stringify({ camera: scene.camera, source: only.toJSON() });
+      quad.components = [];
+      const direct = renderPixels(ctx, renderer, scene);
+      quad.components = [currentComponent];
+      assert(beforeRender === afterRender, `${name} rendering mutated ${only.name}`);
+      let pixels = 0;
+      let outside = 0;
+      let maxOutsideDistance = 0;
+      for (let y = 0; y < canvas.height; y++) {
+        for (let x = 0; x < canvas.width; x++) {
+          const offset = (y * canvas.width + x) * 4;
+          if (predicate(reflected, offset) && !predicate(direct, offset)) {
+            pixels++;
+            let inside = false;
+            let edgeDistance = Infinity;
+            const px = x + 0.5;
+            const py = y + 0.5;
+            for (let i = 0, j = aperture.length - 1; i < aperture.length; j = i++) {
+              const a = aperture[i],
+                b = aperture[j];
+              if (a.y > py !== b.y > py && px < ((b.x - a.x) * (py - a.y)) / (b.y - a.y) + a.x)
+                inside = !inside;
+              const dx = b.x - a.x,
+                dy = b.y - a.y;
+              const t = Math.max(
+                0,
+                Math.min(1, ((px - a.x) * dx + (py - a.y) * dy) / (dx * dx + dy * dy))
+              );
+              edgeDistance = Math.min(
+                edgeDistance,
+                Math.hypot(px - (a.x + t * dx), py - (a.y + t * dy))
+              );
+            }
+            if (!inside) {
+              outside++;
+              maxOutsideDistance = Math.max(maxOutsideDistance, edgeDistance);
+            }
+          }
         }
-        if (!inside) outside++;
       }
+      return { pixels, outside, maxOutsideDistance, candidates, position: candidatePosition };
+    };
+    const staticEvidence = measure(
+      source,
+      (data, offset) => data[offset + 1] > 180 && data[offset] < 50 && data[offset + 2] < 100
+    );
+    const actorEvidence = measure(
+      actor,
+      (data, offset) => data[offset] > 180 && data[offset + 1] > 180 && data[offset + 2] < 50
+    );
+    const filledEvidence = measure(
+      filledQuad,
+      (data, offset) => data[offset + 1] > 150 && data[offset + 2] > 150 && data[offset] < 80
+    );
+    const texturedEvidence = measure(
+      texturedQuad,
+      (data, offset) => data[offset] > 150 && data[offset + 2] > 150 && data[offset + 1] < 100
+    );
+    sourceObjects.forEach((item, index) => (item.visible = originalVisibility[index]));
+    quad.components = [];
+    scene.removeEntity(quad);
+    const evidence = {
+      static: staticEvidence,
+      actor: actorEvidence,
+      filledQuad: filledEvidence,
+      texturedQuad: texturedEvidence,
+      sourcePosition: { x: source.x, y: source.y },
+      actorPosition: { x: actor.x, y: actor.y },
+      filledQuadPosition: filledQuad.vertices[0],
+      texturedQuadPosition: texturedQuad.vertices[0],
+      aperture,
+    };
+    window.__MIRROR_PROBE__ = {
+      status: 'running',
+      checks: { ...(window.__MIRROR_PROBE__?.checks ?? {}), [name]: evidence },
+    };
+    source.x = originalSourcePosition.x;
+    source.y = originalSourcePosition.y;
+    actor.x = originalActorPosition.x;
+    actor.y = originalActorPosition.y;
+    if (staticEvidence.pixels === 0)
+      failures.push(`${name} Quad did not reflect the Static source`);
+    if (actorEvidence.pixels === 0)
+      failures.push(`${name} Quad did not reflect the Actor billboard`);
+    if (filledEvidence.pixels === 0)
+      failures.push(`${name} Quad did not reflect the filled Quad source`);
+    if (texturedEvidence.pixels === 0)
+      failures.push(`${name} Quad did not reflect the textured Quad source`);
+    for (const result of [staticEvidence, actorEvidence, filledEvidence, texturedEvidence]) {
+      if (result.maxOutsideDistance > 1)
+        failures.push(
+          `${name} source escaped aperture by ${result.maxOutsideDistance.toFixed(2)}px`
+        );
     }
-    assert(reflection > 0, `${name} Quad did not show a reflected source`);
-    assert(outside <= 8, `${name} reflection escaped its Quad aperture at ${outside} pixels`);
-    return { reflectedPixels: reflection, outsideAperturePixels: outside, aperture };
+    return evidence;
   };
   const floorEvidence = probeQuad('floor-mirror', [
     { x: -110, y: 80, p: 0.6 },
@@ -282,23 +544,30 @@ function runProbe(): ProbeResult {
   assert(occluded.green === 0, 'Foreground object did not occlude the mirror reflection');
   assert(occluded.red > 0, 'Foreground occluder was not rendered');
 
+  const checks = {
+    baseline: base,
+    baselineHostBounds: baseBounds,
+    wallSources: { ...wallSources, candidates: wallCandidates },
+    pannedZoomed: panned,
+    pannedHostBounds: pannedBounds,
+    pannedWallSources,
+    floorQuad: floorEvidence,
+    obliqueQuad: obliqueEvidence,
+    foregroundOcclusion: occluded,
+    stateUnchanged: true,
+    fixture: {
+      canvas: `${canvas.width}x${canvas.height}`,
+      sourceP: source.parallax,
+      hostP: host.parallax,
+    },
+  };
+  if (failures.length) {
+    window.__MIRROR_PROBE__ = { status: 'failed', checks, error: failures.join('; ') };
+    throw new Error(failures.join('; '));
+  }
   return {
     status: 'passed',
-    checks: {
-      baseline: base,
-      baselineHostBounds: baseBounds,
-      pannedZoomed: panned,
-      pannedHostBounds: pannedBounds,
-      floorQuad: floorEvidence,
-      obliqueQuad: obliqueEvidence,
-      foregroundOcclusion: occluded,
-      stateUnchanged: true,
-      fixture: {
-        canvas: `${canvas.width}x${canvas.height}`,
-        sourceP: source.parallax,
-        hostP: host.parallax,
-      },
-    },
+    checks,
   };
 }
 

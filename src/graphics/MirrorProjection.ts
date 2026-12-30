@@ -15,6 +15,7 @@ const MIN_AXIS_NORMAL_DOT = 0.05;
 export interface MirrorProjectionView {
   readonly center: Point2D;
   readonly zoom: number;
+  readonly focalLength?: number;
 }
 
 export interface ProjectedMirrorPolygon {
@@ -37,9 +38,9 @@ export function projectMirrorSprite(
   reversed: boolean,
   inverted = false
 ): Point2D[] | null {
-  const feet = projectCanvasParallaxPoint(anchor, view.center, view.zoom);
+  const feet = projectCanvasParallaxPoint(anchor, view.center, view.zoom, view.focalLength);
   if (!feet) return null;
-  const scale = (view.zoom * getParallaxFocalLength()) / anchor.z;
+  const scale = (view.zoom * (view.focalLength ?? getParallaxFocalLength())) / anchor.z;
   const height = Math.abs(source[0].y - source[3].y) * scale * (inverted ? -1 : 1);
   const width = Math.hypot(source[2].x - source[3].x, source[2].z - source[3].z);
   const half = width * scale * (reversed ? -0.5 : 0.5);
@@ -300,7 +301,7 @@ export function reflectAndProjectPolygon(
       )
     )
       return null;
-    const screen = projectCanvasParallaxPoint(reflected, view.center, view.zoom);
+    const screen = projectCanvasParallaxPoint(reflected, view.center, view.zoom, view.focalLength);
     if (!screen) return null;
     points3D.push(reflected);
     points.push(screen);

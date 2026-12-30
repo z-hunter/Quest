@@ -164,6 +164,27 @@ describe('selectMirrorCandidates', () => {
     ).toEqual(['valid']);
   });
 
+  it('accepts a visible Box3D face as a Quad reflection source', () => {
+    const face = source('box-face', QuadObject.prototype);
+    Object.assign(face, {
+      box3dFaceIndex: 3,
+      box3dCameraProjected: true,
+      box3dWorldVertices: [
+        { x: -1, y: -1, z: 5 },
+        { x: 1, y: -1, z: 5 },
+        { x: 1, y: 1, z: 5 },
+        { x: -1, y: 1, z: 5 },
+      ],
+    });
+    expect(
+      selectMirrorCandidates(scene([face]), host(), viewport, plane, view).map(
+        ({ source: candidate }) => candidate.name
+      )
+    ).toEqual(['box-face']);
+    (face as any).box3dHidden = true;
+    expect(selectMirrorCandidates(scene([face]), host(), viewport, plane, view)).toEqual([]);
+  });
+
   it('skips sources behind or crossing the mirror plane and sources outside the viewport', () => {
     const behind = source('behind', Entity.prototype, [
       { x: 0, y: 0, z: 12 },

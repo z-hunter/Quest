@@ -15,7 +15,7 @@ describe('Scene Mirror serialization', () => {
     const quadHost = new QuadObject(fixture.game as any, 'quad_host');
     const mirror = {
       type: 'Mirror' as const,
-      vertexMap: [0, 1, 2, 3] as [number, number, number, number],
+      vertexMap: [3, 0, 1, 2] as [number, number, number, number],
       heightOffset: 6,
       reflectActors: true,
       reflectStatics: true,
@@ -53,6 +53,14 @@ describe('Scene Mirror serialization', () => {
     const manager = new SceneManager(fixture.game as any);
     (fixture.game as any).sceneManager = manager;
     const loaded = manager.dryRunInstantiateScene('mirror-round-trip', fixture.scene.toJSON());
+    const reloaded = manager.dryRunInstantiateScene('mirror-resaved', loaded.toJSON());
+    for (const scene of [loaded, reloaded]) {
+      for (const name of ['static_host', 'quad_host']) {
+        expect(scene.getObjectByName(name)?.components[0]).toMatchObject({
+          vertexMap: [3, 0, 1, 2],
+        });
+      }
+    }
 
     expect(loaded.getObjectByName('static_host')?.components[0]).toMatchObject({
       type: 'Mirror',

@@ -13,6 +13,7 @@ import { getParallaxFocalLength, projectCanvasParallaxPoint } from '../utils/Par
 import { selectMirrorCandidates } from './MirrorCandidates';
 import { clipMirrorQuad } from './MirrorPlaneSide';
 import {
+  getMirrorFrameFocalLength,
   captureMirrorFrameCorners,
   type MirrorFrameCorner,
   type MirrorFrameView,
@@ -59,6 +60,9 @@ export function buildMirrorCommands(
     (!(host instanceof QuadObject) && !isStaticEntityType(host.type))
   )
     return null;
+  const focalLength = getMirrorFrameFocalLength(host, scene);
+  if (focalLength === null) return null;
+  view = { ...view, focalLength };
   const aperture = captureMirrorFrameCorners(host, view);
   const viewportCorners = resolveMirrorViewport(component, scene, view);
   if (!aperture || !viewportCorners) return null;
@@ -77,7 +81,10 @@ export function buildMirrorCommands(
   const viewport = createMirrorViewportFrame(viewportCorners, component.vertexMap);
   const plane = optical?.plane;
   if (!plane || !viewport) return null;
-  let approachAxis = getMirrorApproachAxis(component, viewportCorners, plane);
+  const box3DHost =
+    host instanceof QuadObject &&
+    !!(host.box3dCameraProjected || host.box3dWorldVertices || host.box3dFaceIndex !== undefined);
+  let approachAxis = getMirrorApproachAxis(component, viewportCorners, plane, box3DHost);
   // Keep the Actor artwork's view independent of pseudo-perspective positional calibration.
   const observer = reflectMirrorPoint({ x: 0, y: 0, z: 0 }, plane);
   if (!observer) return null;
@@ -230,7 +237,7 @@ export function buildMirrorCommands(
         )
       : undefined;
     const clip = clipped?.map((point) => {
-      const screen = projectCanvasParallaxPoint(point, view.center, view.zoom);
+      const screen = projectCanvasParallaxPoint(point, view.center, view.zoom, view.focalLength);
       return screen && { x: screen.x * scale + shiftX, y: screen.y * scale + shiftY };
     });
     if (clip?.some((point) => !point)) continue;
@@ -239,7 +246,7 @@ export function buildMirrorCommands(
     const corners = projectedPoints.map((screen, index) => ({
       screen,
       point: reflected.points3D[index],
-      p: getParallaxFocalLength() / reflected.points3D[index].z,
+      p: (view.focalLength ?? getParallaxFocalLength()) / reflected.points3D[index].z,
     }));
     const depth =
       reflected.points3D.reduce((sum, point) => sum + point.z, 0) / reflected.points3D.length;
@@ -287,7 +294,8 @@ export function projectApertureMidpoint(
 export function getMirrorApproachAxis(
   component: MirrorComponent,
   viewportCorners: readonly MirrorFrameCorner[],
-  plane: MirrorPlane
+  plane: MirrorPlane,
+  includeVertical = false
 ) {
   if (component.approachAxis === 'edgeConvergence') {
     return getEdgeConvergenceAxis(
@@ -305,7 +313,7 @@ export function getMirrorApproachAxis(
   return (
     approachEnd && {
       x: approachEnd.x - v0.x,
-      y: 0,
+      y: includeVertical ? approachEnd.y - v0.y : 0,
       z: approachEnd.z - v0.z,
     }
   );

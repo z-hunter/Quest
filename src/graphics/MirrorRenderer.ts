@@ -5,6 +5,7 @@ import type { MirrorComponent } from '../systems/ComponentSystem';
 import type { VisualValues } from '../systems/VisualModTypes';
 import {
   captureMirrorFrameCorners,
+  getMirrorFrameFocalLength,
   type MirrorFrameCorner,
   type MirrorFrameView,
 } from './MirrorFrame';
@@ -36,7 +37,21 @@ export interface MirrorRendererDiagnostics {
   drawnCount: number;
   targetPixels: number;
   lastCpuMs: number;
+  failureReason: MirrorRenderFailureReason | null;
 }
+
+export type MirrorRenderFailureReason =
+  | 'invalid-input'
+  | 'host-geometry-invalid'
+  | 'crop-invalid'
+  | 'cache-target-unavailable'
+  | 'cache-composite-failed'
+  | 'command-build-failed'
+  | 'invalid-frame'
+  | 'target-unavailable'
+  | 'invalid-host-visuals'
+  | 'target-render-failed'
+  | 'host-composite-failed';
 
 interface MirrorCacheState {
   signature: string;
@@ -44,6 +59,13 @@ interface MirrorCacheState {
   urgentSignature: string;
   nextUpdateAt: number;
   diagnostics: MirrorRendererDiagnostics;
+  renderedFrameId: number | null;
+}
+
+export interface MirrorDrawOptions {
+  frameId?: number;
+  aperture?: MirrorFrameCorner[];
+  clipPolygon?: readonly { x: number; y: number }[];
 }
 
 export interface MirrorRendererOptions {
@@ -92,9 +114,16 @@ export class MirrorRenderer {
     scene: Scene,
     host: Entity,
     component: MirrorComponent,
-    visualMods: ReadonlyMap<Entity, VisualValues> = new Map()
+    visualMods: ReadonlyMap<Entity, VisualValues> = new Map(),
+    options: MirrorDrawOptions = {}
   ): boolean {
     const startedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const diagnosticState = host instanceof Entity ? this.getCacheState(host) : null;
+    const fail = (reason: MirrorRenderFailureReason) => {
+      if (diagnosticState) diagnosticState.diagnostics.failureReason = reason;
+      return false;
+    };
+    if (diagnosticState) diagnosticState.diagnostics.failureReason = null;
     const canvas = ctx?.canvas;
     const camera = scene?.camera;
     if (
@@ -114,29 +143,54 @@ export class MirrorRenderer {
       canvas.height <= 0 ||
       camera.zoom <= 0
     )
-      return false;
+      return fail('invalid-input');
+
+    const state = diagnosticState!;
+    const focalLength = getMirrorFrameFocalLength(host, scene);
+    if (focalLength === null) return fail('host-geometry-invalid');
 
     const view: MirrorFrameView = {
       center: { x: canvas.width / 2, y: canvas.height / 2 },
       camera: { x: camera.x, y: camera.y },
       zoom: camera.zoom,
+      focalLength,
     };
     let aperture: MirrorFrameCorner[] | null;
     try {
-      aperture = captureMirrorFrameCorners(host, view);
+      aperture = options.aperture ?? captureMirrorFrameCorners(host, view, scene);
     } catch {
-      return false;
+      return fail('host-geometry-invalid');
     }
-    if (!aperture) return false;
+    if (!aperture) return fail('host-geometry-invalid');
     const crop = computeMirrorCrop(
       aperture.map(({ screen }) => screen),
       canvas.width,
       canvas.height,
       component?.renderScale
     );
-    if (!crop) return false;
+    if (!crop) return fail('crop-invalid');
 
-    const state = this.getCacheState(host);
+    if (options.frameId !== undefined && state.renderedFrameId === options.frameId) {
+      const cached = this.targets.get(host);
+      if (!cached) return fail('cache-target-unavailable');
+      try {
+        this.composite(
+          ctx,
+          cached.canvas,
+          crop,
+          aperture,
+          host,
+          visualMods.get(host) ?? this.getHostVisuals(host),
+          view,
+          options.clipPolygon
+        );
+      } catch {
+        return fail('cache-composite-failed');
+      }
+      state.diagnostics.failureReason = null;
+      return true;
+    }
+
     const mode = component.updateMode ?? 'everyFrame';
     const signature =
       mode === 'onChange'
@@ -156,7 +210,7 @@ export class MirrorRenderer {
     if (mode === 'onChange' && !changed) {
       state.diagnostics.cacheSkips++;
       const cached = this.targets.get(host);
-      if (!cached) return false;
+      if (!cached) return fail('cache-target-unavailable');
       try {
         this.composite(
           ctx,
@@ -165,17 +219,19 @@ export class MirrorRenderer {
           aperture,
           host,
           visualMods.get(host) ?? this.getHostVisuals(host),
-          view
+          view,
+          options.clipPolygon
         );
       } catch {
-        return false;
+        return fail('cache-composite-failed');
       }
+      state.diagnostics.failureReason = null;
       return true;
     }
     if (interval > 0 && !geometryChanged && now < state.nextUpdateAt) {
       state.diagnostics.cacheSkips++;
       const target = this.targets.get(host);
-      if (!target) return false;
+      if (!target) return fail('cache-target-unavailable');
       try {
         this.composite(
           ctx,
@@ -184,11 +240,13 @@ export class MirrorRenderer {
           aperture,
           host,
           visualMods.get(host) ?? this.getHostVisuals(host),
-          view
+          view,
+          options.clipPolygon
         );
       } catch {
-        return false;
+        return fail('cache-composite-failed');
       }
+      state.diagnostics.failureReason = null;
       return true;
     }
 
@@ -199,9 +257,9 @@ export class MirrorRenderer {
         this.actorVisuals.resolve(actor, direction)
       );
     } catch {
-      return false;
+      return fail('command-build-failed');
     }
-    if (!frame) return false;
+    if (!frame) return fail('invalid-frame');
     state.diagnostics.candidateCount = frame.commands.length;
     state.diagnostics.drawnCount = frame.commands.length;
     state.diagnostics.targetPixels = crop.targetWidth * crop.targetHeight;
@@ -209,13 +267,13 @@ export class MirrorRenderer {
     try {
       target = this.getTarget(host, crop);
     } catch {
-      return false;
+      return fail('target-unavailable');
     }
-    if (!target) return false;
+    if (!target) return fail('target-unavailable');
 
     const screenTransform = this.createScreenTransform(crop);
     const hostValues = visualMods.get(host) ?? this.getHostVisuals(host);
-    if (!this.isValidVisuals(hostValues)) return false;
+    if (!this.isValidVisuals(hostValues)) return fail('invalid-host-visuals');
 
     try {
       this.renderIntoTarget(target.context, target.canvas, screenTransform, aperture, () => {
@@ -259,11 +317,21 @@ export class MirrorRenderer {
         }
       });
     } catch {
-      return false;
+      return fail('target-render-failed');
     }
 
     try {
-      this.composite(ctx, target.canvas, crop, aperture, host, hostValues, view);
+      if (options.frameId !== undefined) state.renderedFrameId = options.frameId;
+      this.composite(
+        ctx,
+        target.canvas,
+        crop,
+        aperture,
+        host,
+        hostValues,
+        view,
+        options.clipPolygon
+      );
       if (mode === 'onChange') state.signature = signature ?? '';
       state.hostGeometry = this.hostGeometrySignature(host, view);
       if (interval > 0) state.urgentSignature = urgentSignature ?? '';
@@ -271,9 +339,10 @@ export class MirrorRenderer {
       state.diagnostics.updates++;
       state.diagnostics.lastCpuMs =
         (typeof performance !== 'undefined' ? performance.now() : Date.now()) - startedAt;
+      state.diagnostics.failureReason = null;
       return true;
     } catch {
-      return false;
+      return fail('host-composite-failed');
     }
   }
 
@@ -307,7 +376,9 @@ export class MirrorRenderer {
           drawnCount: 0,
           targetPixels: 0,
           lastCpuMs: 0,
+          failureReason: null,
         },
+        renderedFrameId: null,
       };
       this.cacheStates.set(host, state);
     }
@@ -325,6 +396,7 @@ export class MirrorRenderer {
       host.components,
       view.camera,
       view.zoom,
+      view.focalLength,
       view.center,
     ]);
   }
@@ -379,6 +451,7 @@ export class MirrorRenderer {
         ]),
         view.camera,
         view.zoom,
+        view.focalLength,
         view.center,
         crop,
       ]);
@@ -547,12 +620,21 @@ export class MirrorRenderer {
     aperture: readonly MirrorFrameCorner[],
     host: Entity,
     values: VisualValues,
-    view: MirrorFrameView
+    view: MirrorFrameView,
+    clipPolygon?: readonly { x: number; y: number }[]
   ): void {
     ctx.save();
     try {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       this.clipToAperture(ctx, aperture);
+      if (clipPolygon?.length) {
+        ctx.beginPath();
+        clipPolygon.forEach((point, index) =>
+          index === 0 ? ctx.moveTo(point.x, point.y) : ctx.lineTo(point.x, point.y)
+        );
+        ctx.closePath();
+        ctx.clip();
+      }
       ctx.globalAlpha = values.opacity;
       ctx.globalCompositeOperation = host.blendMode ?? 'source-over';
       ctx.filter =

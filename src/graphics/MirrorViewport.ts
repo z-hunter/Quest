@@ -15,6 +15,34 @@ import {
   type MirrorFrameView,
 } from './MirrorFrame';
 
+export function getMirrorViewportReferenceWarning(
+  component: MirrorComponent,
+  scene: Scene
+): string | null {
+  const viewport = component?.viewport;
+  if (!viewport || typeof viewport !== 'object') return null;
+  const bindings =
+    viewport.kind === 'linked'
+      ? [viewport.targetName]
+      : viewport.kind === 'manual' && Array.isArray(viewport.vertices)
+        ? viewport.vertices.flatMap((vertex) =>
+            vertex?.binding ? [vertex.binding.targetName] : []
+          )
+        : [];
+  for (const name of bindings) {
+    const target = findViewportTarget(scene, name);
+    if (!target) return 'Mirror viewport target was not found.';
+    if (target instanceof Actor) return 'Mirror viewport target is invalid.';
+    if (target instanceof QuadObject) {
+      const issue = getQuadBindingIssue(target, scene);
+      if (issue === 'cycle') return 'Mirror viewport contains a cyclic Quad binding.';
+      if (issue === 'missing') return 'Mirror viewport target was not found.';
+      if (issue) return 'Mirror viewport contains an invalid Quad binding.';
+    }
+  }
+  return null;
+}
+
 /** Resolves the authored selection region without modifying linked scene objects. */
 export function resolveMirrorViewport(
   component: MirrorComponent,
@@ -95,7 +123,12 @@ function resolveVertex(
       x: view.center.x + view.zoom * (vertex.x - view.camera.x * vertex.p),
       y: view.center.y + view.zoom * (vertex.y - view.camera.y * vertex.p),
     };
-    const point = unprojectCanvasParallaxPoint({ ...screen, p: vertex.p }, view.center, view.zoom);
+    const point = unprojectCanvasParallaxPoint(
+      { ...screen, p: vertex.p },
+      view.center,
+      view.zoom,
+      view.focalLength
+    );
     return point ? { screen, p: vertex.p, point } : null;
   }
   const target = findViewportTarget(scene, binding.targetName);
@@ -132,7 +165,12 @@ function resolveVertex(
       x: view.center.x + view.zoom * (inner.x - view.camera.x * target.parallax),
       y: view.center.y + view.zoom * (inner.y - view.camera.y * target.parallax),
     };
-    const point = unprojectCanvasParallaxPoint({ ...screen, p }, view.center, view.zoom);
+    const point = unprojectCanvasParallaxPoint(
+      { ...screen, p },
+      view.center,
+      view.zoom,
+      view.focalLength
+    );
     if (point) base = { screen, p, point };
   }
   if (!base) return null;
@@ -142,8 +180,8 @@ function resolveVertex(
     y: base.point.y + heightOffset + (offset?.y ?? 0),
     z: base.point.z + (offset?.z ?? 0),
   };
-  const screen = projectCanvasParallaxPoint(point, view.center, view.zoom);
-  const p = getParallaxFocalLength() / point.z;
+  const screen = projectCanvasParallaxPoint(point, view.center, view.zoom, view.focalLength);
+  const p = (view.focalLength ?? getParallaxFocalLength()) / point.z;
   return screen && Number.isFinite(p) && p > 0 ? { point, screen, p } : null;
 }
 
@@ -153,8 +191,10 @@ function findViewportTarget(scene: Scene, name: string): Entity | undefined {
 }
 
 /** A linked Quad may contain vertex constraints; reject dangling or cyclic chains. */
-function hasValidQuadBindings(target: Entity, scene: Scene): boolean {
-  if (!(target instanceof QuadObject)) return true;
+function getQuadBindingIssue(
+  target: QuadObject,
+  scene: Scene
+): 'cycle' | 'missing' | 'invalid' | null {
   const states = new Map<QuadObject, number[]>();
   const pending: Array<{ quad: QuadObject; index: number; exit: boolean }> = [0, 1, 2, 3].map(
     (index) => ({ quad: target, index, exit: false })
@@ -167,24 +207,29 @@ function hasValidQuadBindings(target: Entity, scene: Scene): boolean {
       state[index] = 2;
       continue;
     }
-    if (state[index] === 1) return false;
+    if (state[index] === 1) return 'cycle';
     if (state[index] === 2) continue;
     const vertex = quad.vertices[index];
-    if (!vertex) return false;
+    if (!vertex) return 'invalid';
     state[index] = 1;
     pending.push({ quad, index, exit: true });
     const binding = vertex.binding;
     if (!binding) continue;
     const linked = findViewportTarget(scene, binding.targetName);
-    if (!(linked instanceof QuadObject)) return false;
+    if (!linked) return 'missing';
+    if (!(linked instanceof QuadObject)) return 'invalid';
     if (binding.type === 'vertex') {
       const linkedIndex = binding.index ?? 0;
-      if (!Number.isInteger(linkedIndex) || linkedIndex < 0 || linkedIndex > 3) return false;
+      if (!Number.isInteger(linkedIndex) || linkedIndex < 0 || linkedIndex > 3) return 'invalid';
       pending.push({ quad: linked, index: linkedIndex, exit: false });
     } else if (binding.type === 'grid') {
       for (let linkedIndex = 0; linkedIndex < 4; linkedIndex++)
         pending.push({ quad: linked, index: linkedIndex, exit: false });
-    } else return false;
+    } else return 'invalid';
   }
-  return true;
+  return null;
+}
+
+function hasValidQuadBindings(target: Entity, scene: Scene): boolean {
+  return !(target instanceof QuadObject) || getQuadBindingIssue(target, scene) === null;
 }

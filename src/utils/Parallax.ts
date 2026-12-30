@@ -26,18 +26,20 @@ export function getParallaxFocalLength(): number {
 export function unprojectCanvasParallaxPoint(
   point: Point2D & { p: number },
   center: Point2D,
-  zoom: number
+  zoom: number,
+  focalLength = getParallaxFocalLength()
 ): Parallax3DPoint | null {
   if (
-    ![point.x, point.y, point.p, center.x, center.y, zoom].every(Number.isFinite) ||
+    ![point.x, point.y, point.p, center.x, center.y, zoom, focalLength].every(Number.isFinite) ||
     point.p <= 0 ||
+    focalLength <= 0 ||
     zoom <= 0
   )
     return null;
   const result = {
     x: (point.x - center.x) / (zoom * point.p),
     y: (point.y - center.y) / (zoom * point.p),
-    z: getParallaxFocalLength() / point.p,
+    z: focalLength / point.p,
   };
   return [result.x, result.y, result.z].every(Number.isFinite) ? result : null;
 }
@@ -46,15 +48,17 @@ export function unprojectCanvasParallaxPoint(
 export function projectCanvasParallaxPoint(
   point: Parallax3DPoint,
   center: Point2D,
-  zoom: number
+  zoom: number,
+  focalLength = getParallaxFocalLength()
 ): Point2D | null {
   if (
-    ![point.x, point.y, point.z, center.x, center.y, zoom].every(Number.isFinite) ||
+    ![point.x, point.y, point.z, center.x, center.y, zoom, focalLength].every(Number.isFinite) ||
     point.z <= 0 ||
+    focalLength <= 0 ||
     zoom <= 0
   )
     return null;
-  const scale = (zoom * getParallaxFocalLength()) / point.z;
+  const scale = (zoom * focalLength) / point.z;
   const result = { x: center.x + point.x * scale, y: center.y + point.y * scale };
   return [result.x, result.y].every(Number.isFinite) ? result : null;
 }

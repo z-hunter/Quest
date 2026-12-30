@@ -46,7 +46,8 @@ export function selectMirrorCandidates(
       source.disabled ||
       source.visible === false ||
       (source as Entity & { box3dHidden?: boolean }).box3dHidden ||
-      isBox3DManaged(source) ||
+      (isBox3DManaged(source) &&
+        !(source instanceof QuadObject && source.box3dWorldVertices?.length === 4)) ||
       isSubsceneLayer(source) !== hostInSubscene
     )
       continue;
