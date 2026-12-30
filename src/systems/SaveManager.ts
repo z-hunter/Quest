@@ -176,8 +176,8 @@ export class SaveManager {
       parsed.sceneProgress
     );
     for (const saved of parsed.scenes) {
-      const scene = this.game.sceneManager.scenes.get(saved.id);
-      if (scene && saved.runtime) {
+      // Rooms evicted during restore still need their snapshot on the next visit.
+      if (saved.runtime) {
         this.game.sceneManager.restoreSceneRuntimeSnapshot(saved.id, saved.runtime);
       }
     }

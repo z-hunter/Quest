@@ -23,6 +23,8 @@ function createHarness() {
     authoredSceneData: new Map(),
     sceneRuntimeSnapshots: new Map(),
     sceneCacheMeta: new Map(),
+    sceneTextPreloads: new Map(),
+    portalLoading: new Set(),
     sceneCacheBudget: 100000,
     portalSceneIds: new Set(),
     registryReady: Promise.resolve(),
@@ -35,6 +37,8 @@ function createHarness() {
     pendingEntryId: null,
   });
   game.sceneManager = manager;
+  game.textAssets.preloadScene = async () => {};
+  game.editor.refreshHierarchy = () => {};
   (game.inventoryManager as any).sceneManager = manager;
 
   const room = new Scene(game, 'room', 'Room');
@@ -82,6 +86,43 @@ function createHarness() {
 }
 
 describe('SaveManager', () => {
+  it('saves the live destination even when there is no space before activation', async () => {
+    const { game, manager, room, hall } = createHarness();
+    manager.addScene(room);
+    manager['sceneCacheBudget'] = 1;
+    hall.addEntity(new Entity(game, 1, 2, 4, 4, 'lamp'));
+    await manager.loadSceneData(hall.toJSON(), hall.id);
+
+    const active = manager.currentScene!;
+    expect(active.id).toBe(hall.id);
+    active.getObjectByName('lamp')!.visible = false;
+    active.setParserNote('Lamp hidden');
+    const state = JSON.parse(JSON.stringify(game.saveManager.createState('small cache')));
+    const source = manager.getSaveSceneSources().find(({ id }) => id === hall.id);
+    expect.soft(source?.scene === active).toBe(true);
+    expect.soft(manager.scenes.get(hall.id) === active).toBe(true);
+
+    game.saveManager.restoreState(state);
+    expect(manager.currentScene?.id).toBe(hall.id);
+    expect.soft(manager.scenes.get(hall.id) === manager.currentScene).toBe(true);
+    expect.soft(manager.currentScene?.getObjectByName('lamp')?.visible).toBe(false);
+    expect(manager.currentScene?.parserNote).toBe('Lamp hidden');
+  });
+
+  it('keeps saved runtime data for scenes evicted while restoring a different room', () => {
+    const { game, manager, hall } = createHarness();
+    hall.setParserNote('Check the stairs');
+    hall.revealedHiddenEntities.add('panel');
+    const state = JSON.parse(JSON.stringify(game.saveManager.createState('return trip')));
+    manager['sceneCacheBudget'] = 1;
+
+    game.saveManager.restoreState(state);
+    expect(manager.scenes.has(hall.id)).toBe(false);
+    manager.switchTo(hall.id);
+    expect(manager.currentScene?.parserNote).toBe('Check the stairs');
+    expect(manager.currentScene?.revealedHiddenEntities.has('panel')).toBe(true);
+  });
+
   it('blocks saving during deferred scene startup and lets an initialized scene be saved', async () => {
     const { game, manager } = createHarness();
     game.isEditorModeRequested = true;

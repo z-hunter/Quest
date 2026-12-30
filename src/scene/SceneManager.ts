@@ -134,6 +134,7 @@ export class SceneManager {
   private sceneCacheMeta: Map<string, CachedSceneEntry>;
   private sceneTextPreloads: Map<string, Promise<void>>;
   private sceneCacheBudget: number;
+  private evictionQueued = false;
   private portalSceneIds = new Set<string>();
   private portalLoading = new Set<string>();
   private registryReady: Promise<void>;
@@ -1602,7 +1603,16 @@ export class SceneManager {
 
     this.syncAssetCacheState();
     void this.refreshSceneFootprint(scene.id);
-    this.evictScenesIfNeeded();
+    // The caller still has to activate the destination or finish an actor transfer.
+    // Activation trims the cache after updating pins. Also cover background loads
+    // and interrupted switches without leaving a permanent pin on the new scene.
+    if (!this.evictionQueued) {
+      this.evictionQueued = true;
+      queueMicrotask(() => {
+        this.evictionQueued = false;
+        if (!this.disposed) this.evictScenesIfNeeded();
+      });
+    }
   }
 
   private touchScene(sceneId: string): void {
@@ -1637,6 +1647,7 @@ export class SceneManager {
     const spriteKeys = this.collectSceneSpriteNames(scene);
     this.game.assets.markSceneSpriteRefs(sceneId, spriteKeys);
     const textureEstimate = await this.game.assets.estimateSpritesTextureBytes(spriteKeys);
+    if (this.sceneCacheMeta.get(sceneId) !== entry) return;
     entry.spriteKeys = spriteKeys;
     entry.graphWeightUnits = this.estimateSceneGraphWeight(scene);
     entry.textureBytes = textureEstimate.bytes;

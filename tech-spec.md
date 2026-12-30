@@ -98,6 +98,10 @@ For new developers or AI agents вЂ” functional map of the `src/` directory:
 | `SceneCamera.ts` | Camera position and viewport math |
 | `SceneSubscene.ts` | Subscene open/close lifecycle |
 
+Scene activation must leave the live scene in `SceneManager.scenes` under its own ID so that saving reads the same instance the player sees. Cache insertion schedules one deferred eviction check per synchronous batch. Activation updates the current scene and portal pins before enforcing the budget. The deferred check also covers interrupted transfers and background loads. Texture estimates apply only to the cache entry that requested them.
+
+On save restoration, runtime snapshots are registered for all saved rooms, including those already evicted under memory pressure. A cached room receives its snapshot immediately. A room outside the cache receives it when loaded again. The save format stays at version 1.
+
 ### `src/entities/` вЂ” Visual Objects
 
 | File | Role |

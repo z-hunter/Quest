@@ -448,6 +448,8 @@ If the behavior belongs to scene/spatial/subscene runtime:
   - switch state;
   - played sounds.
 
+For cache and save changes, run `npm test -- tests/scene/scene-cache-eviction.test.ts tests/systems/save-manager.test.ts`. Use a scene budget smaller than a single room to exercise eviction during activation and restoration. Check that the active scene is the cached instance, then round-trip the save through JSON and revisit an evicted room to check its runtime state.
+
 ### Add a new parser command fixture
 
 If a test needs custom command data:

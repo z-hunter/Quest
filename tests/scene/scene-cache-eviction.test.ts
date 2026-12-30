@@ -4,6 +4,71 @@ import { Actor } from '../../src/entities/Actor';
 import { SceneManager } from '../../src/scene/SceneManager';
 
 describe('Scene Cache Eviction', () => {
+  function createTightCache() {
+    const fixture = createSceneFixture('start');
+    const player = fixture.addPlayer();
+    const next = fixture.addScene('next');
+    const registry = vi.spyOn(SceneManager.prototype, 'refreshSceneRegistry').mockResolvedValue();
+    const manager = new SceneManager(fixture.game);
+    registry.mockRestore();
+    fixture.game.sceneManager = manager;
+    fixture.game.textAssets.preloadScene = async () => {};
+    manager.currentScene = fixture.scene;
+    manager.addScene(fixture.scene);
+    manager.syncSceneRegistration(next, undefined, next.toJSON());
+    manager['sceneCacheBudget'] = 1;
+    return { manager, player, next, ...fixture };
+  }
+
+  it('moves the player into the cached destination and releases the previous scene', async () => {
+    const { manager, player, scene, next } = createTightCache();
+    const destination = manager.transferActorToScene(player, next.id, { activateScene: true });
+    await manager.waitForTextAssets(next.id);
+
+    expect(destination).not.toBeNull();
+    expect(manager.currentScene).toBe(destination);
+    expect(player.scene).toBe(destination);
+    expect(manager.scenes.get(next.id)).toBe(destination);
+    expect(manager.scenes.has(scene.id)).toBe(false);
+  });
+
+  it('releases a destination after an interrupted switch even with pending texture estimates', async () => {
+    const { manager, player, scene, next, game } = createTightCache();
+    await Promise.resolve();
+    vi.spyOn(game.assets, 'estimateSpritesTextureBytes').mockReturnValue(new Promise(() => {}));
+    vi.spyOn(manager, 'transferActorToScene').mockImplementation(() => {
+      expect(manager.scenes.has(next.id)).toBe(true);
+      throw new Error('transfer interrupted');
+    });
+
+    expect(() => manager.switchTo(next.id, player)).toThrow('transfer interrupted');
+    await Promise.resolve();
+    expect(manager.currentScene).toBe(scene);
+    expect(manager.scenes.get(scene.id)).toBe(scene);
+    expect(manager.scenes.has(next.id)).toBe(false);
+  });
+
+  it('ignores a late texture estimate for a replaced scene with the same id', async () => {
+    const { manager, game, scene, addScene } = createTightCache();
+    await Promise.resolve();
+    const estimate = { bytes: 2048, count: 1, imagePaths: ['old.png'] };
+    let finish!: (value: typeof estimate) => void;
+    vi.spyOn(game.assets, 'estimateSpritesTextureBytes').mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = resolve;
+      })
+    );
+    const pending = manager['refreshSceneFootprint'](scene.id);
+    const replacement = addScene(scene.id);
+    manager.addScene(replacement);
+    manager.switchTo(replacement.id);
+    finish(estimate);
+    await pending;
+
+    expect(manager.currentScene).toBe(replacement);
+    expect(manager.sceneRegistry.get(scene.id)?.textureBytes).toBe(0);
+  });
+
   it('preloads only direct portal scenes asynchronously and ignores stale requests', async () => {
     vi.useFakeTimers();
     const fixture = createSceneFixture('source');
