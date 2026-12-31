@@ -10,7 +10,11 @@ import {
   type MirrorFrameCorner,
   type MirrorFrameView,
 } from './MirrorFrame';
-import { overlapsMirrorViewport, type MirrorViewportFrame } from './MirrorViewportGeometry';
+import {
+  getMirrorViewportEdgePadding,
+  overlapsMirrorViewport,
+  type MirrorViewportFrame,
+} from './MirrorViewportGeometry';
 import { clipMirrorQuad, isMirrorPolygonOnFrontSide } from './MirrorPlaneSide';
 
 export interface MirrorCandidate {
@@ -63,7 +67,12 @@ export function selectMirrorCandidates(
       kind === 'quad' ? frame : alignMirrorFeet(scene, source, frame, view, plane, approachAxis);
     const points = corners.map(({ point }) => point);
     const front = isMirrorPolygonOnFrontSide(points, plane);
-    if (kind === 'quad' && !front) {
+    const distances =
+      kind === 'quad' ? points.map((point) => getSignedDistanceToPlane(point, plane)) : [];
+    const crossesPlane =
+      distances.some((distance) => distance !== null && distance < 0) &&
+      distances.some((distance) => distance !== null && distance > 0);
+    if (kind === 'quad' && (!front || crossesPlane)) {
       const clip = clipMirrorQuad(points, plane);
       if (clip.length >= 3 && overlapsMirrorViewport(viewport, clip))
         candidates.push({ source, corners, clipped: true });
@@ -79,7 +88,23 @@ export function selectMirrorCandidates(
       const feetDistance = getSignedDistanceToPlane(feet, plane);
       if (feetDistance === null || feetDistance < -1e-6) continue;
     }
-    if (!overlapsMirrorViewport(viewport, points)) continue;
+    const support =
+      kind === 'actor' && source.spatial?.relation === 'on' && source.spatial.parentNodeId
+        ? scene.getObjectByName(source.spatial.parentNodeId)
+        : null;
+    const supportFrame =
+      support instanceof QuadObject && !support.disabled
+        ? captureMirrorFrameCorners(support, view)
+        : null;
+    const edgePadding =
+      supportFrame &&
+      overlapsMirrorViewport(
+        viewport,
+        supportFrame.map(({ point }) => point)
+      )
+        ? getMirrorViewportEdgePadding(viewport, 0.05)
+        : 0;
+    if (!overlapsMirrorViewport(viewport, points, edgePadding)) continue;
     candidates.push({ source, corners });
   }
   return candidates;

@@ -33,7 +33,7 @@ describe('mirror draw commands', () => {
     host.vertices.reverse();
     expect(buildMirrorCommands(scene, host, component, view)).toBeNull();
   });
-  it('reflects eligible scene geometry without mutating sources or the camera', () => {
+  it('keeps a grazing linked viewport valid without mutating reflected sources', () => {
     const { game, scene } = createSceneFixture();
     const host = new Entity(game, 0, 100, 400, 400, 'mirror');
     host.parallax = 0.5;

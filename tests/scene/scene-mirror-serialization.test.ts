@@ -48,6 +48,7 @@ describe('Scene Mirror serialization', () => {
           ...DEFAULT_MIRROR_WET_SURFACE,
           enabled: false,
           wetnessMap: 'maps/asphalt.png',
+          wetnessRotation: 90,
           blurY: 100,
         },
       } as any,
@@ -60,7 +61,12 @@ describe('Scene Mirror serialization', () => {
     const resaved = manager.dryRunInstantiateScene('mirror-wet-resaved', loaded.toJSON());
     expect(loaded.getObjectByName('legacy_mirror')?.components[0]).not.toHaveProperty('wetSurface');
     expect(resaved.getObjectByName('wet_mirror')?.components[0]).toMatchObject({
-      wetSurface: { enabled: false, wetnessMap: 'maps/asphalt.png', blurY: 64 },
+      wetSurface: {
+        enabled: false,
+        wetnessMap: 'maps/asphalt.png',
+        wetnessRotation: 90,
+        blurY: 64,
+      },
     });
     manager.dispose();
   });

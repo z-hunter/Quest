@@ -30,6 +30,28 @@ function solidMap(value: number): WetSurfaceMap {
 }
 
 describe('wet surface CPU filter', () => {
+  it('rotates each map independently clockwise', () => {
+    const source = image(2, 1, [255, 0, 0, 255, 0, 255, 0, 255]);
+    const target = image(2, 1, Array(8).fill(0));
+    const map = {
+      width: 1,
+      height: 2,
+      data: new Uint8ClampedArray([0, 0, 0, 255, 255, 0, 0, 255]),
+    };
+    const uv = { values: new Float32Array([0.25, 0.25, 0.75, 0.25]), renderScale: 1 };
+    applyWetSurface(source, target, config({ wetnessRotation: 90 }), uv, null, map);
+    expect([target.data[3], target.data[7]]).toEqual([255, 0]);
+    applyWetSurface(
+      source,
+      target,
+      config({ distortionRotation: 90, distortionX: 1 }),
+      uv,
+      map,
+      null
+    );
+    expect([target.data[1], target.data[4]]).toEqual([255, 255]);
+  });
+
   it('keeps zero-radius pixels unchanged and clears RGB at zero alpha', () => {
     const source = image(2, 1, [220, 80, 40, 255, 99, 22, 11, 0]);
     const target = image(2, 1, [0, 0, 0, 0, 0, 0, 0, 0]);

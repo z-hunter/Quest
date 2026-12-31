@@ -14,6 +14,8 @@ export interface MirrorWetSurface {
   wetnessScaleV: number;
   distortionMap: MirrorWetSurfaceMapRef;
   wetnessMap: MirrorWetSurfaceMapRef;
+  distortionRotation: 0 | 90;
+  wetnessRotation: 0 | 90;
 }
 
 export const DEFAULT_MIRROR_WET_SURFACE: MirrorWetSurface = {
@@ -29,6 +31,8 @@ export const DEFAULT_MIRROR_WET_SURFACE: MirrorWetSurface = {
   wetnessScaleV: 1,
   distortionMap: 'builtin',
   wetnessMap: 'builtin',
+  distortionRotation: 0,
+  wetnessRotation: 0,
 };
 
 export function normalizeMirrorWetSurface(value: unknown): MirrorWetSurface {
@@ -69,5 +73,7 @@ export function normalizeMirrorWetSurface(value: unknown): MirrorWetSurface {
     wetnessScaleV: number('wetnessScaleV', DEFAULT_MIRROR_WET_SURFACE.wetnessScaleV, 0.01, 64),
     distortionMap: mapRef(source.distortionMap),
     wetnessMap: mapRef(source.wetnessMap),
+    distortionRotation: source.distortionRotation === 90 ? 90 : 0,
+    wetnessRotation: source.wetnessRotation === 90 ? 90 : 0,
   };
 }

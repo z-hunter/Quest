@@ -276,6 +276,8 @@ export function applyWetSurface(
   const wetnessScaleV =
     Number.isFinite(config.wetnessScaleV) && config.wetnessScaleV > 0 ? config.wetnessScaleV : 1;
 
+  const rotateWetness = config.wetnessRotation === 90;
+  const rotateDistortion = config.distortionRotation === 90;
   if (radiusX === 0 && radiusY === 0 && !useDistortion) {
     let pixel = 0;
     let uvIndex = 0;
@@ -284,8 +286,8 @@ export function applyWetSurface(
         const wet = hasWetness
           ? sampleRed(
               wetness,
-              uvValues[uvIndex] * wetnessScaleU,
-              uvValues[uvIndex + 1] * wetnessScaleV
+              (rotateWetness ? uvValues[uvIndex + 1] : uvValues[uvIndex]) * wetnessScaleU,
+              (rotateWetness ? 1 - uvValues[uvIndex] : uvValues[uvIndex + 1]) * wetnessScaleV
             )
           : 1;
         const alpha = sourceData[pixel + 3] * opacity * wet;
@@ -328,10 +330,21 @@ export function applyWetSurface(
       const u = uvValues[uvIndex],
         v = uvValues[uvIndex + 1];
       if (useDistortion)
-        sampleChannels(distortion, u * distortionScaleU, v * distortionScaleV, sampledChannels);
+        sampleChannels(
+          distortion,
+          (rotateDistortion ? v : u) * distortionScaleU,
+          (rotateDistortion ? 1 - u : v) * distortionScaleV,
+          sampledChannels
+        );
       const du = useDistortion ? (sampledChannels[0] * 2 - 1) * ampX : 0;
       const dv = useDistortion ? (sampledChannels[1] * 2 - 1) * ampY : 0;
-      const wet = hasWetness ? sampleRed(wetness, u * wetnessScaleU, v * wetnessScaleV) : 1;
+      const wet = hasWetness
+        ? sampleRed(
+            wetness,
+            (rotateWetness ? v : u) * wetnessScaleU,
+            (rotateWetness ? 1 - u : v) * wetnessScaleV
+          )
+        : 1;
       const factor = opacity * wet;
       samplePremultipliedPixel(blurred, width, height, x + du, y + dv, sampledPixel);
       const alpha = sampledPixel[3] * factor;

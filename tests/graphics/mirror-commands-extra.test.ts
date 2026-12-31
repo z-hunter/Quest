@@ -159,6 +159,23 @@ describe('buildMirrorCommands ordering and invalid geometry', () => {
     expect(buildMirrorCommands(scene, host, component, view)!.commands).toHaveLength(0);
   });
 
+  it('builds a clipped command for a shallow Quad crossing', () => {
+    const { game, scene, host, component } = createMirror();
+    const quad = new QuadObject(game, 'shallow');
+    scene.addEntity(quad);
+    quad.vertices = [
+      { x: -40, y: -30, p: 0.4 },
+      { x: 40, y: -30, p: 0.4 },
+      { x: 80, y: 30, p: 0.5001 },
+      { x: -80, y: 30, p: 0.51 },
+    ];
+    const command = buildMirrorCommands(scene, host, component, view)?.commands.find(
+      (item) => item.source === quad
+    );
+    expect(command?.clip).toHaveLength(4);
+    expect(command?.corners).toHaveLength(4);
+  });
+
   it('keeps actors visible at mirror contact and scales supported sprites by reflected depth', () => {
     const { game, scene, host, component } = createMirror();
     const support = new QuadObject(game, 'platform');

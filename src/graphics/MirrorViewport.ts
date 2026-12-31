@@ -8,7 +8,7 @@ import {
   projectCanvasParallaxPoint,
   unprojectCanvasParallaxPoint,
 } from '../utils/Parallax';
-import { createMirrorPlane, type MirrorPlane } from '../utils/MirrorMath';
+import { createMirrorPlane, getSignedDistanceToPlane, type MirrorPlane } from '../utils/MirrorMath';
 import {
   captureMirrorFrameCorners,
   type MirrorFrameCorner,
@@ -89,12 +89,27 @@ export function resolveMirrorOpticalPlane(
     }),
     { x: 0, y: 0, z: 0 }
   );
+  const createOpticalPlane = (corners: readonly { x: number; y: number; z: number }[]) => {
+    const plane = createMirrorPlane(corners, viewer);
+    if (!plane) return null;
+    let scale = 0;
+    for (let i = 0; i < corners.length; i++) {
+      for (let j = i + 1; j < corners.length; j++) {
+        const a = corners[i];
+        const b = corners[j];
+        scale = Math.max(scale, Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z));
+      }
+    }
+    const viewerDistance = getSignedDistanceToPlane(viewer, plane);
+    // A linked viewport can place its centroid in the optical plane. In that
+    // grazing case, preserve createMirrorPlane's authored winding/origin side.
+    return viewerDistance !== null && Math.abs(viewerDistance) <= scale * 1e-8
+      ? createMirrorPlane(corners)
+      : plane;
+  };
   const optical = component.opticalPlane;
   if (!optical) {
-    const plane = createMirrorPlane(
-      aperture.map(({ point }) => point),
-      viewer
-    );
+    const plane = createOpticalPlane(aperture.map(({ point }) => point));
     return plane ? { plane } : null;
   }
   if (optical.kind === 'linkedQuad') {
@@ -103,12 +118,7 @@ export function resolveMirrorOpticalPlane(
     if (!(target instanceof QuadObject) || target === host || !hasValidQuadBindings(target, scene))
       return null;
     const corners = captureMirrorFrameCorners(target, view);
-    const plane =
-      corners &&
-      createMirrorPlane(
-        corners.map(({ point }) => point),
-        viewer
-      );
+    const plane = corners && createOpticalPlane(corners.map(({ point }) => point));
     return plane ? { plane } : null;
   }
   if (optical.kind !== 'viewportEdge' || ![0, 1, 2, 3].includes(optical.edge)) return null;
@@ -119,15 +129,12 @@ export function resolveMirrorOpticalPlane(
   let rise = { x: 0, y: 1, z: 0 };
   if (Math.hypot(edge.x, edge.z) <= Math.hypot(edge.x, edge.y, edge.z) * 1e-6)
     rise = { x: 1, y: 0, z: 0 };
-  const plane = createMirrorPlane(
-    [
-      a,
-      b,
-      { x: b.x + rise.x, y: b.y + rise.y, z: b.z + rise.z },
-      { x: a.x + rise.x, y: a.y + rise.y, z: a.z + rise.z },
-    ],
-    viewer
-  );
+  const plane = createOpticalPlane([
+    a,
+    b,
+    { x: b.x + rise.x, y: b.y + rise.y, z: b.z + rise.z },
+    { x: a.x + rise.x, y: a.y + rise.y, z: a.z + rise.z },
+  ]);
   return plane ? { plane } : null;
 }
 

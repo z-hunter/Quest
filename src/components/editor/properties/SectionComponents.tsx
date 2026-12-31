@@ -1539,6 +1539,8 @@ export const SectionComponents: React.FC = () => {
                           </div>
                         ))}
                         {(['distortionMap', 'wetnessMap'] as const).map((key) => {
+                          const rotation =
+                            key === 'distortionMap' ? 'distortionRotation' : 'wetnessRotation';
                           const status =
                             sceneMirrorMapStatus?.[
                               key === 'distortionMap' ? 'distortion' : 'wetness'
@@ -1585,6 +1587,16 @@ export const SectionComponents: React.FC = () => {
                                       : wet[key]}
                                   </option>
                                 </select>
+                                <button
+                                  type="button"
+                                  className="e-btn"
+                                  aria-label={`Rotate ${key} 90°`}
+                                  title="Rotate this map 90° clockwise. Click again to restore 0°."
+                                  aria-pressed={wet[rotation] === 90}
+                                  onClick={() => setWet(rotation, wet[rotation] === 90 ? 0 : 90)}
+                                >
+                                  {wet[rotation]}°
+                                </button>
                                 <button
                                   className="e-btn"
                                   aria-label={`Browse ${key}`}

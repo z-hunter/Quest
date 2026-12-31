@@ -13,6 +13,7 @@ import { captureMirrorFrameCorners } from '../../src/graphics/MirrorFrame';
 vi.mock('../../src/graphics/MirrorFrame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../src/graphics/MirrorFrame')>()),
   captureMirrorFrameCorners: vi.fn(),
+  alignMirrorFeet: vi.fn((_scene, _entity, corners) => corners),
 }));
 
 const view: MirrorFrameView = { center: { x: 320, y: 180 }, camera: { x: 0, y: 0 }, zoom: 1 };
@@ -67,7 +68,10 @@ function host(flags: Partial<MirrorComponent> = {}) {
   }) as Entity;
 }
 function scene(entities: Entity[]) {
-  return { entities } as unknown as Scene;
+  return {
+    entities,
+    getObjectByName: (name: string) => entities.find((entity) => entity.name === name),
+  } as unknown as Scene;
 }
 const captured = vi.mocked(captureMirrorFrameCorners);
 
@@ -209,6 +213,21 @@ describe('selectMirrorCandidates', () => {
     ).toEqual([]);
   });
 
+  it('clips shallow Quad crossings accepted by the front-side contact tolerance', () => {
+    const crossing = source('shallow crossing', QuadObject.prototype, [
+      { x: -1, y: -150, z: 5 },
+      { x: 1, y: -150, z: 5 },
+      { x: 1, y: 150, z: 10.57385069 },
+      { x: -1, y: 150, z: 9.29247228 },
+    ]);
+
+    const result = selectMirrorCandidates(scene([crossing]), host(), viewport, plane, view);
+
+    expect(result).toHaveLength(1);
+    expect(result[0]).toMatchObject({ source: crossing, clipped: true });
+    expect(result[0].corners).toHaveLength(4);
+  });
+
   it('allows a straddling Actor when its feet anchor is strictly in front', () => {
     const actor = source('actor', Actor.prototype, [
       { x: -1, y: -1, z: 12 },
@@ -221,6 +240,57 @@ describe('selectMirrorCandidates', () => {
         ({ source: item }) => item.name
       )
     ).toEqual(['actor']);
+  });
+
+  it('extends only support-bound Actor viewport overlap by a small edge-relative margin', () => {
+    const support = source('floor', QuadObject.prototype);
+    const actor = source('actor', Actor.prototype, [
+      { x: -1, y: 10.5, z: 5 },
+      { x: 1, y: 10.5, z: 5 },
+      { x: 1, y: 11, z: 5 },
+      { x: -1, y: 11, z: 5 },
+    ]);
+    actor.spatial = { relation: 'on', parentNodeId: 'floor' } as any;
+    const outsideActor = source('outside actor', Actor.prototype, [
+      { x: -1, y: 11.1, z: 5 },
+      { x: 1, y: 11.1, z: 5 },
+      { x: 1, y: 11.5, z: 5 },
+      { x: -1, y: 11.5, z: 5 },
+    ]);
+    outsideActor.spatial = { relation: 'on', parentNodeId: 'floor' } as any;
+    const stat = source('static', Entity.prototype, [
+      { x: -1, y: 10.5, z: 5 },
+      { x: 1, y: 10.5, z: 5 },
+      { x: 1, y: 11, z: 5 },
+      { x: -1, y: 11, z: 5 },
+    ]);
+    const distantSupport = source('distant floor', QuadObject.prototype, [
+      { x: 30, y: -10, z: 5 },
+      { x: 50, y: -10, z: 5 },
+      { x: 50, y: 10, z: 5 },
+      { x: 30, y: 10, z: 5 },
+    ]);
+    const unrelatedSupportActor = source('unrelated support actor', Actor.prototype, [
+      { x: -1, y: 10.5, z: 5 },
+      { x: 1, y: 10.5, z: 5 },
+      { x: 1, y: 11, z: 5 },
+      { x: -1, y: 11, z: 5 },
+    ]);
+    unrelatedSupportActor.spatial = { relation: 'on', parentNodeId: 'distant floor' } as any;
+    const candidates = selectMirrorCandidates(
+      scene([support, actor, outsideActor, stat, distantSupport, unrelatedSupportActor]),
+      host(),
+      viewport,
+      plane,
+      view
+    );
+
+    expect(candidates.map(({ source: item }) => item.name)).toContain('actor');
+    expect(candidates.map(({ source: item }) => item.name)).not.toContain('outside actor');
+    expect(candidates.map(({ source: item }) => item.name)).not.toContain('static');
+    expect(candidates.map(({ source: item }) => item.name)).not.toContain(
+      'unrelated support actor'
+    );
   });
   it('keeps a floor sharing the optical plane edge while excluding coplanar support quads', () => {
     const floor = source('floor', Entity.prototype, [

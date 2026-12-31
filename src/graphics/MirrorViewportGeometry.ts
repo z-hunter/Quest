@@ -57,7 +57,8 @@ export function createMirrorViewportFrame(
 /** Orthographic projection is unbounded along the viewport normal by design. */
 export function overlapsMirrorViewport(
   viewport: MirrorViewportFrame,
-  points: readonly Vector3[]
+  points: readonly Vector3[],
+  padding = 0
 ): boolean {
   if (!viewport || !Array.isArray(points) || points.length < 3) return false;
   const projected = points.map((point) => {
@@ -66,14 +67,29 @@ export function overlapsMirrorViewport(
     return { x: dot(relative, viewport.axisU), y: dot(relative, viewport.axisV) };
   });
   if (projected.some(({ x, y }) => !Number.isFinite(x) || !Number.isFinite(y))) return false;
-  const minX = Math.min(...projected.map(({ x }) => x));
-  const maxX = Math.max(...projected.map(({ x }) => x));
-  const minY = Math.min(...projected.map(({ y }) => y));
-  const maxY = Math.max(...projected.map(({ y }) => y));
+  const margin = Number.isFinite(padding) && padding > 0 ? padding : 0;
+  const minX = Math.min(...projected.map(({ x }) => x)) - margin;
+  const maxX = Math.max(...projected.map(({ x }) => x)) + margin;
+  const minY = Math.min(...projected.map(({ y }) => y)) - margin;
+  const maxY = Math.max(...projected.map(({ y }) => y)) + margin;
   return doPolygonsIntersect2D(viewport.polygon, [
     { x: minX, y: minY },
     { x: maxX, y: minY },
     { x: maxX, y: maxY },
     { x: minX, y: maxY },
   ]);
+}
+
+export function getMirrorViewportEdgePadding(
+  viewport: MirrorViewportFrame,
+  fraction: number
+): number {
+  if (!viewport || !Number.isFinite(fraction) || fraction <= 0) return 0;
+  let longestEdge = 0;
+  for (let index = 0; index < viewport.polygon.length; index++) {
+    const point = viewport.polygon[index];
+    const next = viewport.polygon[(index + 1) % viewport.polygon.length];
+    longestEdge = Math.max(longestEdge, Math.hypot(next.x - point.x, next.y - point.y));
+  }
+  return longestEdge * fraction;
 }
