@@ -64,7 +64,17 @@ export function selectMirrorCandidates(
     const frame = captureMirrorFrameCorners(source, view);
     if (!frame || frame.length < 3) continue;
     const corners =
-      kind === 'quad' ? frame : alignMirrorFeet(scene, source, frame, view, plane, approachAxis);
+      kind === 'quad'
+        ? frame
+        : alignMirrorFeet(
+            scene,
+            source,
+            frame,
+            view,
+            plane,
+            approachAxis,
+            hostMirror.invertDepthScaling === true
+          );
     const points = corners.map(({ point }) => point);
     const front = isMirrorPolygonOnFrontSide(points, plane);
     const distances =

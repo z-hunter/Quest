@@ -43,7 +43,11 @@ describe('Scene Mirror serialization', () => {
         reflectStatics: true,
         reflectQuads: true,
         renderScale: 1,
+        reflectionScale: 0.01,
         updateMode: 'everyFrame',
+        invertDepthScaling: true,
+        distanceFadeEnabled: true,
+        maxDistancePx: 450,
         wetSurface: {
           ...DEFAULT_MIRROR_WET_SURFACE,
           enabled: false,
@@ -60,7 +64,14 @@ describe('Scene Mirror serialization', () => {
     const loaded = manager.dryRunInstantiateScene('mirror-wet-round-trip', fixture.scene.toJSON());
     const resaved = manager.dryRunInstantiateScene('mirror-wet-resaved', loaded.toJSON());
     expect(loaded.getObjectByName('legacy_mirror')?.components[0]).not.toHaveProperty('wetSurface');
+    expect(loaded.getObjectByName('legacy_mirror')?.components[0]).not.toHaveProperty(
+      'distanceFadeEnabled'
+    );
     expect(resaved.getObjectByName('wet_mirror')?.components[0]).toMatchObject({
+      invertDepthScaling: true,
+      distanceFadeEnabled: true,
+      maxDistancePx: 450,
+      reflectionScale: 0.01,
       wetSurface: {
         enabled: false,
         wetnessMap: 'maps/asphalt.png',

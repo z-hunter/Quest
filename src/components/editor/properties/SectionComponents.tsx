@@ -650,6 +650,9 @@ export const SectionComponents: React.FC = () => {
                   reflectQuads: true,
                   renderScale: 1,
                   reflectionScale: 1,
+                  invertDepthScaling: false,
+                  distanceFadeEnabled: false,
+                  maxDistancePx: 300,
                   updateMode: 'everyFrame',
                 });
               } else if (type === 'Entry') {
@@ -1336,21 +1339,23 @@ export const SectionComponents: React.FC = () => {
                   <label
                     className="e-label"
                     style={{ flex: 1 }}
-                    {...mirrorHelp('Set the reflected view zoom from 0.5× to 2×.')}
+                    {...mirrorHelp(
+                      'Set reflected Actor and Static size from 0.01× to 2×, anchored at their feet. Quad geometry is unchanged.'
+                    )}
                   >
-                    Reflection Zoom
+                    Reflected Sprite Scale
                     <input
                       className="e-input"
                       type="number"
-                      min={0.5}
+                      min={0.01}
                       max={2}
-                      step={0.05}
-                      aria-label="Mirror reflection zoom"
+                      step={0.01}
+                      aria-label="Mirror reflected sprite scale"
                       value={comp.reflectionScale ?? 1}
                       onChange={(e) => {
                         const value = e.target.valueAsNumber;
                         if (!Number.isFinite(value)) return;
-                        comp.reflectionScale = Math.min(2, Math.max(0.5, value));
+                        comp.reflectionScale = Math.min(2, Math.max(0.01, value));
                         incrementObjectVersion();
                       }}
                     />
@@ -1377,6 +1382,64 @@ export const SectionComponents: React.FC = () => {
                     </select>
                   </label>
                 </div>
+                <label
+                  className="e-label"
+                  {...mirrorHelp(
+                    'Reverse how source Depth scaling changes reflected sprite size. Mirror orientation correction and perspective remain active.'
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    aria-label="Invert depth scaling"
+                    checked={comp.invertDepthScaling === true}
+                    onChange={(e) => {
+                      comp.invertDepthScaling = e.target.checked;
+                      incrementObjectVersion();
+                    }}
+                  />{' '}
+                  Invert Depth scaling
+                </label>
+                <label
+                  className="e-label"
+                  {...mirrorHelp(
+                    'Fade reflected sources by max(abs(source X − Mirror center X), abs(source Y − Mirror center Y)) in engine pixels. Fading starts at 80% of the maximum distance.'
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    aria-label="Fade distant reflections"
+                    checked={comp.distanceFadeEnabled === true}
+                    onChange={(e) => {
+                      comp.distanceFadeEnabled = e.target.checked;
+                      incrementObjectVersion();
+                    }}
+                  />{' '}
+                  Fade distant reflections
+                </label>
+                {comp.distanceFadeEnabled === true && (
+                  <label
+                    className="e-label"
+                    {...mirrorHelp(
+                      'Maximum distance in engine pixels. Sources are fully visible through 80% of this distance and disappear at the limit.'
+                    )}
+                  >
+                    Maximum source distance (pixels)
+                    <input
+                      className="e-input"
+                      type="number"
+                      min={1}
+                      step={1}
+                      aria-label="Mirror maximum source distance"
+                      value={comp.maxDistancePx ?? 300}
+                      onChange={(e) => {
+                        const value = e.target.valueAsNumber;
+                        if (!Number.isFinite(value) || value <= 0) return;
+                        comp.maxDistancePx = value;
+                        incrementObjectVersion();
+                      }}
+                    />
+                  </label>
+                )}
                 <div className="e-row">
                   <label
                     className="e-label"

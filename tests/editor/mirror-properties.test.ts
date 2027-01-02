@@ -518,9 +518,10 @@ describe('Mirror editor controls', () => {
     });
     expect(component.preserveSpriteAspect).toBe(true);
     const reflectionScale = container.querySelector<HTMLInputElement>(
-      'input[aria-label="Mirror reflection zoom"]'
+      'input[aria-label="Mirror reflected sprite scale"]'
     )!;
     expect(reflectionScale.value).toBe('1');
+    expect(reflectionScale.min).toBe('0.01');
     act(() => {
       Object.getOwnPropertyDescriptor(domWindow.HTMLInputElement.prototype, 'value')?.set?.call(
         reflectionScale,
@@ -530,6 +531,43 @@ describe('Mirror editor controls', () => {
       reflectionScale.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
     });
     expect(component.reflectionScale).toBe(1.5);
+    act(() => {
+      Object.getOwnPropertyDescriptor(domWindow.HTMLInputElement.prototype, 'value')?.set?.call(
+        reflectionScale,
+        '0.01'
+      );
+      reflectionScale.dispatchEvent(new domWindow.Event('input', { bubbles: true }));
+      reflectionScale.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
+    });
+    expect(component.reflectionScale).toBe(0.01);
+    const invertDepth = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Invert depth scaling"]'
+    )!;
+    expect(invertDepth.checked).toBe(false);
+    act(() => invertDepth.click());
+    expect(component.invertDepthScaling).toBe(true);
+    const distanceFade = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Fade distant reflections"]'
+    )!;
+    expect(distanceFade.checked).toBe(false);
+    expect(
+      container.querySelector('input[aria-label="Mirror maximum source distance"]')
+    ).toBeNull();
+    act(() => distanceFade.click());
+    expect(component.distanceFadeEnabled).toBe(true);
+    const maxDistance = container.querySelector<HTMLInputElement>(
+      'input[aria-label="Mirror maximum source distance"]'
+    )!;
+    expect(maxDistance.value).toBe('300');
+    act(() => {
+      Object.getOwnPropertyDescriptor(domWindow.HTMLInputElement.prototype, 'value')?.set?.call(
+        maxDistance,
+        '450'
+      );
+      maxDistance.dispatchEvent(new domWindow.Event('input', { bubbles: true }));
+      maxDistance.dispatchEvent(new domWindow.Event('change', { bubbles: true }));
+    });
+    expect(component.maxDistancePx).toBe(450);
     const registrationX = container.querySelector<HTMLInputElement>(
       'input[aria-label="Mirror registration offset X"]'
     )!;

@@ -770,6 +770,18 @@ describe('MirrorRenderer', () => {
       expect(renderer.draw(ctx, scene, host, component)).toBe(true);
       expect(sourceRenderer.render).toHaveBeenCalledTimes(3);
       expect(renderer.getDiagnostics(host)?.updates).toBe(3);
+      component.distanceFadeEnabled = true;
+      now = 4;
+      expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+      expect(sourceRenderer.render).toHaveBeenCalledTimes(4);
+      component.maxDistancePx = 180;
+      now = 5;
+      expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+      expect(sourceRenderer.render).toHaveBeenCalledTimes(5);
+      component.invertDepthScaling = true;
+      now = 6;
+      expect(renderer.draw(ctx, scene, host, component)).toBe(true);
+      expect(sourceRenderer.render).toHaveBeenCalledTimes(6);
     }
   );
 

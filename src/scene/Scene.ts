@@ -70,6 +70,13 @@ export interface SceneScaling {
   correctionalScale?: number;
 }
 
+export interface DepthScaleResolution {
+  scale: number;
+  minimum: number;
+  maximum: number;
+  source: 'quad' | 'scene';
+}
+
 export type Box3DOcclusionMode = 'exact' | 'fast';
 
 export interface SceneData {
@@ -907,11 +914,11 @@ export class Scene {
     return this.scaling.min + t * (this.scaling.max - this.scaling.min);
   }
 
-  getDepthScaleFor(
+  getDepthScaleResolutionFor(
     entity: Entity,
     position?: { surface: QuadObject; u: number; v: number; y: number }
-  ): number {
-    if (entity.ignoreScaling) return 1;
+  ): DepthScaleResolution | null {
+    if (entity.ignoreScaling) return null;
 
     const surfaceAnchor =
       entity.type === 'Quad'
@@ -927,11 +934,6 @@ export class Scene {
           })()
         : { x: entity.x, y: entity.y };
 
-    const getScale = (controller: { min?: number; max?: number }, v: number) => {
-      const min = Number.isFinite(controller.min) ? controller.min! : 0.5;
-      const max = Number.isFinite(controller.max) ? controller.max! : 1;
-      return min + v * (max - min);
-    };
     const owner = position
       ? position.surface
       : this.getNearestSpatialQuadWithComponent(entity, 'Depth scaling controller');
@@ -964,7 +966,16 @@ export class Scene {
         );
         metrics = owner.getSurfaceMetricsAt(interior.x, interior.y, false, false, false);
       }
-      if (metrics) return getScale(controller, metrics.v);
+      if (metrics) {
+        const minimum = Number.isFinite(controller.min) ? controller.min! : 0.5;
+        const maximum = Number.isFinite(controller.max) ? controller.max! : 1;
+        return {
+          scale: minimum + metrics.v * (maximum - minimum),
+          minimum,
+          maximum,
+          source: 'quad',
+        };
+      }
     }
 
     // Scene Depth Scaling is world-space fallback behavior. Unlike a Quad
@@ -975,7 +986,20 @@ export class Scene {
         ? (entity as QuadObject).vertices.reduce((sum, vertex) => sum + vertex.y, 0) /
           (entity as QuadObject).vertices.length
         : entity.y);
-    return this.scaling.enabled ? this.getScaling(sceneScalingY) : 1;
+    if (!this.scaling.enabled) return null;
+    return {
+      scale: this.getScaling(sceneScalingY),
+      minimum: this.scaling.min,
+      maximum: this.scaling.max,
+      source: 'scene',
+    };
+  }
+
+  getDepthScaleFor(
+    entity: Entity,
+    position?: { surface: QuadObject; u: number; v: number; y: number }
+  ): number {
+    return this.getDepthScaleResolutionFor(entity, position)?.scale ?? 1;
   }
 
   getCorrectionalScale(): number {

@@ -23,6 +23,15 @@ export interface ProjectedMirrorPolygon {
   readonly points3D: readonly Vector3[];
   /** Logical-canvas positions corresponding to points3D. */
   readonly points: readonly Point2D[];
+  /** Source Quad UV and projected position for the pre-projection clipped path. */
+  readonly clippedVertices?: readonly ProjectedMirrorVertex[];
+}
+
+export interface ProjectedMirrorVertex {
+  readonly point3D: Vector3;
+  readonly screen: Point2D;
+  readonly u: number;
+  readonly v: number;
 }
 
 export interface MirrorBillboardAnchor {
@@ -266,6 +275,111 @@ export function reflectAndProjectPolygon(
   } else if (!clippedQuad && !isMirrorPolygonOnFrontSide(sourcePoints, plane)) return null;
   const opticalAnchor = billboardAnchor ? reflectPoint(billboardAnchor.source, plane) : null;
   if (billboardAnchor && !opticalAnchor) return null;
+
+  if (clippedQuad && corners.length === 4 && !billboardAnchor) {
+    const reflectedCorners = corners.map((corner, index) => {
+      const edgeAxis = edgeViewport
+        ? getFreeEdgeAxis(index, sourcePoints, edgeViewport, plane)
+        : undefined;
+      return (
+        (edgeAxis && reflectMirrorPoint(corner.point, plane, edgeAxis)) ??
+        reflectMirrorPoint(corner.point, plane, approachAxis, depthFactor)
+      );
+    });
+    const nearDepth = Math.max(MIN_DEPTH, (view.focalLength ?? getParallaxFocalLength()) * 1e-3);
+    if (reflectedCorners.some((point) => !point || point.z < nearDepth)) {
+      if (reflectedCorners.some((point) => !point)) return null;
+
+      const sourcePolygon: Array<{ source: Vector3; reflected: Vector3; u: number; v: number }> =
+        [];
+      const uv = [
+        { u: 0, v: 0 },
+        { u: 1, v: 0 },
+        { u: 1, v: 1 },
+        { u: 0, v: 1 },
+      ];
+      for (let index = 0; index < 4; index++) {
+        const next = (index + 1) % 4;
+        const a = sourcePoints[index];
+        const b = sourcePoints[next];
+        const da = getSignedDistanceToPlane(a, plane);
+        const db = getSignedDistanceToPlane(b, plane);
+        if (da === null || db === null) return null;
+        const insideA = da >= 0;
+        const insideB = db >= 0;
+        const reflectedA = reflectedCorners[index]!;
+        const reflectedB = reflectedCorners[next]!;
+        if (insideA) sourcePolygon.push({ source: a, reflected: reflectedA, ...uv[index] });
+        if (insideA !== insideB) {
+          const t = da / (da - db);
+          sourcePolygon.push({
+            source: {
+              x: a.x + (b.x - a.x) * t,
+              y: a.y + (b.y - a.y) * t,
+              z: a.z + (b.z - a.z) * t,
+            },
+            reflected: {
+              x: reflectedA.x + (reflectedB.x - reflectedA.x) * t,
+              y: reflectedA.y + (reflectedB.y - reflectedA.y) * t,
+              z: reflectedA.z + (reflectedB.z - reflectedA.z) * t,
+            },
+            u: uv[index].u + (uv[next].u - uv[index].u) * t,
+            v: uv[index].v + (uv[next].v - uv[index].v) * t,
+          });
+        }
+      }
+      if (sourcePolygon.length < 3) return null;
+
+      const nearClipped: typeof sourcePolygon = [];
+      for (let index = 0; index < sourcePolygon.length; index++) {
+        const a = sourcePolygon[index];
+        const b = sourcePolygon[(index + 1) % sourcePolygon.length];
+        const insideA = a.reflected.z >= nearDepth;
+        const insideB = b.reflected.z >= nearDepth;
+        if (insideA) nearClipped.push(a);
+        if (insideA !== insideB) {
+          const t = (nearDepth - a.reflected.z) / (b.reflected.z - a.reflected.z);
+          nearClipped.push({
+            source: {
+              x: a.source.x + (b.source.x - a.source.x) * t,
+              y: a.source.y + (b.source.y - a.source.y) * t,
+              z: a.source.z + (b.source.z - a.source.z) * t,
+            },
+            reflected: {
+              x: a.reflected.x + (b.reflected.x - a.reflected.x) * t,
+              y: a.reflected.y + (b.reflected.y - a.reflected.y) * t,
+              z: nearDepth,
+            },
+            u: a.u + (b.u - a.u) * t,
+            v: a.v + (b.v - a.v) * t,
+          });
+        }
+      }
+      if (nearClipped.length < 3) return null;
+      const clippedVertices: ProjectedMirrorVertex[] = [];
+      for (const vertex of nearClipped) {
+        const screen = projectCanvasParallaxPoint(
+          vertex.reflected,
+          view.center,
+          view.zoom,
+          view.focalLength
+        );
+        if (!screen || ![screen.x, screen.y, vertex.u, vertex.v].every(Number.isFinite))
+          return null;
+        clippedVertices.push({
+          point3D: vertex.reflected,
+          screen,
+          u: vertex.u,
+          v: vertex.v,
+        });
+      }
+      return {
+        points3D: clippedVertices.map(({ point3D }) => point3D),
+        points: clippedVertices.map(({ screen }) => screen),
+        clippedVertices,
+      };
+    }
+  }
 
   const points3D: Vector3[] = [];
   const points: Point2D[] = [];

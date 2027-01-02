@@ -11,10 +11,10 @@
       "modifiers": {
         "opacity": 0,
         "blur": 0,
-        "brightness": -28.74,
+        "brightness": -40.44,
         "saturation": 0,
         "contrast": 0,
-        "hueShift": 0
+        "hueShift": 0.19
       }
     }
   ],
@@ -1309,17 +1309,17 @@
         "parentNodeId": "cor_floor",
         "relation": "in"
       },
-      "parallax": 0.5560834127650351,
-      "x": -36.95979069788873,
-      "y": 60.338744283215746,
-      "width": 6.7747834780469445,
-      "height": 6.7747834780469445,
+      "parallax": 0.5560834490247285,
+      "x": -31.82330231646935,
+      "y": 60.48608423565299,
+      "width": 6.7747838793760025,
+      "height": 6.7747838793760025,
       "baseWidth": 159.2588383216514,
       "baseHeight": 159.2588383216514,
       "spriteName": "office-plant",
       "color": "#AAAAAA",
       "filled": true,
-      "scale": 0.04253945055384663,
+      "scale": 0.04253945307382644,
       "refScale": 0.9090909090909091,
       "modelScale": 0.9090909090909091,
       "depthSortMode": "parallax",
@@ -1338,8 +1338,8 @@
       "colliderHeight": 26.033488415544774,
       "surfaceAnchor": {
         "parentNodeId": "cor_floor",
-        "u": 0.29032243876212194,
-        "v": 0.1121668255300702
+        "u": 0.29032221091687593,
+        "v": 0.11216689804945713
       }
     },
     {
@@ -2824,20 +2824,20 @@
       "visible": true,
       "hidden": false,
       "spatial": {
-        "parentNodeId": "cor_floor",
+        "parentNodeId": "cor_floor_right",
         "relation": "on"
       },
-      "parallax": 0.9590381634147165,
-      "x": -92.91404866044844,
-      "y": 165.54075684365046,
-      "width": 39.9475830381003,
-      "height": 95.82021607111896,
+      "parallax": 0.5797261315138815,
+      "x": 58.778719450903324,
+      "y": 127.40750571847826,
+      "width": 35.63392723312677,
+      "height": 85.4732714037838,
       "baseWidth": 148,
       "baseHeight": 355,
-      "spriteName": "miles2_ds-idle-up.json",
+      "spriteName": "miles2_ds-idle-left.json",
       "color": "#00ffff",
       "filled": true,
-      "scale": 0.2699161016087858,
+      "scale": 0.24076977860220788,
       "refScale": 0.84,
       "modelScale": 0.84,
       "depthSortMode": "y",
@@ -2855,7 +2855,7 @@
       "isPlayer": true,
       "speed": 0.24,
       "perceptionRadius": 600,
-      "direction": "up",
+      "direction": "left",
       "animSets": {
         "idle": {
           "id": "idle",
@@ -2874,6 +2874,109 @@
       },
       "colliderWidth": 88,
       "colliderHeight": 4
+    },
+    {
+      "name": "Quad_580",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [
+        {
+          "type": "Portal",
+          "targetSceneId": "street",
+          "targetPortalId": "E1",
+          "collider": false,
+          "portal": true,
+          "depthTolerance": 0.15,
+          "entryOffsetX": -45,
+          "entryOffsetY": -35,
+          "entryParallax": 0.58,
+          "entryLayer": 1,
+          "entryDirection": "left",
+          "exitSound": "",
+          "entrySound": ""
+        }
+      ],
+      "layer": 1,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 109.52568272060644,
+      "y": 159.53814615981275,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": 84,
+          "y": 36,
+          "p": 0.5621833333333334
+        },
+        {
+          "x": 137,
+          "y": 31,
+          "p": 0.6084058411384444,
+          "binding": {
+            "targetName": "elevator-door",
+            "type": "vertex",
+            "index": 1
+          }
+        },
+        {
+          "x": 144,
+          "y": 166,
+          "p": 0.6131,
+          "binding": {
+            "targetName": "cor_floor_right",
+            "type": "vertex",
+            "index": 2
+          }
+        },
+        {
+          "x": 84,
+          "y": 112,
+          "p": 0.5621833333333334
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureRotation": 0,
+      "textureMode": "stretch",
+      "textureOffsetX": 0,
+      "textureOffsetY": 0,
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "affineTexture": false,
+      "separateTextureFiltering": true,
+      "farTextureBlurStart": 8,
+      "farTextureBlur": 0,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": false,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
     }
   ],
   "folders": [],

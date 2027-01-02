@@ -1,0 +1,725 @@
+{
+  "id": "parking",
+  "name": "New Scene",
+  "description": "You are in New Scene.",
+  "textRedirects": {},
+  "filename": "parking",
+  "walkbox": [],
+  "triggerboxes": [],
+  "scaling": {
+    "enabled": true,
+    "min": 0.14,
+    "max": 2.4,
+    "horizon": -133,
+    "front": 300,
+    "correctionalScale": 1
+  },
+  "entities": [
+    {
+      "name": "Static_344",
+      "type": "Entity",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [],
+      "layer": 0,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -2,
+      "y": 11,
+      "width": 428.876,
+      "height": 306.34,
+      "baseWidth": 742,
+      "baseHeight": 530,
+      "spriteName": "parking",
+      "color": "#AAAAAA",
+      "filled": true,
+      "scale": 0.578,
+      "refScale": 0.578,
+      "modelScale": 0.578,
+      "depthSortMode": "y",
+      "ignoreScaling": true,
+      "animationSpeed": 150,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "Hero2",
+      "type": "Actor",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [
+        {
+          "type": "Actor"
+        },
+        {
+          "type": "Shadow",
+          "shadowQuadId": "shadow",
+          "offsetX": -70,
+          "offsetY": -25,
+          "triggerId": "#f"
+        },
+        {
+          "type": "Inventory",
+          "capacity": 10,
+          "groups": [],
+          "protected": true,
+          "items": [],
+          "relation": "in"
+        }
+      ],
+      "layer": 1,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 153.67127894590712,
+      "y": -83.0728467066618,
+      "width": 49.80131906740609,
+      "height": 119.1193712828497,
+      "baseWidth": 148,
+      "baseHeight": 354,
+      "spriteName": "miles2_ds-idle-down.json",
+      "color": "#00ffff",
+      "filled": true,
+      "scale": 0.3364953991040952,
+      "refScale": 0.84,
+      "modelScale": 0.84,
+      "depthSortMode": "y",
+      "ignoreScaling": false,
+      "animationSpeed": 53,
+      "opacity": 1,
+      "blendMode": "source-over",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "flipX": false,
+      "flipY": false,
+      "isPlayer": true,
+      "speed": 0.16,
+      "perceptionRadius": 600,
+      "direction": "down",
+      "animSets": {
+        "idle": {
+          "id": "idle",
+          "up": "miles2_ds-idle-up.json",
+          "down": "miles2_ds-idle-down.json",
+          "left": "miles2_ds-idle-left.json",
+          "right": ""
+        },
+        "walk": {
+          "id": "walk",
+          "up": "miles2_ds-wlk-up.json",
+          "down": "miles2_ds-walk-down.json",
+          "left": "miles2_ds-walk-left.json",
+          "right": ""
+        }
+      },
+      "colliderWidth": 88,
+      "colliderHeight": 4
+    },
+    {
+      "name": "refl",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [
+        {
+          "type": "Mirror",
+          "enabled": true,
+          "viewport": {
+            "kind": "manual",
+            "vertices": [
+              {
+                "x": 47.836257254885425,
+                "y": -57.02769669387489,
+                "p": 0.7
+              },
+              {
+                "x": 158.18317742315557,
+                "y": -59.93100090291942,
+                "p": 0.7
+              },
+              {
+                "x": 161.78944752242924,
+                "y": -38.670850744025785,
+                "p": 1.1
+              },
+              {
+                "x": 46.87930885095995,
+                "y": -37.42657751157812,
+                "p": 1.1
+              }
+            ]
+          },
+          "vertexMap": [0, 1, 2, 3],
+          "heightOffset": 0,
+          "reflectActors": true,
+          "reflectStatics": true,
+          "reflectQuads": true,
+          "renderScale": 1,
+          "reflectionScale": 1.1,
+          "updateMode": "everyFrame",
+          "preserveSpriteAspect": true,
+          "registrationOffset": {
+            "x": 27,
+            "y": 10
+          },
+          "actorProfileAngle": 1,
+          "approachAxis": "viewportV",
+          "wetSurface": {
+            "enabled": true,
+            "reflectionOpacity": 0.45,
+            "blurX": 0,
+            "blurY": 6,
+            "distortionX": 3,
+            "distortionY": 1,
+            "distortionScaleU": 1,
+            "distortionScaleV": 1,
+            "wetnessScaleU": 1,
+            "wetnessScaleV": 1,
+            "distortionMap": "builtin",
+            "wetnessMap": "builtin",
+            "distortionRotation": 0,
+            "wetnessRotation": 0
+          },
+          "distanceFadeEnabled": true,
+          "maxDistancePx": 48
+        }
+      ],
+      "layer": 1,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 101.24593526626252,
+      "y": -23.737498166043125,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": 74.65935218298158,
+          "y": -41.29008737286638,
+          "p": 0.8
+        },
+        {
+          "x": 138.17032390850932,
+          "y": -43.437664814358556,
+          "p": 0.8
+        },
+        {
+          "x": 140.17032390850932,
+          "y": -35.437664814358556,
+          "p": 1.1
+        },
+        {
+          "x": 74.1703239085093,
+          "y": -34.437664814358556,
+          "p": 1.1
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureRotation": 0,
+      "textureMode": "stretch",
+      "textureOffsetX": 0,
+      "textureOffsetY": 0,
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "affineTexture": false,
+      "separateTextureFiltering": true,
+      "farTextureBlurStart": 8,
+      "farTextureBlur": 0,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": false,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 1,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "refl_1",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [
+        {
+          "type": "Mirror",
+          "enabled": true,
+          "viewport": {
+            "kind": "manual",
+            "vertices": [
+              {
+                "x": -224.74992346478956,
+                "y": -62.24028907090345,
+                "p": 0.7
+              },
+              {
+                "x": -143.43336973778085,
+                "y": -67.20867208806695,
+                "p": 0.7
+              },
+              {
+                "x": -148.04130778231132,
+                "y": -16.711833786350653,
+                "p": 1.1
+              },
+              {
+                "x": -229.35786150932006,
+                "y": -15.356820236215128,
+                "p": 1.1
+              }
+            ]
+          },
+          "vertexMap": [0, 1, 2, 3],
+          "heightOffset": 0,
+          "reflectActors": true,
+          "reflectStatics": true,
+          "reflectQuads": true,
+          "renderScale": 0.5,
+          "reflectionScale": 1,
+          "updateMode": "everyFrame",
+          "preserveSpriteAspect": true,
+          "registrationOffset": {
+            "x": 10,
+            "y": 19
+          },
+          "actorProfileAngle": 1,
+          "approachAxis": "viewportV",
+          "wetSurface": {
+            "enabled": true,
+            "reflectionOpacity": 0.45,
+            "blurX": 0,
+            "blurY": 6,
+            "distortionX": 3,
+            "distortionY": 1,
+            "distortionScaleU": 1,
+            "distortionScaleV": 1,
+            "wetnessScaleU": 1,
+            "wetnessScaleV": 1,
+            "distortionMap": "builtin",
+            "wetnessMap": "builtin",
+            "distortionRotation": 0,
+            "wetnessRotation": 0
+          }
+        }
+      ],
+      "layer": 1,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": -194.436919269888,
+      "y": -7.317073172077798,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": -221.45175863181672,
+          "y": -25.386630532971992,
+          "p": 0.8
+        },
+        {
+          "x": -166.45175863181672,
+          "y": -25.386630532971992,
+          "p": 0.8
+        },
+        {
+          "x": -167.45175863181672,
+          "y": -22.386630532971992,
+          "p": 1.1
+        },
+        {
+          "x": -221.45175863181672,
+          "y": -22.386630532971992,
+          "p": 1.1
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureRotation": 0,
+      "textureMode": "stretch",
+      "textureOffsetX": 0,
+      "textureOffsetY": 0,
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "affineTexture": false,
+      "separateTextureFiltering": true,
+      "farTextureBlurStart": 8,
+      "farTextureBlur": 0,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 1,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": false,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 0.6,
+      "contrast": 1,
+      "hueShift": 0,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "car-refl1",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [
+        {
+          "type": "Mirror",
+          "enabled": true,
+          "viewport": {
+            "kind": "manual",
+            "vertices": [
+              {
+                "x": 107.33784678367766,
+                "y": -94.94128274750689,
+                "p": 1
+              },
+              {
+                "x": 168.73184484756925,
+                "y": -75.33875338888,
+                "p": 0.7
+              },
+              {
+                "x": 166.9248103203024,
+                "y": -107.4074074087535,
+                "p": 0.7
+              },
+              {
+                "x": 101.01322593824366,
+                "y": -140.10840108535695,
+                "p": 1
+              }
+            ]
+          },
+          "vertexMap": [0, 1, 2, 3],
+          "heightOffset": 0,
+          "reflectActors": true,
+          "reflectStatics": true,
+          "reflectQuads": true,
+          "renderScale": 1,
+          "reflectionScale": 0.14,
+          "updateMode": "onChange",
+          "registrationOffset": {
+            "x": -8,
+            "y": 16
+          },
+          "preserveSpriteAspect": true,
+          "wetSurface": {
+            "enabled": false,
+            "reflectionOpacity": 0.8,
+            "blurX": 0,
+            "blurY": 6,
+            "distortionX": 1,
+            "distortionY": 3,
+            "distortionScaleU": 0.6,
+            "distortionScaleV": 1,
+            "wetnessScaleU": 1,
+            "wetnessScaleV": 1,
+            "distortionMap": "builtin",
+            "wetnessMap": "none",
+            "distortionRotation": 0,
+            "wetnessRotation": 0
+          },
+          "invertDepthScaling": true,
+          "distanceFadeEnabled": false,
+          "maxDistancePx": 92
+        }
+      ],
+      "layer": 1,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 110.80670770655605,
+      "y": -47.78681120279144,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": 52,
+          "y": -133,
+          "p": 1
+        },
+        {
+          "x": 154,
+          "y": -141,
+          "p": 1
+        },
+        {
+          "x": 169,
+          "y": -133,
+          "p": 1
+        },
+        {
+          "x": 89,
+          "y": -123,
+          "p": 1
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureRotation": 0,
+      "textureMode": "stretch",
+      "textureOffsetX": 0,
+      "textureOffsetY": 0,
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "affineTexture": false,
+      "separateTextureFiltering": true,
+      "farTextureBlurStart": 8,
+      "farTextureBlur": 0,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 0.5,
+      "blendMode": "overlay",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": false,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 0.9,
+      "contrast": 0.7,
+      "hueShift": 20,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    },
+    {
+      "name": "car-refl2",
+      "type": "Quad",
+      "locked": false,
+      "disabled": false,
+      "groupID": null,
+      "customName": "",
+      "textRedirects": {},
+      "interactions": {},
+      "interactionParams": {},
+      "components": [
+        {
+          "type": "Mirror",
+          "enabled": true,
+          "viewport": {
+            "kind": "manual",
+            "vertices": [
+              {
+                "x": 107.33784678367766,
+                "y": -94.94128274750689,
+                "p": 1
+              },
+              {
+                "x": 168.73184484756925,
+                "y": -75.33875338888,
+                "p": 0.7
+              },
+              {
+                "x": 166.9248103203024,
+                "y": -107.4074074087535,
+                "p": 0.7
+              },
+              {
+                "x": 101.01322593824366,
+                "y": -140.10840108535695,
+                "p": 1
+              }
+            ]
+          },
+          "vertexMap": [0, 1, 2, 3],
+          "heightOffset": 0,
+          "reflectActors": true,
+          "reflectStatics": true,
+          "reflectQuads": true,
+          "renderScale": 1,
+          "reflectionScale": 0.11,
+          "updateMode": "onChange",
+          "registrationOffset": {
+            "x": -11,
+            "y": 0
+          },
+          "preserveSpriteAspect": false,
+          "wetSurface": {
+            "enabled": true,
+            "reflectionOpacity": 0.8,
+            "blurX": 0,
+            "blurY": 6,
+            "distortionX": 1,
+            "distortionY": 3,
+            "distortionScaleU": 1,
+            "distortionScaleV": 1,
+            "wetnessScaleU": 1,
+            "wetnessScaleV": 1,
+            "distortionMap": "builtin",
+            "wetnessMap": "none",
+            "distortionRotation": 0,
+            "wetnessRotation": 0
+          },
+          "invertDepthScaling": true
+        }
+      ],
+      "layer": 1,
+      "visible": true,
+      "hidden": false,
+      "parallax": 1,
+      "x": 110.95191583821143,
+      "y": -112.55645889926842,
+      "ignoreScaling": true,
+      "depthScalingVersion": 1,
+      "vertices": [
+        {
+          "x": 95,
+          "y": -119,
+          "p": 1
+        },
+        {
+          "x": 136,
+          "y": -127,
+          "p": 1
+        },
+        {
+          "x": 136,
+          "y": -115,
+          "p": 1
+        },
+        {
+          "x": 93,
+          "y": -108,
+          "p": 1
+        }
+      ],
+      "spriteName": null,
+      "flipX": false,
+      "flipY": false,
+      "textureRotation": 0,
+      "textureMode": "stretch",
+      "textureOffsetX": 0,
+      "textureOffsetY": 0,
+      "tileScaleX": 1,
+      "tileScaleY": 1,
+      "affineTexture": false,
+      "separateTextureFiltering": true,
+      "farTextureBlurStart": 8,
+      "farTextureBlur": 0,
+      "perspective": true,
+      "perspectiveAmount": 1,
+      "color": "#52779aff",
+      "sortMode": "ignore",
+      "opacity": 0.7,
+      "blendMode": "source-over",
+      "isGrid": false,
+      "gridLinesX": 5,
+      "gridLinesY": 5,
+      "lineWidth": 1,
+      "gridColor": "#ffffff",
+      "filled": false,
+      "checkerboard": false,
+      "secondColor": "#000000",
+      "blur": 0,
+      "brightness": 1,
+      "saturation": 0.9,
+      "contrast": 0.7,
+      "hueShift": 20,
+      "receive3DParallax": false,
+      "colliderWidth": 0,
+      "colliderHeight": 0
+    }
+  ],
+  "folders": [],
+  "camera": {
+    "x": -1.3552758954501583,
+    "y": -121.04787714543814,
+    "zoom": 0.9801000000000002
+  },
+  "autoCenter": false,
+  "cameraSpeed": 5,
+  "camDeadzoneX": 50,
+  "camDeadzoneY": 30,
+  "box3dPerspective": 1,
+  "opticalZoom": true,
+  "autoZoom": false,
+  "autoZoomMinHeight": 32,
+  "autoZoomMaxHeight": 96,
+  "autoZoomMin": 0.75,
+  "autoZoomMax": 1.5,
+  "autoZoomThreshold": 8,
+  "box3dOcclusionMode": "exact",
+  "soundEnv": {
+    "audioMaxDistance": 10000,
+    "reverbMaxDist": 1750,
+    "reverbMinPercent": 0.2,
+    "zoomSensitivity": 0.7,
+    "pannerRefDistance": 100,
+    "pannerRolloffFactor": 0.7,
+    "panningModel": "HRTF",
+    "distanceModel": "linear"
+  }
+}

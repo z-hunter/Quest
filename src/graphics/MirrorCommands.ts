@@ -33,11 +33,60 @@ import type { MirrorActorVisual } from './MirrorActorVisuals';
 
 export interface MirrorDrawCommand {
   source: Entity;
+  /** Per-source distance fade applied once when the source image is composited. */
+  distanceOpacity?: number;
   corners: MirrorFrameCorner[];
+  clippedMesh?: Array<{ screen: { x: number; y: number }; u: number; v: number; depth: number }>;
   clip?: { x: number; y: number }[];
   depth: number;
   layer: number;
   actorVisual?: MirrorActorVisual;
+}
+
+/** Returns the per-source alpha for an optional authored-coordinate Mirror distance fade. */
+export function getMirrorDistanceOpacity(
+  source: Entity,
+  host: Entity,
+  component: MirrorComponent
+): number {
+  const maximum = component.maxDistancePx;
+  if (
+    component.distanceFadeEnabled !== true ||
+    !Number.isFinite(maximum) ||
+    maximum! <= 0 ||
+    !Number.isFinite(source.x) ||
+    !Number.isFinite(source.y)
+  )
+    return 1;
+
+  const center = getMirrorAuthoredCenter(host);
+  if (!center) return 1;
+  const distance = Math.max(Math.abs(source.x - center.x), Math.abs(source.y - center.y));
+  if (!Number.isFinite(distance) || distance <= maximum! * 0.8) return 1;
+  if (distance >= maximum!) return 0;
+  return Math.max(0, Math.min(1, (maximum! - distance) / (maximum! * 0.2)));
+}
+
+function getMirrorAuthoredCenter(host: Entity): { x: number; y: number } | null {
+  const quad = host instanceof QuadObject ? host : null;
+  const vertices = quad?.box3dWorldVertices?.length
+    ? quad.box3dWorldVertices
+    : quad?.getEffectiveVertices();
+  if (vertices && vertices.length >= 3) {
+    let x = 0;
+    let y = 0;
+    for (const point of vertices) {
+      if (!Number.isFinite(point.x) || !Number.isFinite(point.y)) return null;
+      x += point.x / vertices.length;
+      y += point.y / vertices.length;
+    }
+    return { x, y };
+  }
+  if (!Number.isFinite(host.x) || !Number.isFinite(host.y)) return null;
+  // Entity anchors sit at the center of the bottom edge; Mirror center is halfway up.
+  const { height } = host.getRenderedSize();
+  if (!Number.isFinite(height)) return null;
+  return { x: host.x, y: host.y - height / 2 };
 }
 
 /** Resolves one frame of reflection geometry without updating the scene or its sources. */
@@ -95,24 +144,12 @@ export function buildMirrorCommands(
   const apertureScreen = aperture.map(({ screen }) => screen);
   const scale =
     typeof component.reflectionScale === 'number' && Number.isFinite(component.reflectionScale)
-      ? Math.max(0.5, Math.min(2, component.reflectionScale))
+      ? Math.max(0.01, Math.min(2, component.reflectionScale))
       : 1;
   const { x: offsetX = 0, y: offsetY = 0 } = component.registrationOffset ?? {};
   const commands: MirrorDrawCommand[] = [];
   if (!Number.isFinite(offsetX) || !Number.isFinite(offsetY)) return { aperture, commands };
-  const transform = scale !== 1 || offsetX !== 0 || offsetY !== 0;
-  const scaleOrigin =
-    scale !== 1
-      ? apertureScreen.reduce(
-          (sum, point) => ({
-            x: sum.x + point.x / apertureScreen.length,
-            y: sum.y + point.y / apertureScreen.length,
-          }),
-          { x: 0, y: 0 }
-        )
-      : { x: 0, y: 0 };
-  const shiftX = offsetX + scaleOrigin.x * (1 - scale);
-  const shiftY = offsetY + scaleOrigin.y * (1 - scale);
+  const hasRegistrationOffset = offsetX !== 0 || offsetY !== 0;
   let candidates = selectMirrorCandidates(scene, host, viewport, plane, view, approachAxis);
   if (
     component.approachAxis === 'edgeConvergence' &&
@@ -140,6 +177,8 @@ export function buildMirrorCommands(
     }
   }
   for (const candidate of candidates) {
+    const distanceOpacity = getMirrorDistanceOpacity(candidate.source, host, component);
+    if (distanceOpacity <= 0) continue;
     const sourceFrame = candidate.corners;
     let actorVisual: MirrorActorVisual | undefined;
     if (candidate.source instanceof Actor && resolveActorVisual) {
@@ -226,20 +265,42 @@ export function buildMirrorCommands(
               reflected.points[2].y + reflected.points[3].y
           ) ?? reflected.points)
         : reflected.points;
-    const projectedPoints = transform
-      ? aspectPoints.map(({ x, y }) => ({ x: x * scale + shiftX, y: y * scale + shiftY }))
-      : aspectPoints;
-    const clipped = candidate.clipped
-      ? clipMirrorQuad(
-          sourceCorners.map(({ point }) => point),
-          plane,
-          reflected.points3D
-        )
-      : undefined;
-    const clip = clipped?.map((point) => {
-      const screen = projectCanvasParallaxPoint(point, view.center, view.zoom, view.focalLength);
-      return screen && { x: screen.x * scale + shiftX, y: screen.y * scale + shiftY };
-    });
+    const billboardScale = billboardAnchor ? scale : 1;
+    const feetAnchor = billboardAnchor
+      ? {
+          x: (aspectPoints[2].x + aspectPoints[3].x) / 2,
+          y: (aspectPoints[2].y + aspectPoints[3].y) / 2,
+        }
+      : null;
+    const projectedPoints =
+      billboardScale !== 1 || hasRegistrationOffset
+        ? aspectPoints.map(({ x, y }) => ({
+            x: (feetAnchor ? feetAnchor.x + (x - feetAnchor.x) * billboardScale : x) + offsetX,
+            y: (feetAnchor ? feetAnchor.y + (y - feetAnchor.y) * billboardScale : y) + offsetY,
+          }))
+        : aspectPoints;
+    const clipped =
+      candidate.clipped && !reflected.clippedVertices
+        ? clipMirrorQuad(
+            sourceCorners.map(({ point }) => point),
+            plane,
+            reflected.points3D
+          )
+        : undefined;
+    const clip = reflected.clippedVertices
+      ? reflected.clippedVertices.map(({ screen }) => ({
+          x: screen.x + offsetX,
+          y: screen.y + offsetY,
+        }))
+      : clipped?.map((point) => {
+          const screen = projectCanvasParallaxPoint(
+            point,
+            view.center,
+            view.zoom,
+            view.focalLength
+          );
+          return screen && { x: screen.x + offsetX, y: screen.y + offsetY };
+        });
     if (clip?.some((point) => !point)) continue;
     const visible = clip?.filter((point) => point !== null);
     if (!doPolygonsIntersect2D(apertureScreen, visible ?? projectedPoints)) continue;
@@ -252,7 +313,14 @@ export function buildMirrorCommands(
       reflected.points3D.reduce((sum, point) => sum + point.z, 0) / reflected.points3D.length;
     commands.push({
       source: candidate.source,
+      distanceOpacity,
       corners,
+      clippedMesh: reflected.clippedVertices?.map(({ screen, point3D, u, v }) => ({
+        screen: hasRegistrationOffset ? { x: screen.x + offsetX, y: screen.y + offsetY } : screen,
+        u,
+        v,
+        depth: point3D.z,
+      })),
       clip: visible,
       depth,
       layer: candidate.source.layer ?? 0,

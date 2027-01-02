@@ -29,16 +29,134 @@ describe('mirror frame geometry', () => {
     floor.components = [{ type: 'Depth scaling controller', min: 0.25, max: 1 }];
     fixture.scene.addEntity(floor);
     const actor = fixture.addPlayer('walker');
-    Object.assign(actor, { x: 0, y: 0, parallax: 0.75, scale: 0.5, modelScale: 1 });
+    Object.assign(actor, {
+      x: 0,
+      y: 0,
+      parallax: 0.75,
+      modelScale: 2,
+      subsceneItemScale: 1.5,
+    });
     actor.spatial = { relation: 'on', parentNodeId: floor.name };
+    actor.scale =
+      actor.modelScale * actor.subsceneItemScale * fixture.scene.getDepthScaleFor(actor);
     const view = { center: { x: 0, y: 0 }, camera: { x: 0, y: 0 }, zoom: 1 };
     const frame = captureMirrorFrameCorners(actor, view)!;
     const plane = { point: { x: 0, y: 0, z: 420 }, normal: { x: 0.6, y: 0, z: -0.8 } };
     const side = alignMirrorFeet(fixture.scene, actor, frame, view, plane, { x: 1, y: 0, z: 0 });
     const normal = alignMirrorFeet(fixture.scene, actor, frame, view, plane);
+    const inverted = alignMirrorFeet(fixture.scene, actor, frame, view, plane, plane.normal, true);
     const height = (corners: typeof side) => corners[3].point.y - corners[0].point.y;
     expect(height(side)).toBeCloseTo(height(frame));
-    expect(height(normal)).toBeCloseTo(height(frame) * 0.6);
+    const depthScale = fixture.scene.getDepthScaleResolutionFor(actor)!.scale;
+    const baseScale = actor.modelScale * actor.subsceneItemScale;
+    const currentScale = baseScale * depthScale;
+    const referenceScale = 0.25 * baseScale;
+    const normalEffectiveScale = currentScale + (referenceScale - currentScale) * 0.8;
+    expect(height(normal)).toBeCloseTo(height(frame) * (normalEffectiveScale / currentScale));
+    const inverseDepthScale = 0.25 + 1 - depthScale;
+    const expectedEffectiveDepth = inverseDepthScale + (0.25 - inverseDepthScale) * 0.8;
+    expect(height(inverted)).toBeCloseTo(height(frame) * (expectedEffectiveDepth / depthScale));
+  });
+
+  it('reverses scene-level depth scaling for an unbound Actor without changing its anchor', () => {
+    const fixture = createSceneFixture('parking');
+    const actor = fixture.addPlayer('Hero2');
+    Object.assign(actor, { modelScale: 0.84, subsceneItemScale: 1, parallax: 1 });
+    fixture.scene.scaling = {
+      enabled: true,
+      min: 0.14,
+      max: 2.6,
+      horizon: -133,
+      front: 300,
+      correctionalScale: 1,
+    };
+    const view = { center: { x: 0, y: 0 }, camera: { x: 0, y: 0 }, zoom: 1 };
+    const plane = { point: { x: 0, y: 0, z: 420 }, normal: { x: 0.6, y: 0, z: -0.8 } };
+    const reflectedHeight = (y: number, invert: boolean) => {
+      actor.y = y;
+      actor.scale = actor.modelScale * fixture.scene.getDepthScaleFor(actor);
+      const frame = captureMirrorFrameCorners(actor, view)!;
+      const reflected = alignMirrorFeet(
+        fixture.scene,
+        actor,
+        frame,
+        view,
+        plane,
+        plane.normal,
+        invert
+      );
+      const height = (corners: typeof frame) => Math.abs(corners[3].point.y - corners[0].point.y);
+      return {
+        height: height(reflected),
+        anchor: {
+          x: (reflected[2].point.x + reflected[3].point.x) / 2,
+          y: (reflected[2].point.y + reflected[3].point.y) / 2,
+        },
+      };
+    };
+
+    const nearOff = reflectedHeight(-133, false);
+    const farOff = reflectedHeight(300, false);
+    const nearOn = reflectedHeight(-133, true);
+    const farOn = reflectedHeight(300, true);
+    expect(farOff.height).toBeGreaterThan(nearOff.height);
+    expect(nearOn.height).toBeGreaterThan(farOn.height);
+    expect(nearOn.height / farOn.height).toBeCloseTo(farOff.height / nearOff.height);
+    expect(nearOn.anchor.x).toBeCloseTo(nearOff.anchor.x);
+    expect(nearOn.anchor.y).toBeCloseTo(nearOff.anchor.y);
+    expect(farOn.anchor.x).toBeCloseTo(farOff.anchor.x);
+    expect(farOn.anchor.y).toBeCloseTo(farOff.anchor.y);
+  });
+
+  it('reverses scene-level depth scaling for an unbound Static source', () => {
+    const fixture = createSceneFixture('parking');
+    const entity = fixture.addEntity('Static source');
+    Object.assign(entity, { x: 10, y: -133, modelScale: 1.2, subsceneItemScale: 1 });
+    fixture.scene.scaling = {
+      enabled: true,
+      min: 0.14,
+      max: 2.6,
+      horizon: -133,
+      front: 300,
+      correctionalScale: 1,
+    };
+    entity.scale = entity.modelScale * fixture.scene.getDepthScaleFor(entity);
+    const view = { center: { x: 0, y: 0 }, camera: { x: 0, y: 0 }, zoom: 1 };
+    const plane = { point: { x: 0, y: 0, z: 420 }, normal: { x: 0.6, y: 0, z: -0.8 } };
+    const frame = captureMirrorFrameCorners(entity, view)!;
+    const normal = alignMirrorFeet(fixture.scene, entity, frame, view, plane, plane.normal, false);
+    const inverted = alignMirrorFeet(fixture.scene, entity, frame, view, plane, plane.normal, true);
+    const height = (corners: typeof frame) => Math.abs(corners[3].point.y - corners[0].point.y);
+    expect(height(inverted)).toBeGreaterThan(height(normal));
+    expect(entity.scale).toBeCloseTo(1.2 * 0.14);
+  });
+
+  it('leaves an unsupported carrier unchanged when depth inversion is enabled', () => {
+    const fixture = createSceneFixture();
+    fixture.scene.scaling.enabled = false;
+    const floor = new QuadObject(fixture.game, 'support');
+    floor.vertices = [
+      { x: -80, y: -20, p: 0.5 },
+      { x: 80, y: -20, p: 0.5 },
+      { x: 120, y: 20, p: 1 },
+      { x: -120, y: 20, p: 1 },
+    ];
+    fixture.scene.addEntity(floor);
+    const entity = fixture.addEntity('prop');
+    Object.assign(entity, { x: 0, y: 0, parallax: 0.75, modelScale: 1, scale: 0.75 });
+    entity.spatial = { relation: 'on', parentNodeId: floor.name };
+    const view = { center: { x: 0, y: 0 }, camera: { x: 0, y: 0 }, zoom: 1 };
+    const frame = captureMirrorFrameCorners(entity, view)!;
+    const result = alignMirrorFeet(
+      fixture.scene,
+      entity,
+      frame,
+      view,
+      { point: { x: 0, y: 0, z: 10 }, normal: { x: 0, y: 0, z: 1 } },
+      undefined,
+      true
+    );
+    expect(result).toEqual(frame);
   });
 
   it('bridges only a small gap between a support and a parallel mirror', () => {

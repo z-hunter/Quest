@@ -211,8 +211,14 @@ export interface MirrorComponent {
   vertexMap: [number, number, number, number];
   /** Logical-canvas calibration applied to reflected content before aperture clipping. */
   registrationOffset?: { x?: number; y?: number };
-  /** Uniformly scales projected reflection geometry around the aperture center. */
+  /** Scales reflected Actor and Static billboards from 0.01× to 2× around their projected feet. */
   reflectionScale?: number;
+  /** Reverses the source Depth scaling response while preserving mirror orientation correction. */
+  invertDepthScaling?: boolean;
+  /** Fades sources by their authored X/Y coordinate distance from the Mirror center. */
+  distanceFadeEnabled?: boolean;
+  /** Maximum authored X/Y coordinate distance, in engine pixels, before sources disappear. */
+  maxDistancePx?: number;
   /** Matches reflected Actor and Static screen width to their source billboard aspect. */
   preserveSpriteAspect?: boolean;
   heightOffset: number;

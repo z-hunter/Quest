@@ -13,20 +13,20 @@ class FakeContext {
   globalCompositeOperation: GlobalCompositeOperation = 'source-over';
   filter = 'none';
   fillStyle: string | CanvasGradient | CanvasPattern = '#000';
-  transform = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
+  matrix = { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 };
   calls: Array<{
     name: string;
     args: unknown[];
     alpha: number;
     composite: GlobalCompositeOperation;
     filter: string;
-    transform: typeof this.transform;
+    transform: typeof this.matrix;
   }> = [];
   private states: Array<{
     alpha: number;
     composite: GlobalCompositeOperation;
     filter: string;
-    transform: typeof this.transform;
+    transform: typeof this.matrix;
   }> = [];
   canvas: HTMLCanvasElement;
 
@@ -38,7 +38,7 @@ class FakeContext {
       alpha: this.globalAlpha,
       composite: this.globalCompositeOperation,
       filter: this.filter,
-      transform: { ...this.transform },
+      transform: { ...this.matrix },
     });
   }
   restore() {
@@ -47,17 +47,20 @@ class FakeContext {
       this.globalAlpha = state.alpha;
       this.globalCompositeOperation = state.composite;
       this.filter = state.filter;
-      this.transform = state.transform;
+      this.matrix = state.transform;
     }
   }
   getTransform() {
-    return { ...this.transform } as DOMMatrix;
+    return { ...this.matrix } as DOMMatrix;
   }
   setTransform(a: number | DOMMatrix, b?: number, c?: number, d?: number, e?: number, f?: number) {
-    this.transform =
+    this.matrix =
       typeof a === 'number'
         ? { a, b: b!, c: c!, d: d!, e: e!, f: f! }
         : { a: a.a, b: a.b, c: a.c, d: a.d, e: a.e, f: a.f };
+  }
+  transform(a: number, b: number, c: number, d: number, e: number, f: number) {
+    this.record('transform', [a, b, c, d, e, f]);
   }
   clearRect(...args: number[]) {
     this.record('clearRect', args);
@@ -90,7 +93,7 @@ class FakeContext {
       alpha: this.globalAlpha,
       composite: this.globalCompositeOperation,
       filter: this.filter,
-      transform: { ...this.transform },
+      transform: { ...this.matrix },
     });
   }
 }
@@ -126,9 +129,10 @@ function entity(name: string): Entity {
     image: { complete: true, naturalWidth: 8, naturalHeight: 8 } as HTMLImageElement,
   }) as Entity;
 }
-function command(source: Entity, x: number): MirrorDrawCommand {
+function command(source: Entity, x: number, distanceOpacity = 1): MirrorDrawCommand {
   return {
     source,
+    distanceOpacity,
     depth: 1,
     layer: 0,
     corners: [
@@ -152,11 +156,23 @@ const drawSprite = vi.mocked(drawProjectedSprite);
 beforeEach(() => drawSprite.mockClear());
 
 describe('MirrorSourceRenderer', () => {
+  it('multiplies per-source distance fade by resolved source opacity once', () => {
+    const scratch = fakeCanvasFactory();
+    const renderer = new MirrorSourceRenderer(() => scratch.canvas);
+    const target = new FakeContext() as unknown as CanvasRenderingContext2D;
+    const source = entity('source');
+
+    renderer.render(target, [command(source, 20, 0.4)], new Map([[source, visual(0.5)]]));
+
+    const blit = (target as unknown as FakeContext).calls.find(({ name }) => name === 'drawImage');
+    expect(blit?.alpha).toBeCloseTo(0.2);
+  });
+
   it('groups sprite mesh into a crop-sized reusable canvas, then applies source effects once per command', () => {
     const scratch = fakeCanvasFactory();
     const renderer = new MirrorSourceRenderer(() => scratch.canvas);
     const target = new FakeContext() as unknown as CanvasRenderingContext2D;
-    (target as unknown as FakeContext).transform = { a: 2, b: 0, c: 0, d: 2, e: -30, f: -40 };
+    (target as unknown as FakeContext).matrix = { a: 2, b: 0, c: 0, d: 2, e: -30, f: -40 };
     const first = entity('first');
     first.blendMode = 'multiply';
     const second = entity('second');
@@ -207,7 +223,7 @@ describe('MirrorSourceRenderer', () => {
         transform: { a: 1, b: 0, c: 0, d: 1, e: 0, f: 0 },
       },
     ]);
-    expect((target as unknown as FakeContext).transform).toMatchObject({
+    expect((target as unknown as FakeContext).matrix).toMatchObject({
       a: 2,
       d: 2,
       e: -30,
@@ -243,6 +259,120 @@ describe('MirrorSourceRenderer', () => {
     });
   });
 
+  it('bakes clipped Quad material through the existing renderer and draws a finite UV mesh', () => {
+    const scratch = fakeCanvasFactory();
+    const material = fakeCanvasFactory();
+    const createCanvas = vi
+      .fn()
+      .mockReturnValueOnce(scratch.canvas)
+      .mockReturnValueOnce(material.canvas);
+    const renderer = new MirrorSourceRenderer(createCanvas);
+    const target = new FakeContext() as unknown as CanvasRenderingContext2D;
+    const quad = Object.assign(Object.create(QuadObject.prototype), {
+      ...entity('clipped-quad'),
+      textureMode: 'tile',
+      tileScaleX: 0.5,
+      tileScaleY: 0.75,
+      textureOffsetX: 3,
+      textureOffsetY: 4,
+      textureRotation: 90,
+      isGrid: true,
+      checkerboard: true,
+      render: vi.fn(),
+    }) as unknown as QuadObject;
+    const clipped: MirrorDrawCommand = {
+      ...command(quad, 4),
+      clippedMesh: [
+        { screen: { x: 4, y: 10 }, u: 0, v: 0, depth: 10 },
+        { screen: { x: 20, y: 10 }, u: 1, v: 0, depth: 10 },
+        { screen: { x: 18, y: 18 }, u: 1, v: 1, depth: 10 },
+        { screen: { x: 4, y: 18 }, u: 0, v: 1, depth: 10 },
+      ],
+    };
+    renderer.render(target, [clipped], new Map([[quad, visual(0.6)]]));
+    expect(quad.render).toHaveBeenCalledTimes(1);
+    expect(quad.render.mock.calls[0][1]).toMatchObject({
+      skipFilters: true,
+      opacity: 1,
+      blendMode: 'source-over',
+      visualMods: {
+        opacity: 1,
+        blur: 0,
+        brightness: 1,
+        saturation: 1,
+        contrast: 1,
+        hueShift: 0,
+      },
+    });
+    expect(quad.render.mock.calls[0][1]?.screenVertices).toEqual([
+      { x: 0, y: 0 },
+      { x: 8, y: 0 },
+      { x: 8, y: 8 },
+      { x: 0, y: 8 },
+    ]);
+    expect(scratch.context.calls.filter(({ name }) => name === 'drawImage')).toHaveLength(2);
+    expect(material.context.calls.filter(({ name }) => name === 'clearRect')).toHaveLength(1);
+    expect(
+      (target as unknown as FakeContext).calls.filter(({ name }) => name === 'drawImage')
+    ).toMatchObject([{ alpha: 0.6, composite: 'source-over' }]);
+  });
+
+  it('subdivides clipped meshes when reflected depth varies', () => {
+    const scratch = fakeCanvasFactory();
+    const material = fakeCanvasFactory();
+    const renderer = new MirrorSourceRenderer(
+      vi.fn().mockReturnValueOnce(scratch.canvas).mockReturnValueOnce(material.canvas)
+    );
+    const target = new FakeContext() as unknown as CanvasRenderingContext2D;
+    const quad = Object.assign(Object.create(QuadObject.prototype), {
+      ...entity('perspective-clipped-quad'),
+      render: vi.fn(),
+    }) as unknown as QuadObject;
+    const clipped: MirrorDrawCommand = {
+      ...command(quad, 2),
+      clippedMesh: [
+        { screen: { x: 2, y: 10 }, u: 0, v: 0, depth: 10 },
+        { screen: { x: 22, y: 10 }, u: 1, v: 0, depth: 80 },
+        { screen: { x: 18, y: 30 }, u: 1, v: 1, depth: 80 },
+        { screen: { x: 2, y: 30 }, u: 0, v: 1, depth: 10 },
+      ],
+    };
+    renderer.render(target, [clipped], new Map());
+    const draws = scratch.context.calls.filter(({ name }) => name === 'drawImage');
+    expect(draws.length).toBeGreaterThan(2);
+    expect(draws.every(({ args }) => args[0] === material.canvas)).toBe(true);
+  });
+  it('keeps every clipped fan section when extreme depth differences exhaust the mesh budget', () => {
+    const scratch = fakeCanvasFactory();
+    const material = fakeCanvasFactory();
+    const renderer = new MirrorSourceRenderer(
+      vi.fn().mockReturnValueOnce(scratch.canvas).mockReturnValueOnce(material.canvas)
+    );
+    const target = new FakeContext() as unknown as CanvasRenderingContext2D;
+    const quad = Object.assign(Object.create(QuadObject.prototype), {
+      ...entity('budget-clipped-quad'),
+      render: vi.fn(),
+    }) as unknown as QuadObject;
+    const clipped: MirrorDrawCommand = {
+      ...command(quad, 0),
+      clippedMesh: [
+        { screen: { x: 0, y: 0 }, u: 0, v: 0, depth: 1 },
+        { screen: { x: 10, y: 0 }, u: 0.25, v: 0, depth: 10000 },
+        { screen: { x: 20, y: 10 }, u: 0.5, v: 0.5, depth: 10000 },
+        { screen: { x: 30, y: 20 }, u: 0.75, v: 1, depth: 1 },
+        { screen: { x: 40, y: 20 }, u: 1, v: 1, depth: 1 },
+      ],
+    };
+
+    renderer.render(target, [clipped], new Map());
+
+    const triangles = scratch.context.calls.filter(({ name }) => name === 'drawImage');
+    expect(triangles.length).toBeGreaterThan(3);
+    expect(triangles.length).toBeLessThanOrEqual(2048);
+    expect(
+      scratch.context.calls.some(({ name, args }) => name === 'lineTo' && Number(args[0]) > 35)
+    ).toBe(true);
+  });
   it('uses the read-only current animation frame and falls back to polygon fill without an image', () => {
     const scratch = fakeCanvasFactory();
     const crop = fakeCanvasFactory();

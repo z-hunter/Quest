@@ -202,20 +202,27 @@ export function alignMirrorFeet(
   corners: readonly MirrorFrameCorner[],
   view: MirrorFrameView,
   plane: MirrorPlane,
-  reflectionAxis = plane.normal
+  reflectionAxis = plane.normal,
+  invertDepthScaling = false
 ): readonly MirrorFrameCorner[] {
-  if (entity.spatial?.relation !== 'on' || !entity.spatial.parentNodeId) return corners;
-  const support = scene.getObjectByName(entity.spatial.parentNodeId);
-  if (!(support instanceof QuadObject) || support.disabled) return corners;
-  const surface = captureMirrorFrameCorners(support, view);
-  if (!surface) return corners;
+  const support =
+    entity.spatial?.relation === 'on' && entity.spatial.parentNodeId
+      ? scene.getObjectByName(entity.spatial.parentNodeId)
+      : null;
+  const surface =
+    support instanceof QuadObject && !support.disabled
+      ? captureMirrorFrameCorners(support, view)
+      : null;
 
   const right = corners[2].screen;
   const left = corners[3].screen;
   const x = (right.x + left.x) / 2;
   const y = (right.y + left.y) / 2;
-  const a = surface[0];
+  let target = { x: 0, y: 0, z: 0 };
+  let hasSurfaceTarget = false;
+  const a = surface?.[0];
   for (const index of [1, 2]) {
+    if (!surface || !a) break;
     const b = surface[index];
     const c = surface[index + 1];
     const bx = b.screen.x - a.screen.x;
@@ -231,13 +238,15 @@ export function alignMirrorFeet(
 
     // P is proportional to inverse depth, which is linear on a projected triangle.
     const p = w * a.p + u * b.p + v * c.p;
-    let target = unprojectCanvasParallaxPoint(
+    const surfaceTarget = unprojectCanvasParallaxPoint(
       { x, y, p },
       view.center,
       view.zoom,
       view.focalLength
     );
-    if (!target) return corners;
+    if (!surfaceTarget) break;
+    target = surfaceTarget;
+    hasSurfaceTarget = true;
     const planeNormal = plane.normal;
     const gap = getSignedDistanceToPlane(target, plane);
     if (gap !== null && gap < 0) {
@@ -252,26 +261,70 @@ export function alignMirrorFeet(
         target = intersectRayPlane({ x: 0, y: 0, z: 0 }, target, plane)?.point ?? target;
       }
     }
-    const br = corners[2].point;
-    const bl = corners[3].point;
+    break;
+  }
+  const br = corners[2].point;
+  const bl = corners[3].point;
+  const anchor = { x: (br.x + bl.x) / 2, y: (br.y + bl.y) / 2, z: (br.z + bl.z) / 2 };
+  if (!hasSurfaceTarget) target = anchor;
+  if (!hasSurfaceTarget && !invertDepthScaling) return corners;
+  const scaling = invertDepthScaling ? scene.getDepthScaleResolutionFor(entity) : null;
+  let size = 1;
+  let sizingCorrected = false;
+  if (
+    scaling &&
+    Number.isFinite(scaling.scale) &&
+    Number.isFinite(scaling.minimum) &&
+    Number.isFinite(scaling.maximum) &&
+    scaling.scale > 0 &&
+    scaling.minimum >= 0 &&
+    scaling.maximum > scaling.minimum &&
+    entity.scale > 0
+  ) {
+    const baseScale = entity.modelScale * entity.subsceneItemScale;
+    const inverseDepthScale = scaling.minimum + scaling.maximum - scaling.scale;
+    if (Number.isFinite(baseScale) && baseScale > 0 && inverseDepthScale > 0) {
+      let scale = baseScale * inverseDepthScale;
+      if (scaling.source === 'quad') {
+        // Keep the controller's optical-axis blend; scene-global scaling reverses directly.
+        const length = Math.hypot(reflectionAxis.x, reflectionAxis.y, reflectionAxis.z);
+        const depthWeight = length > 0 ? Math.abs(reflectionAxis.z) / length : 0;
+        scale =
+          baseScale * (inverseDepthScale + (scaling.minimum - inverseDepthScale) * depthWeight);
+      }
+      if (Number.isFinite(scale) && scale > 0) {
+        size = scale / entity.scale;
+        sizingCorrected = true;
+      }
+    }
+  } else if (surface && support instanceof QuadObject) {
     const controller = support.components.find((c) => c.type === 'Depth scaling controller');
-    let size = 1;
     if (controller && !entity.ignoreScaling && entity.scale > 0) {
       // The approach axis can run across the floor even when the carrier faces the camera.
-      const reference = (controller.min ?? 0.5) * entity.modelScale * entity.subsceneItemScale;
+      const baseScale = entity.modelScale * entity.subsceneItemScale;
+      const minimum = Number.isFinite(controller.min) ? controller.min! : 0.5;
+      const reference = minimum * baseScale;
       const length = Math.hypot(reflectionAxis.x, reflectionAxis.y, reflectionAxis.z);
       const depthWeight = length > 0 ? Math.abs(reflectionAxis.z) / length : 0;
       const scale = entity.scale + (reference - entity.scale) * depthWeight;
-      if (scale > 0) size = (scale / entity.scale) * (target.z / br.z);
+      if (Number.isFinite(scale) && scale > 0) {
+        size = scale / entity.scale;
+        sizingCorrected = true;
+      }
     }
-    return corners.map((corner) => ({
-      ...corner,
-      point: {
-        x: target.x + (corner.point.x - (br.x + bl.x) / 2) * size,
-        y: target.y + (corner.point.y - (br.y + bl.y) / 2) * size,
-        z: target.z,
-      },
-    }));
   }
-  return corners;
+  if (size === 1 && !hasSurfaceTarget) return corners;
+  if (sizingCorrected) {
+    const geometricScale = target.z / br.z;
+    if (Number.isFinite(geometricScale) && geometricScale > 0) size *= geometricScale;
+  }
+  if (!Number.isFinite(size) || size <= 0) return corners;
+  return corners.map((corner) => ({
+    ...corner,
+    point: {
+      x: target.x + (corner.point.x - (br.x + bl.x) / 2) * size,
+      y: target.y + (corner.point.y - (br.y + bl.y) / 2) * size,
+      z: target.z,
+    },
+  }));
 }

@@ -1,0 +1,9 @@
+{
+  "id": "parking",
+  "imageFile": "public/assets/parking.png",
+  "x": 0,
+  "y": 0,
+  "width": 1484,
+  "height": 1060,
+  "frames": 1
+}

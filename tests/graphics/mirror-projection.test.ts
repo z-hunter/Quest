@@ -182,6 +182,62 @@ describe('reflectAndProjectPolygon', () => {
     ).toBeNull();
   });
 
+  it('preclips the reflected camera near plane and carries interpolated Quad UVs', () => {
+    const vertical: MirrorPlane = {
+      point: { x: 0, y: 0, z: 0 },
+      normal: { x: -1, y: 0, z: 0 },
+    };
+    const result = reflectAndProjectPolygon(
+      corners([
+        { x: -100, y: -40, z: 100 },
+        { x: 100, y: -40, z: 100 },
+        { x: 100, y: 40, z: 100 },
+        { x: -100, y: 40, z: 100 },
+      ]),
+      vertical,
+      view,
+      { x: 0.5, y: 0, z: -Math.sqrt(0.75) },
+      undefined,
+      undefined,
+      1,
+      true
+    );
+
+    expect(result?.clippedVertices).toHaveLength(4);
+    expect(
+      result!.clippedVertices!.every(({ point3D, screen, u, v }) =>
+        [point3D.x, point3D.y, point3D.z, screen.x, screen.y, u, v].every(Number.isFinite)
+      )
+    ).toBe(true);
+    expect(result!.clippedVertices!.every(({ point3D }) => point3D.z > 0)).toBe(true);
+    expect(result!.clippedVertices!.some(({ u }) => u > 0 && u < 1)).toBe(true);
+  });
+
+  it('rejects fully behind and coplanar clipped Quads', () => {
+    const vertical: MirrorPlane = {
+      point: { x: 0, y: 0, z: 0 },
+      normal: { x: -1, y: 0, z: 0 },
+    };
+    const behind = corners([
+      { x: 10, y: -10, z: 100 },
+      { x: 20, y: -10, z: 100 },
+      { x: 20, y: 10, z: 100 },
+      { x: 10, y: 10, z: 100 },
+    ]);
+    const coplanar = corners([
+      { x: 0, y: -10, z: 100 },
+      { x: 0, y: -10, z: 110 },
+      { x: 0, y: 10, z: 110 },
+      { x: 0, y: 10, z: 100 },
+    ]);
+    expect(
+      reflectAndProjectPolygon(behind, vertical, view, undefined, undefined, undefined, 1, true)
+    ).toBeNull();
+    expect(
+      reflectAndProjectPolygon(coplanar, vertical, view, undefined, undefined, undefined, 1, true)
+    ).toBeNull();
+  });
+
   it('accepts a source whose floor edge touches the plane at t=1', () => {
     const result = reflectAndProjectPolygon(
       corners([

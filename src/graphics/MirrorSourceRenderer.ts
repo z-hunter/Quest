@@ -1,5 +1,5 @@
 import { Entity } from '../entities/Entity';
-import { QuadObject, type QuadPoint } from '../entities/QuadObject';
+import { drawTexturedTriangle, QuadObject, type QuadPoint } from '../entities/QuadObject';
 import type { VisualValues } from '../systems/VisualModTypes';
 import type { MirrorDrawCommand } from './MirrorCommands';
 import { drawProjectedSprite, type ProjectedSpriteFrame } from './ProjectedSprite';
@@ -16,11 +16,16 @@ const NEUTRAL_VISUALS: VisualValues = {
 const MAX_SPRITE_FRAMES = 16;
 const MAX_SPRITE_FRAME_PIXELS = 256 * 1024;
 const LOCAL_FRAME = { x: 0, y: 0 };
+const MAX_MATERIAL_PIXELS = 1024 * 1024;
+const MAX_CLIPPED_MESH_DEPTH = 5;
+const MAX_CLIPPED_TRIANGLES = 2048;
+const MAX_CLIPPED_DEPTH_RATIO = 1.08;
 
 /** Renders reflected source commands without changing entities, animators, or camera state. */
 export class MirrorSourceRenderer {
   private canvas: HTMLCanvasElement | null = null;
   private context: CanvasRenderingContext2D | null = null;
+  private materialCanvas: HTMLCanvasElement | null = null;
   private readonly spriteFrames: Array<{
     image: HTMLImageElement;
     src: string;
@@ -53,10 +58,22 @@ export class MirrorSourceRenderer {
 
     for (const command of commands) {
       const source = command?.source;
-      if (!source || source.disabled || source.visible === false || !validCorners(command.corners))
+      if (
+        !source ||
+        source.disabled ||
+        source.visible === false ||
+        (command.clippedMesh ? !validMesh(command.clippedMesh) : !validCorners(command.corners))
+      )
         continue;
       const values = resolvedVisuals.get(source) ?? getSourceVisuals(source);
-      if (!validVisuals(values) || values.opacity <= 0) continue;
+      const distanceOpacity = command.distanceOpacity ?? 1;
+      if (
+        !validVisuals(values) ||
+        values.opacity <= 0 ||
+        !Number.isFinite(distanceOpacity) ||
+        distanceOpacity <= 0
+      )
+        continue;
       scratch.save();
       try {
         this.clearScratch(scratch, transform, command);
@@ -66,7 +83,7 @@ export class MirrorSourceRenderer {
       }
       target.save();
       try {
-        target.globalAlpha = values.opacity;
+        target.globalAlpha = values.opacity * Math.max(0, Math.min(1, distanceOpacity));
         target.globalCompositeOperation = source.blendMode ?? 'source-over';
         target.filter =
           createCanvasFilter(
@@ -132,6 +149,8 @@ export class MirrorSourceRenderer {
   private drawSource(scratch: CanvasRenderingContext2D, command: MirrorDrawCommand): boolean {
     const source = command.source;
     if (source instanceof QuadObject) {
+      if (command.clippedMesh)
+        return this.drawClippedQuadMesh(scratch, source, command.clippedMesh);
       source.render(scratch, {
         screenVertices: command.corners.map(({ screen }) => screen as QuadPoint),
         skipViewportCulling: true,
@@ -192,6 +211,109 @@ export class MirrorSourceRenderer {
     return true;
   }
 
+  private drawClippedQuadMesh(
+    scratch: CanvasRenderingContext2D,
+    source: QuadObject,
+    vertices: NonNullable<MirrorDrawCommand['clippedMesh']>
+  ): boolean {
+    const material = this.getClippedQuadMaterial(source);
+    if (!material) return false;
+    const matrix = scratch.getTransform();
+    const screenScale = Math.max(
+      Math.hypot(matrix.a, matrix.b),
+      Math.hypot(matrix.c, matrix.d),
+      1e-6
+    );
+    const pixelOverlap = 1.25 / screenScale;
+    const drawTriangle = (
+      a: (typeof vertices)[number],
+      b: (typeof vertices)[number],
+      c: (typeof vertices)[number],
+      level: number,
+      triangleBudget: number
+    ) => {
+      const minDepth = Math.min(a.depth, b.depth, c.depth);
+      const maxDepth = Math.max(a.depth, b.depth, c.depth);
+      if (
+        level < MAX_CLIPPED_MESH_DEPTH &&
+        minDepth > 0 &&
+        maxDepth / minDepth > MAX_CLIPPED_DEPTH_RATIO &&
+        triangleBudget >= 4
+      ) {
+        const ab = midpoint(a, b);
+        const bc = midpoint(b, c);
+        const ca = midpoint(c, a);
+        const childBudget = Math.floor(triangleBudget / 4);
+        drawTriangle(a, ab, ca, level + 1, childBudget);
+        drawTriangle(ab, b, bc, level + 1, childBudget);
+        drawTriangle(ca, bc, c, level + 1, childBudget);
+        drawTriangle(ab, bc, ca, level + 1, childBudget);
+        return;
+      }
+      drawTexturedTriangle(
+        scratch,
+        material,
+        { x: 0, y: 0, w: material.width, h: material.height },
+        a.screen as QuadPoint,
+        b.screen as QuadPoint,
+        c.screen as QuadPoint,
+        { x: a.u, y: a.v },
+        { x: b.u, y: b.v },
+        { x: c.u, y: c.v },
+        pixelOverlap
+      );
+    };
+    const rootTriangles = vertices.length - 2;
+    const rootBudget = Math.max(1, Math.floor(MAX_CLIPPED_TRIANGLES / rootTriangles));
+    for (let index = 1; index < vertices.length - 1; index++) {
+      drawTriangle(vertices[0], vertices[index], vertices[index + 1], 0, rootBudget);
+    }
+    return true;
+  }
+
+  /** Renders the Quad's material into UV space, preserving its existing material settings. */
+  private getClippedQuadMaterial(source: QuadObject): HTMLCanvasElement | null {
+    // The clipped-only path uses physical perspective subdivision because the
+    // original four-corner screen-space perspective blend crosses the camera horizon.
+    const dynamic = source.getDynamicCanvasSource();
+    const frame = dynamic
+      ? { x: 0, y: 0, w: dynamic.width, h: dynamic.height }
+      : (source.animator?.getCurrentFrame() ??
+        (source.image
+          ? { x: 0, y: 0, w: source.image.naturalWidth, h: source.image.naturalHeight }
+          : null));
+    const frameWidth = Number.isFinite(frame?.w) && frame!.w > 0 ? Math.ceil(frame!.w) : 256;
+    const frameHeight = Number.isFinite(frame?.h) && frame!.h > 0 ? Math.ceil(frame!.h) : 256;
+    const areaScale = Math.min(1, Math.sqrt(MAX_MATERIAL_PIXELS / (frameWidth * frameHeight)));
+    const width = Math.max(1, Math.floor(frameWidth * areaScale));
+    const height = Math.max(1, Math.floor(frameHeight * areaScale));
+    if (!this.materialCanvas) this.materialCanvas = this.createCanvas();
+    const canvas = this.materialCanvas;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    context.setTransform(1, 0, 0, 1, 0, 0);
+    context.clearRect(0, 0, width, height);
+    source.render(context, {
+      screenVertices: [
+        { x: 0, y: 0 },
+        { x: width, y: 0 },
+        { x: width, y: height },
+        { x: 0, y: height },
+      ],
+      skipViewportCulling: true,
+      lineWidthScale: source.scene?.camera?.zoom ?? 1,
+      skipFilters: true,
+      opacity: 1,
+      blendMode: 'source-over',
+      visualMods: NEUTRAL_VISUALS,
+    });
+    return canvas;
+  }
+
   private getSpriteFrame(
     image: HTMLImageElement,
     frame: ProjectedSpriteFrame
@@ -235,6 +357,26 @@ export class MirrorSourceRenderer {
   }
 }
 
+function midpoint<
+  T extends {
+    screen: { x: number; y: number };
+    u: number;
+    v: number;
+    depth: number;
+  },
+>(a: T, b: T): T {
+  const depth = (a.depth + b.depth) / 2;
+  return {
+    screen: {
+      x: (a.screen.x * a.depth + b.screen.x * b.depth) / (a.depth + b.depth),
+      y: (a.screen.y * a.depth + b.screen.y * b.depth) / (a.depth + b.depth),
+    },
+    u: (a.u + b.u) / 2,
+    v: (a.v + b.v) / 2,
+    depth,
+  } as T;
+}
+
 function getSourceVisuals(source: Entity): VisualValues {
   return {
     ...NEUTRAL_VISUALS,
@@ -256,5 +398,16 @@ function validCorners(corners: MirrorDrawCommand['corners']): boolean {
     Array.isArray(corners) &&
     corners.length === 4 &&
     corners.every(({ screen }) => screen && Number.isFinite(screen.x) && Number.isFinite(screen.y))
+  );
+}
+
+function validMesh(mesh: NonNullable<MirrorDrawCommand['clippedMesh']>): boolean {
+  return (
+    Array.isArray(mesh) &&
+    mesh.length >= 3 &&
+    mesh.every(
+      ({ screen, u, v, depth }) =>
+        screen && [screen.x, screen.y, u, v, depth].every(Number.isFinite) && depth > 0
+    )
   );
 }
